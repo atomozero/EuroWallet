@@ -35,6 +35,16 @@ static const int64 kErrorPeerPushInsufficientBalance = 7027;
 static const int64 kErrorPeerPullInsufficientBalance = 7028;
 
 
+// The exchange needs to know who the customer is (KYC) before it goes on.
+static bool
+IsIdentityCheck(const std::string& minor)
+{
+	return minor == "kyc" || minor == "kyc-required" || minor == "kyc-auth"
+		|| minor == "kyc-init" || minor == "kyc-hard-limit"
+		|| minor == "balance-kyc";
+}
+
+
 static void
 InsertGroupSeparators(BString& integerPart, const BString& separator)
 {
@@ -169,10 +179,12 @@ TransactionStateLabel(const TransactionSummary& transaction)
 	if (major == "done")
 		return B_TRANSLATE("Completed");
 	if (major == "pending" || major == "finalizing") {
-		if (minor == "kyc" || minor == "kyc-required")
+		if (IsIdentityCheck(minor))
 			return B_TRANSLATE("Identity check required");
 		if (minor == "bank-confirm-transfer")
 			return B_TRANSLATE("Confirm at your bank");
+		if (minor == "exchange-wait-reserve")
+			return B_TRANSLATE("Waiting for the bank transfer");
 		return B_TRANSLATE("In progress");
 	}
 	if (major == "dialog")
@@ -198,7 +210,7 @@ TransactionNeedsAttention(const TransactionSummary& transaction)
 {
 	const std::string& major = transaction.stateMajor;
 	const std::string& minor = transaction.stateMinor;
-	return major == "dialog" || minor == "kyc" || minor == "kyc-required"
+	return major == "dialog" || IsIdentityCheck(minor)
 		|| minor == "bank-confirm-transfer";
 }
 

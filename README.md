@@ -12,16 +12,19 @@ Wallet nativo **GNU Taler** per **Haiku** e **RenkuOS**, scritto con la Be API.
 | Parte | Stato |
 |-------|-------|
 | Core portabile (`src/core`) | Compila senza warning con `-Wall -Wextra -Werror` su **Haiku R1/beta6** (gcc 15.3) e su Linux. 116 controlli unitari superati. Su Linux è pulito anche con ASan/UBSan e TSan. |
-| Trasporto socket verso `taler-wallet-cli advanced serve` | Provato su Haiku contro **wallet-core 1.2.1 reale**: `initWallet`, `getBalances`, `getTransactionsV2` e `preparePayForUri` funzionano. Con le versioni 1.2.x si usa automaticamente `preparePayForUri` al posto di `preparePayForUriV2`. |
-| Interfaccia Haiku (`src/haiku`) | Compila e si avvia su Haiku R1/beta6 x86_64 (in QEMU). Le schermate di storico, conferma di pagamento, termini di servizio e prelievo sono state provate con il server finto `tests/fake_wallet_server.py`. Un pagamento o prelievo reale non è ancora stato fatto (vedi sotto). |
+| Trasporto socket verso `taler-wallet-cli advanced serve` | Provato su Haiku contro wallet-core **1.2.1** e contro i sorgenti recenti (**1.6.52-187**, commit `a821326`). Con le versioni 1.2.x si usa `preparePayForUri` al posto di `preparePayForUriV2`; con le recenti, che caricano l'ordine in background, EuroWallet attende che l'ordine sia arrivato prima di chiedere la conferma. |
+| Interfaccia Haiku (`src/haiku`) | Compila e si avvia su Haiku R1/beta6 x86_64 (in QEMU). **Prelievo reale riuscito**: 25 KUDOS dalla banca demo, con condizioni dell'exchange e conferma fatte nelle finestre di EuroWallet. Pagamento, denaro ricevuto e annullamento sono stati provati solo con il server finto. |
 | Trasporto embedded (`libtalerwalletcore`) | Bozza non verificata e non compilata: serve il port di quickjs-tart. |
 
 ![EuroWallet su Haiku R1/beta6](docs/screenshots/eurowallet-0.1-haiku-r1beta6.png)
 
 ![Conferma di pagamento](docs/screenshots/eurowallet-0.1-payment.png)
 
-Gli screenshot usano i dati del server finto (valuta di test KUDOS), con il
-sistema impostato in italiano.
+![Prelievo reale dalla banca demo](docs/screenshots/eurowallet-0.1-real-withdrawal.png)
+
+I primi due screenshot usano i dati del server finto, il terzo un wallet
+reale dopo un prelievo dalla banca demo; la valuta è sempre KUDOS, quella di
+prova di GNU Taler, e il sistema è impostato in italiano.
 
 Lingue: inglese e italiano (`src/haiku/locales`). La lingua segue le
 impostazioni di sistema (Preferenze ▸ Lingua). Dopo aver cambiato il codice,
@@ -50,10 +53,16 @@ Requisiti di wallet-core, verificati su Haiku R1/beta6:
 - `python3` con il modulo `sqlite3`, per lo script `taler-helper-sqlite3`
   che la CLI usa per il database.
 
-Limite noto: wallet-core **1.2.1** (l'ultimo rilascio) è troppo vecchio per
-l'exchange demo attuale (`WALLET_EXCHANGE_PROTOCOL_VERSION_INCOMPATIBLE`):
-per prelevare KUDOS veri serve un wallet-core compilato dai sorgenti
-recenti di taler-typescript-core.
+wallet-core **1.2.1** (l'ultimo rilascio) è troppo vecchio per l'exchange
+demo attuale (`WALLET_EXCHANGE_PROTOCOL_VERSION_INCOMPATIBLE`): per usare
+<https://demo.taler.net/> serve wallet-core compilato dai sorgenti recenti
+di taler-typescript-core (`pnpm install --filter
+@gnu-taler/taler-wallet-cli...`, poi `pnpm run --filter
+@gnu-taler/taler-wallet-cli... build`), da una copia git con la storia e
+i tag (`git fetch --unshallow --tags`), da cui la build ricava la versione.
+
+Avviare il servizio con `nohup`: lanciato in background da uno script che
+poi termina, su Haiku è stato visto chiudersi senza errori.
 
 ```sh
 # 1. wallet-core

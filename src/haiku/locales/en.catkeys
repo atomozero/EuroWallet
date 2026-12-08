@@ -1,4 +1,4 @@
-1	English	application/x-vnd.EuroWallet	4080980840
+1	English	application/x-vnd.EuroWallet	2565678720
 Updated at %time%	MainWindow		Updated at %time%
 A wallet for GNU Taler, the payment system that keeps buyers private and makes sellers accountable.\n\nEuroWallet is the user interface: the coins are kept and signed by the GNU Taler wallet service running on this computer.\n\nEuroWallet is not the digital euro and is not affiliated with the European Central Bank.	App		A wallet for GNU Taler, the payment system that keeps buyers private and makes sellers accountable.\n\nEuroWallet is the user interface: the coins are kept and signed by the GNU Taler wallet service running on this computer.\n\nEuroWallet is not the digital euro and is not affiliated with the European Central Bank.
 Payments, refunds and money received will be listed here.	MainWindow		Payments, refunds and money received will be listed here.
@@ -21,6 +21,7 @@ Link:	OpenUriWindow		Link:
 Your bank will transfer this amount to the exchange, which then issues the corresponding coins to this wallet.	App		Your bank will transfer this amount to the exchange, which then issues the corresponding coins to this wallet.
 Wallet service	App		Wallet service
 The balance in this wallet is not sufficient for this operation.	Formatting		The balance in this wallet is not sufficient for this operation.
+The order could not be loaded from the merchant. Check the payment link, or ask the merchant for a new one.	App		The order could not be loaded from the merchant. Check the payment link, or ask the merchant for a new one.
 Identity check required	Formatting		Identity check required
 Purpose:	App		Purpose:
 To add money, start a withdrawal on your bank's website and open the Taler link it gives you.	MainWindow		To add money, start a withdrawal on your bank's website and open the Taler link it gives you.
@@ -148,6 +149,7 @@ Description	MainWindow		Description
 The exchange may keep a small fee: the amount credited is shown in the transaction once it is complete.	App		The exchange may keep a small fee: the amount credited is shown in the transaction once it is complete.
 The installed wallet service does not support this operation. Please update the wallet service.	Formatting		The installed wallet service does not support this operation. Please update the wallet service.
 Terms of service	TosWindow		Terms of service
+Waiting for the bank transfer	Formatting		Waiting for the bank transfer
 Money received	App		Money received
 Start it with \"taler-wallet-cli advanced serve --no-init\", then click Reconnect.	MainWindow		Start it with \"taler-wallet-cli advanced serve --no-init\", then click Reconnect.
 Status:	TransactionWindow		Status:

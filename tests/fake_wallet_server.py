@@ -113,6 +113,8 @@ PENDING = {
         minor="proposed", actions=["delete"]),
 }
 
+CLAIM_POLLS = [0]
+
 TERMS = ("Terms of service of the demo exchange\n\n"
          "1. This exchange is operated for demonstration purposes only. "
          "KUDOS have no monetary value.\n\n"
@@ -142,6 +144,14 @@ def answer(conn, req):
         result = {"transactions": TRANSACTIONS}
     elif op == "getTransactionById":
         tid = args.get("transactionId")
+        # like newer wallet-cores: the order is claimed in the background
+        if tid == "txn:payment:NEW" and CLAIM_POLLS[0] > 0:
+            CLAIM_POLLS[0] -= 1
+            result = dict(PENDING[tid], txState={"major": "pending",
+                                                  "minor": "claim-proposal"})
+            reply(conn, {"type": "response", "id": rid, "operation": op,
+                         "result": result})
+            return
         found = [t for t in TRANSACTIONS if t["transactionId"] == tid]
         result = PENDING.get(tid) or (found[0] if found else None)
         if result is None:
@@ -149,8 +159,11 @@ def answer(conn, req):
     elif op in ("preparePayForUriV2", "preparePayForUri"):
         if "invalid" in args.get("talerPayUri", ""):
             return error(conn, rid, op, 7005, "Error in HTTP request")
-        result = {"status": "payment-possible",
-                  "transactionId": "txn:payment:NEW"}
+        # V2 answers with the transaction only, before the order is claimed
+        CLAIM_POLLS[0] = 2
+        result = {"transactionId": "txn:payment:NEW"}
+        if op == "preparePayForUri":
+            result["status"] = "payment-possible"
     elif op == "prepareBankIntegratedWithdrawal":
         result = {"transactionId": "txn:withdrawal:NEW", "info": {
             "operationId": "OP", "status": "selected", "currency": "KUDOS",

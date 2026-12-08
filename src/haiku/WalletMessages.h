@@ -35,6 +35,9 @@ enum {
 	kMsgDeleteTransaction		= 'dltx',
 		// "transactionId"
 	kMsgDeleteConfirmed			= 'dlok',
+	kMsgReloadPayDetails		= 'rlpd',
+		// "transactionId", "status", "attempt" int32: the order is still
+		// being fetched from the merchant
 
 	// model updates (to MainWindow)
 	kMsgBalancesUpdated			= 'bupd',

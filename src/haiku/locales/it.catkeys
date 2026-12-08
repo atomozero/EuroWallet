@@ -1,4 +1,4 @@
-1	Italian	application/x-vnd.EuroWallet	4080980840
+1	Italian	application/x-vnd.EuroWallet	2565678720
 Updated at %time%	MainWindow		Aggiornato alle %time%
 A wallet for GNU Taler, the payment system that keeps buyers private and makes sellers accountable.\n\nEuroWallet is the user interface: the coins are kept and signed by the GNU Taler wallet service running on this computer.\n\nEuroWallet is not the digital euro and is not affiliated with the European Central Bank.	App		Un portafoglio per GNU Taler, il sistema di pagamento che tutela la riservatezza di chi compra e rende trasparenti i ricavi di chi vende.\n\nEuroWallet è l'interfaccia: le monete sono custodite e firmate dal servizio wallet GNU Taler in esecuzione su questo computer.\n\nEuroWallet non è l'euro digitale e non è affiliato alla Banca centrale europea.
 Payments, refunds and money received will be listed here.	MainWindow		Pagamenti, rimborsi e denaro ricevuto compariranno qui.
@@ -21,6 +21,7 @@ Link:	OpenUriWindow		Link:
 Your bank will transfer this amount to the exchange, which then issues the corresponding coins to this wallet.	App		La tua banca trasferirà questo importo all'exchange, che emetterà le monete corrispondenti in questo portafoglio.
 Wallet service	App		Servizio wallet
 The balance in this wallet is not sufficient for this operation.	Formatting		Il saldo di questo portafoglio non è sufficiente per questa operazione.
+The order could not be loaded from the merchant. Check the payment link, or ask the merchant for a new one.	App		Non è stato possibile caricare l'ordine dall'esercente. Controlla il link di pagamento o chiedine uno nuovo all'esercente.
 Identity check required	Formatting		Verifica dell'identità richiesta
 Purpose:	App		Causale:
 To add money, start a withdrawal on your bank's website and open the Taler link it gives you.	MainWindow		Per aggiungere denaro, avvia un prelievo sul sito della tua banca e apri il link Taler che ti fornisce.
@@ -148,6 +149,7 @@ Description	MainWindow		Descrizione
 The exchange may keep a small fee: the amount credited is shown in the transaction once it is complete.	App		L'exchange può trattenere una piccola commissione: l'importo accreditato è indicato nella transazione quando è completata.
 The installed wallet service does not support this operation. Please update the wallet service.	Formatting		Il servizio wallet installato non supporta questa operazione. Aggiorna il servizio wallet.
 Terms of service	TosWindow		Condizioni di servizio
+Waiting for the bank transfer	Formatting		In attesa del bonifico
 Money received	App		Denaro ricevuto
 Start it with \"taler-wallet-cli advanced serve --no-init\", then click Reconnect.	MainWindow		Avvialo con \"taler-wallet-cli advanced serve --no-init\", poi fai clic su Riconnetti.
 Status:	TransactionWindow		Stato:

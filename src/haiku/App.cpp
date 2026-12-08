@@ -43,6 +43,10 @@ static const bigtime_t kRefreshDelay = 300000;
 	// coalesces bursts of wallet-core notifications
 static const int32 kDeleteButton = 1;
 	// the delete alert is built as (Cancel, Delete)
+static const bigtime_t kPayDetailsRetryDelay = 1000000;
+static const int32 kPayDetailsMaxAttempts = 120;
+	// newer wallet-cores answer preparePayForUriV2 before they have the
+	// order; under slow (emulated) crypto that can take a minute
 
 
 // Fees as the difference of two amounts, or an empty string if they cannot
@@ -221,6 +225,14 @@ App::MessageReceived(BMessage* message)
 			_AskDeleteTransaction(message->GetString("transactionId", ""));
 			break;
 
+		case kMsgReloadPayDetails:
+		{
+			BMessage context(*message);
+			fClient.GetTransactionById(message->GetString("transactionId", ""),
+				_Reply(kRequestPayDetails, &context));
+			break;
+		}
+
 		case kMsgDeleteConfirmed:
 			if (message->GetInt32("which", 0) != kDeleteButton)
 				break;
@@ -397,9 +409,14 @@ App::_HandleResult(BMessage* message)
 		_SetStatus("");
 		switch (request) {
 			case kRequestInit:
+				fReady = false;
 				_SetConnection(kDisconnected,
 					B_TRANSLATE("The wallet service could not start"));
-				_ShowError(B_TRANSLATE("Wallet service"), message);
+				// A dropped connection is already explained by the main
+				// window (and is often recovered by the next refresh): an
+				// alert would only linger after the fact.
+				if (message->GetInt64("code", 0) != kTransportErrorCode)
+					_ShowError(B_TRANSLATE("Wallet service"), message);
 				break;
 			case kRequestBalances:
 			case kRequestTransactions:
@@ -456,15 +473,34 @@ App::_HandleResult(BMessage* message)
 			// the details come from the transaction; the prepare status
 			// tells whether the balance suffices
 			BMessage context;
+			context.AddString("transactionId",
+				result.Get("transactionId").AsString().c_str());
 			context.AddString("status", result.Get("status").AsString().c_str());
+			context.AddInt32("attempt", 0);
 			fClient.GetTransactionById(result.Get("transactionId").AsString(),
 				_Reply(kRequestPayDetails, &context));
 			break;
 		}
 		case kRequestPayDetails:
+		{
+			// still claiming the order from the merchant: ask again shortly
+			const JsonValue& state = result.Get("txState");
+			int32 attempt = message->GetInt32("attempt", 0);
+			if (state.Get("major").AsString() == "pending"
+				&& attempt < kPayDetailsMaxAttempts) {
+				BMessage reload(kMsgReloadPayDetails);
+				reload.AddString("transactionId",
+					message->GetString("transactionId", ""));
+				reload.AddString("status", message->GetString("status", ""));
+				reload.AddInt32("attempt", attempt + 1);
+				BMessageRunner::StartSending(BMessenger(this), &reload,
+					kPayDetailsRetryDelay, 1);
+				break;
+			}
 			_SetStatus("");
 			_HandlePayDetails(message, result);
 			break;
+		}
 		case kRequestConfirmPay:
 			if (result.Get("type").AsString() == "done")
 				_SetStatus(B_TRANSLATE("Payment completed."));
@@ -532,9 +568,17 @@ App::_HandlePayDetails(const BMessage* message, const JsonValue& transaction)
 	BString status(message->GetString("status", ""));
 	const JsonValue& state = transaction.Get("txState");
 
-	if (status == "already-confirmed" || state.Get("major").AsString() == "done") {
+	std::string major = state.Get("major").AsString();
+	if (status == "already-confirmed" || major == "done") {
 		_ShowInfo(B_TRANSLATE("Payment"),
 			B_TRANSLATE("This order has already been paid with this wallet."));
+		return;
+	}
+	if (major != "dialog") {
+		// failed, expired or aborted while fetching the order
+		_ShowInfo(B_TRANSLATE("Payment"),
+			B_TRANSLATE("The order could not be loaded from the merchant. "
+				"Check the payment link, or ask the merchant for a new one."));
 		return;
 	}
 
