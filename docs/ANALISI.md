@@ -150,17 +150,24 @@ campi letti dall'interfaccia sono stati confrontati con i tipi di
 taler-typescript-core (`wallet-api-types.ts`, `types-taler-wallet*.ts`,
 commit a821326 del 03/12/2026).
 
-## 4. Licenze: decisione aperta
+## 4. Licenze (deciso: il codice di EuroWallet resta MIT)
 
-- Il codice di EuroWallet è MIT, come Haiku.
+- **Tutti i sorgenti di EuroWallet** sono e restano **MIT**, come Haiku.
+  Questo vale per `src/core`, `src/haiku` e `tests`, compreso
+  `EmbeddedTransport.cpp`.
 - `quickjs-tart` / `libtalerwalletcore` è **AGPL-3.0-or-later**.
-  Wallet-core (taler-typescript-core) è GPL/AGPL.
-- Con il **trasporto socket** wallet-core è un processo separato e la
-  licenza MIT di EuroWallet non è toccata.
-- Con il **trasporto embedded** il binario risultante va distribuito in
-  termini compatibili con l'AGPL. Due opzioni:
-  - rilasciare l'intero progetto come AGPL-3.0-or-later;
-  - mantenere il core MIT e distribuire solo la build embedded come AGPL.
+  Wallet-core (taler-typescript-core) è GPL/AGPL. Non sono inclusi in
+  questo repository.
+- **Build socket (predefinita):** wallet-core gira come processo separato
+  (`taler-wallet-cli`). Il binario di EuroWallet contiene solo codice MIT.
+- **Build embedded (`EW_WITH_EMBEDDED`):** il binario che collega
+  `libtalerwalletcore` è un'opera combinata e va distribuito come
+  AGPL-3.0-or-later, sorgenti completi inclusi. I sorgenti di EuroWallet
+  restano comunque MIT: l'MIT è compatibile con l'AGPL e chiunque può
+  riusarli sotto MIT.
+- Regola pratica: tenere sempre fuori da questo repository il codice
+  AGPL (quickjs-tart, wallet-core). Andrà scaricato o compilato a parte,
+  ad esempio nella recipe HaikuPorts della build embedded.
 
 ## 5. Prossimi passi
 

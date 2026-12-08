@@ -18,8 +18,9 @@ struct TALER_WALLET_Instance;
 
 
 // Runs wallet-core in-process through libtalerwalletcore (quickjs-tart).
-// License: libtalerwalletcore is AGPL-3.0-or-later, so a binary that links
-// it must be distributed under compatible terms.
+// This source file is MIT like the rest of EuroWallet. libtalerwalletcore
+// is AGPL-3.0-or-later and is not part of this repository: a binary built
+// with EW_WITH_EMBEDDED links it and must be distributed under the AGPL.
 class EmbeddedTransport : public WalletTransport {
 public:
 								EmbeddedTransport();

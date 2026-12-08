@@ -74,8 +74,14 @@ Il codice segue le
 
 ## Licenza
 
-MIT (come Haiku). Copyright 2026, Andrea Bernardi; EuroWallet contributors.
+Tutto il codice di EuroWallet è **MIT** (come Haiku): vedi [LICENSE](LICENSE).
+Copyright 2026, Andrea Bernardi; EuroWallet contributors.
 
-Il trasporto embedded collega `libtalerwalletcore`, che è
-AGPL-3.0-or-later: una build con `EW_WITH_EMBEDDED` va distribuita in
-termini compatibili (vedi docs/ANALISI.md §4).
+GNU Taler wallet-core e `libtalerwalletcore` (AGPL-3.0-or-later) **non**
+fanno parte di questo repository:
+
+- la build predefinita (socket) li usa come processo separato;
+- solo un binario compilato con `EW_WITH_EMBEDDED`, che li collega, va
+  distribuito come AGPL.
+
+I dettagli sono in docs/ANALISI.md §4.
