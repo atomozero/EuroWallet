@@ -336,11 +336,30 @@ WalletClient::SetExchangeTosAccepted(const std::string& exchangeBaseUrl,
 
 
 void
+WalletClient::_RequestWithFallback(const std::string& operation,
+	const std::string& fallbackOperation, const JsonValue& arguments,
+	ResultHandler handler)
+{
+	Request(operation, arguments,
+		[this, fallbackOperation, arguments, handler](const WalletResult& result) {
+			if (!result.ok && result.errorCode == kOperationUnknownErrorCode) {
+				Request(fallbackOperation, arguments, handler);
+				return;
+			}
+			if (handler)
+				handler(result);
+		});
+}
+
+
+void
 WalletClient::PreparePayForUri(const std::string& talerPayUri,
 	ResultHandler handler)
 {
-	Request("preparePayForUriV2", ArgumentsWith("talerPayUri", talerPayUri),
-		handler);
+	// wallet-core 1.2.x only has the v1 operation. Every v1 result variant
+	// also carries "transactionId", which is all the caller relies on.
+	_RequestWithFallback("preparePayForUriV2", "preparePayForUri",
+		ArgumentsWith("talerPayUri", talerPayUri), handler);
 }
 
 

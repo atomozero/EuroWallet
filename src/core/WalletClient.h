@@ -42,6 +42,10 @@ struct WalletResult {
 // transport went away before the answer.
 static const int64 kTransportErrorCode = -1;
 
+// TalerErrorCode WALLET_CORE_API_OPERATION_UNKNOWN: the running wallet-core
+// is older than the operation (e.g. preparePayForUriV2 on 1.2.x).
+static const int64 kOperationUnknownErrorCode = 7007;
+
 
 // Threading: every handler runs on the transport thread. The user
 // interface must forward the results to its own looper.
@@ -142,6 +146,12 @@ public:
 
 private:
 			void				_FailAllPending(const std::string& reason);
+			// Sends operation; if wallet-core does not know it, retries
+			// once with fallbackOperation and the same arguments.
+			void				_RequestWithFallback(const std::string& operation,
+									const std::string& fallbackOperation,
+									const JsonValue& arguments,
+									ResultHandler handler);
 
 private:
 			typedef std::map<std::string, ResultHandler> HandlerMap;

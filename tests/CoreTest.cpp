@@ -286,6 +286,29 @@ TestClient()
 	CHECK_EQUAL(balances[0].available.FormatNumber(2, ','), "12,50");
 	CHECK_EQUAL(balances[0].scopeUrl, "https://exchange.demo.taler.net/");
 
+	// an older wallet-core without preparePayForUriV2: retried with v1
+	WalletResult fallbackResult;
+	size_t before = transport->sent.size();
+	client.PreparePayForUri("taler://pay/x/y/",
+		[&](const WalletResult& result) { fallbackResult = result; });
+	JsonValue v2Request;
+	CHECK(JsonValue::Parse(transport->sent[before], v2Request));
+	transport->sink->TransportMessage("{\"type\":\"error\",\"id\":\""
+		+ v2Request.Get("id").AsString() + "\",\"error\":{\"code\":7007,"
+		"\"hint\":\"unknown operation\"}}");
+	CHECK(transport->sent.size() == before + 2);
+	JsonValue v1Request;
+	CHECK(JsonValue::Parse(transport->sent[before + 1], v1Request));
+	CHECK_EQUAL(v1Request.Get("operation").AsString(), "preparePayForUri");
+	CHECK_EQUAL(v1Request.Get("args").Get("talerPayUri").AsString(),
+		"taler://pay/x/y/");
+	transport->sink->TransportMessage("{\"type\":\"response\",\"id\":\""
+		+ v1Request.Get("id").AsString() + "\",\"result\":{\"status\":"
+		"\"payment-possible\",\"transactionId\":\"txn:payment:P1\"}}");
+	CHECK(fallbackResult.ok);
+	CHECK_EQUAL(fallbackResult.result.Get("transactionId").AsString(),
+		"txn:payment:P1");
+
 	// an answer to an unknown id is ignored
 	transport->sink->TransportMessage("{\"type\":\"response\",\"id\":\"nope\"}");
 

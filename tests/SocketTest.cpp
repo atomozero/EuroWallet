@@ -127,8 +127,18 @@ main(int argc, char** argv)
 	success &= ParseTransactions(waiter.result.result, transactions);
 	printf("     %zu transactions\n", transactions.size());
 
+	// Must fail because the order does not exist, not because wallet-core
+	// does not know the operation (the v1 fallback covers older cores).
 	client.PreparePayForUri("taler://pay/invalid.example/nothing/", signal);
-	success &= Call("preparePayForUriV2 on a bogus URI fails", waiter, false);
+	success &= Call("preparePayForUri on a bogus URI fails", waiter, false);
+	if (waiter.result.errorCode == kOperationUnknownErrorCode) {
+		printf("FAIL preparePayForUri: operation unknown to wallet-core\n");
+		success = false;
+	} else {
+		printf("     error %lld: %s\n",
+			static_cast<long long>(waiter.result.errorCode),
+			waiter.result.errorHint.c_str());
+	}
 
 	client.Disconnect();
 	printf("%d notifications\n", static_cast<int>(notifications));
