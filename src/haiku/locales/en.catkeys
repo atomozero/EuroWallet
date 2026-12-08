@@ -1,0 +1,154 @@
+1	English	application/x-vnd.EuroWallet	4080980840
+Updated at %time%	MainWindow		Updated at %time%
+A wallet for GNU Taler, the payment system that keeps buyers private and makes sellers accountable.\n\nEuroWallet is the user interface: the coins are kept and signed by the GNU Taler wallet service running on this computer.\n\nEuroWallet is not the digital euro and is not affiliated with the European Central Bank.	App		A wallet for GNU Taler, the payment system that keeps buyers private and makes sellers accountable.\n\nEuroWallet is the user interface: the coins are kept and signed by the GNU Taler wallet service running on this computer.\n\nEuroWallet is not the digital euro and is not affiliated with the European Central Bank.
+Payments, refunds and money received will be listed here.	MainWindow		Payments, refunds and money received will be listed here.
+Exchange:	TransactionWindow		Exchange:
+Date	MainWindow		Date
+Status	MainWindow		Status
+The wallet service is not running	MainWindow		The wallet service is not running
+The money is paid from the coins in this wallet. The merchant does not learn who you are.	App		The money is paid from the coins in this wallet. The merchant does not learn who you are.
+%merchant% asks you to pay for this order. Please check the details before you confirm.	App		%merchant% asks you to pay for this order. Please check the details before you confirm.
+Requesting the refund…	App		Requesting the refund…
+Total:	App		Total:
+OK	App		OK
+Transaction cancelled.	App		Transaction cancelled.
+Accept and continue	TosWindow		Accept and continue
+This is the first time you use the exchange %exchange%. Please read and accept its terms of service to continue the withdrawal.	TosWindow		This is the first time you use the exchange %exchange%. Please read and accept its terms of service to continue the withdrawal.
+Exchange added.	App		Exchange added.
+Delete…	TransactionWindow		Delete…
+Confirm at your bank	Formatting		Confirm at your bank
+Link:	OpenUriWindow		Link:
+Your bank will transfer this amount to the exchange, which then issues the corresponding coins to this wallet.	App		Your bank will transfer this amount to the exchange, which then issues the corresponding coins to this wallet.
+Wallet service	App		Wallet service
+The balance in this wallet is not sufficient for this operation.	Formatting		The balance in this wallet is not sufficient for this operation.
+Identity check required	Formatting		Identity check required
+Purpose:	App		Purpose:
+To add money, start a withdrawal on your bank's website and open the Taler link it gives you.	MainWindow		To add money, start a withdrawal on your bank's website and open the Taler link it gives you.
+Awaiting your confirmation	Formatting		Awaiting your confirmation
+Amount:	TransactionWindow		Amount:
+The merchant	App		The merchant
+Payment request paid	Formatting		Payment request paid
+Details:	App		Details:
+Cancel	OpenUriWindow		Cancel
+Expired	Formatting		Expired
+Decline	TosWindow		Decline
+Date:	TransactionWindow		Date:
+The server could not be reached. Check your internet connection and try again.	Formatting		The server could not be reached. Check your internet connection and try again.
+The link will be opened once the wallet service is connected.	App		The link will be opened once the wallet service is connected.
+You receive:	App		You receive:
+Charged:	TransactionWindow		Charged:
+About EuroWallet…	MainWindow		About EuroWallet…
+Merchant:	TransactionWindow		Merchant:
+The server sent an answer that could not be understood. Please try again later.	Formatting		The server sent an answer that could not be understood. Please try again later.
+Transaction ID:	TransactionWindow		Transaction ID:
+Your coins are kept by the GNU Taler wallet service, which EuroWallet could not reach.	MainWindow		Your coins are kept by the GNU Taler wallet service, which EuroWallet could not reach.
+This order has already been taken by another wallet.	Formatting		This order has already been taken by another wallet.
+Transaction	MainWindow		Transaction
+Connecting to the wallet service…	MainWindow		Connecting to the wallet service…
+Deposit to bank account	Formatting		Deposit to bank account
+Bank transfer fee:	App		Bank transfer fee:
+Reconnect	MainWindow		Reconnect
+The money is being received.	App		The money is being received.
+Completed	Formatting		Completed
+No transactions yet	MainWindow		No transactions yet
+EuroWallet	App		EuroWallet
+Open Taler link from clipboard	MainWindow		Open Taler link from clipboard
+Paying…	App		Paying…
+Cancelled	Formatting		Cancelled
+Not connected: this balance may be out of date.	MainWindow		Not connected: this balance may be out of date.
+Exchange:	App		Exchange:
+Description:	TransactionWindow		Description:
+Withdrawal	App		Withdrawal
+Confirm payment	App		Confirm payment
+Refresh	MainWindow		Refresh
+Cancelling the transaction…	App		Cancelling the transaction…
+Checking the transfer…	App		Checking the transfer…
+Withdraw %amount%	App		Withdraw %amount%
+Amount:	App		Amount:
+Show details…	MainWindow		Show details…
+EuroWallet	System name		EuroWallet
+The wallet could not be updated.	App		The wallet could not be updated.
+Payment	App		Payment
+In progress	Formatting		In progress
+Close	TransactionWindow		Close
+Loading the order…	App		Loading the order…
+Expired coins	Formatting		Expired coins
+Merchant:	App		Merchant:
+This kind of Taler link is not supported by this version of EuroWallet.	App		This kind of Taler link is not supported by this version of EuroWallet.
+Accept %amount%	App		Accept %amount%
+Connected to the wallet service (version %version%)	App		Connected to the wallet service (version %version%)
+Fees:	App		Fees:
+EuroWallet lost the connection to the wallet service.	Formatting		EuroWallet lost the connection to the wallet service.
+Choose the amount on your bank's website first, then open the link again.	App		Choose the amount on your bank's website first, then open the link again.
+Distributed under the terms of the MIT License.	App		Distributed under the terms of the MIT License.
+Failed	Formatting		Failed
+Amount sent:	App		Amount sent:
+The wallet service could not start	App		The wallet service could not start
+Quit	MainWindow		Quit
+Open Taler link	OpenUriWindow		Open Taler link
+Money received	Formatting		Money received
+This withdrawal has already been confirmed.	App		This withdrawal has already been confirmed.
+Refund requested.	App		Refund requested.
+Cancel	ConfirmWindow		Cancel
+Payment	Formatting		Payment
+Open link from clipboard	MainWindow		Open link from clipboard
+Withdraw from your bank	App		Withdraw from your bank
+Recovery	Formatting		Recovery
+Open	OpenUriWindow		Open
+Transaction deleted.	App		Transaction deleted.
+Accepting the money…	App		Accepting the money…
+Someone sent you money. It is added to this wallet once you accept it.	App		Someone sent you money. It is added to this wallet once you accept it.
+Refund	Formatting		Refund
+Accept money	App		Accept money
+Type	MainWindow		Type
+Not connected to the wallet service	App		Not connected to the wallet service
+The text is not a Taler link. Taler links start with \"taler://\".	App		The text is not a Taler link. Taler links start with \"taler://\".
+Cancel	App		Cancel
+Contacting the bank…	App		Contacting the bank…
+Amount	MainWindow		Amount
+No funds	MainWindow		No funds
+Wallet	MainWindow		Wallet
+Price:	App		Price:
+Received:	TransactionWindow		Received:
+Money sent	Formatting		Money sent
+Cancel transaction	TransactionWindow		Cancel transaction
+Copy ID	TransactionWindow		Copy ID
+Payment request	Formatting		Payment request
+Confirm	ConfirmWindow		Confirm
+Payment completed.	App		Payment completed.
+Delete transaction	App		Delete transaction
+Coin renewal	Formatting		Coin renewal
+The server is busy. Please try again in a few minutes.	Formatting		The server is busy. Please try again in a few minutes.
+Suspended	Formatting		Suspended
+Fees:	TransactionWindow		Fees:
+Delete	App		Delete
+Connecting to the wallet service…	App		Connecting to the wallet service…
+Connecting…	MainWindow		Connecting…
+Pay %amount%	App		Pay %amount%
+Transaction details	TransactionWindow		Transaction details
+Not supported yet	App		Not supported yet
+The payment is being processed.	App		The payment is being processed.
+Outgoing: %amount%	MainWindow		Outgoing: %amount%
+The bank did not name an exchange for this withdrawal, so it cannot be completed.	App		The bank did not name an exchange for this withdrawal, so it cannot be completed.
+The bank has cancelled this withdrawal.	App		The bank has cancelled this withdrawal.
+Withdrawal	Formatting		Withdrawal
+Not a Taler link	App		Not a Taler link
+Starting the withdrawal…	App		Starting the withdrawal…
+The operation could not be completed.	Formatting		The operation could not be completed.
+%merchant% asks for %amount%, which is more than this wallet can pay at the moment.\n\nWithdraw more money from your bank, then open the payment link again.	App		%merchant% asks for %amount%, which is more than this wallet can pay at the moment.\n\nWithdraw more money from your bank, then open the payment link again.
+This order has already been paid with this wallet.	App		This order has already been paid with this wallet.
+Cancelling	Formatting		Cancelling
+Incoming: %amount%	MainWindow		Incoming: %amount%
+Withdrawal started.	App		Withdrawal started.
+The installed wallet service is not compatible with this exchange. Please update the wallet service.	Formatting		The installed wallet service is not compatible with this exchange. Please update the wallet service.
+Delete this transaction from the history?\n\nThis only removes the record from this wallet; it does not change your balance. It cannot be undone.	App		Delete this transaction from the history?\n\nThis only removes the record from this wallet; it does not change your balance. It cannot be undone.
+Open Taler link…	MainWindow		Open Taler link…
+Order:	App		Order:
+Description	MainWindow		Description
+The exchange may keep a small fee: the amount credited is shown in the transaction once it is complete.	App		The exchange may keep a small fee: the amount credited is shown in the transaction once it is complete.
+The installed wallet service does not support this operation. Please update the wallet service.	Formatting		The installed wallet service does not support this operation. Please update the wallet service.
+Terms of service	TosWindow		Terms of service
+Money received	App		Money received
+Start it with \"taler-wallet-cli advanced serve --no-init\", then click Reconnect.	MainWindow		Start it with \"taler-wallet-cli advanced serve --no-init\", then click Reconnect.
+Status:	TransactionWindow		Status:
+Available balance	MainWindow		Available balance

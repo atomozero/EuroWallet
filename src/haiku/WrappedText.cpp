@@ -24,6 +24,8 @@ CreateWrappedText(const char* text, float widthEms, bool small)
 	float maxWidth = be_plain_font->Size() * widthEms;
 
 	BGroupView* group = new BGroupView(B_VERTICAL, 0);
+	// reserve the wrapping width, so that no line touches the window edge
+	group->SetExplicitMinSize(BSize(maxWidth, B_SIZE_UNSET));
 	BString remaining(text);
 	while (!remaining.IsEmpty()) {
 		BString line;

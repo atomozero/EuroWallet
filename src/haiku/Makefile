@@ -50,8 +50,10 @@ LOCAL_INCLUDE_PATHS = $(CORE)
 
 OPTIMIZE := FULL
 
-# add "it" once locales/it.catkeys exists (make catkeys, then translate)
-LOCALES = en
+# locales/en.catkeys comes from "make catkeys"; translate it into
+# locales/<language>.catkeys keeping its fingerprint, then
+# "make bindcatalogs" embeds the catalogs in the executable.
+LOCALES = en it
 
 DEFINES =
 

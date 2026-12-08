@@ -20,7 +20,13 @@ Wallet nativo **GNU Taler** per **Haiku** e **RenkuOS**, scritto con la Be API.
 
 ![Conferma di pagamento](docs/screenshots/eurowallet-0.1-payment.png)
 
-Gli screenshot usano i dati del server finto (valuta di test KUDOS).
+Gli screenshot usano i dati del server finto (valuta di test KUDOS), con il
+sistema impostato in italiano.
+
+Lingue: inglese e italiano (`src/haiku/locales`). La lingua segue le
+impostazioni di sistema (Preferenze ▸ Lingua). Dopo aver cambiato il codice,
+`make catkeys` rigenera `en.catkeys` e `make bindcatalogs` incorpora i
+cataloghi nell'eseguibile.
 
 Funzioni dell'interfaccia:
 

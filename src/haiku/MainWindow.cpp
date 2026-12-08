@@ -45,12 +45,12 @@ static const float kNoticeTitleFontScale = 1.2f;
 static const float kSmallFontScale = 0.9f;
 
 // column widths, in multiples of the plain font size
-static const float kWindowWidthEms = 62.0f;
+static const float kWindowWidthEms = 66.0f;
 static const float kWindowHeightEms = 40.0f;
 static const float kDateColumnEms = 13.0f;
-static const float kDescriptionColumnEms = 18.0f;
+static const float kDescriptionColumnEms = 16.0f;
 static const float kTypeColumnEms = 9.0f;
-static const float kStateColumnEms = 10.0f;
+static const float kStateColumnEms = 14.0f;
 static const float kAmountColumnEms = 9.0f;
 static const float kMinListHeightEms = 18.0f;
 
