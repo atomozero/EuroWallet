@@ -24,6 +24,7 @@ SRCS = \
 	TosWindow.cpp \
 	TransactionColumns.cpp \
 	TransactionWindow.cpp \
+	WalletService.cpp \
 	WrappedText.cpp \
 	$(CORE)/Amount.cpp \
 	$(CORE)/JsonValue.cpp \

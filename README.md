@@ -13,7 +13,7 @@ Wallet nativo **GNU Taler** per **Haiku** e **RenkuOS**, scritto con la Be API.
 |-------|-------|
 | Core portabile (`src/core`) | Compila senza warning con `-Wall -Wextra -Werror` su **Haiku R1/beta6** (gcc 15.3) e su Linux. 116 controlli unitari superati. Su Linux è pulito anche con ASan/UBSan e TSan. |
 | Trasporto socket verso `taler-wallet-cli advanced serve` | Provato su Haiku contro wallet-core **1.2.1** e contro i sorgenti recenti (**1.6.52-187**, commit `a821326`). Con le versioni 1.2.x si usa `preparePayForUri` al posto di `preparePayForUriV2`; con le recenti, che caricano l'ordine in background, EuroWallet attende che l'ordine sia arrivato prima di chiedere la conferma. |
-| Interfaccia Haiku (`src/haiku`) | Compila e si avvia su Haiku R1/beta6 x86_64 (in QEMU). **Prelievo reale riuscito**: 25 KUDOS dalla banca demo, con condizioni dell'exchange e conferma fatte nelle finestre di EuroWallet. Pagamento, denaro ricevuto e annullamento sono stati provati solo con il server finto. |
+| Interfaccia Haiku (`src/haiku`) | Avvia da sé il servizio wallet se non è attivo. Compila e si avvia su Haiku R1/beta6 x86_64 (in QEMU). **Prelievo reale riuscito**: 25 KUDOS dalla banca demo, con condizioni dell'exchange e conferma fatte nelle finestre di EuroWallet. Pagamento, denaro ricevuto e annullamento sono stati provati solo con il server finto. |
 | Trasporto embedded (`libtalerwalletcore`) | Bozza non verificata e non compilata: serve il port di quickjs-tart. |
 
 ![EuroWallet su Haiku R1/beta6](docs/screenshots/eurowallet-0.1-haiku-r1beta6.png)
@@ -61,21 +61,28 @@ di taler-typescript-core (`pnpm install --filter
 @gnu-taler/taler-wallet-cli... build`), da una copia git con la storia e
 i tag (`git fetch --unshallow --tags`), da cui la build ricava la versione.
 
-Avviare il servizio con `nohup`: lanciato in background da uno script che
-poi termina, su Haiku è stato visto chiudersi senza errori.
+Il servizio wallet non va avviato a mano: se sul socket non risponde
+nessuno, EuroWallet cerca `taler-wallet-cli` nel `PATH` e nelle cartelle
+`non-packaged/bin` e lo avvia da solo (con `nohup`, così resta attivo anche
+dopo la chiusura dell'interfaccia), con il database predefinito della CLI.
+L'output finisce in `~/config/settings/EuroWallet/wallet-service.log`. Se
+il servizio cade, EuroWallet si ricollega e, se serve, lo riavvia; il
+pulsante Riconnetti ricomincia da capo.
 
 ```sh
-# 1. wallet-core
-taler-wallet-cli advanced serve --no-init &
-
-# 2. l'applicazione
 cd src/haiku
 make            # requisiti: pkgman install gcc binutils make haiku_devel makefile_engine
 ./objects.*/EuroWallet          # il percorso esatto dipende dall'architettura
 ```
 
 Socket diverso da `~/.wallet-core.sock`: impostare `TALER_WALLET_CONNECTION`,
-la stessa variabile usata da `taler-wallet-cli`.
+la stessa variabile usata da `taler-wallet-cli`. Un servizio avviato a mano
+su quel socket (per esempio con `--wallet-db` per un altro database) viene
+usato così com'è:
+
+```sh
+nohup taler-wallet-cli --wallet-db=$HOME/altro.sqlite3 advanced serve --no-init &
+```
 
 Per le prove si usano i servizi demo <https://demo.taler.net/> con la valuta
 di test KUDOS: prelevare dalla banca demo, poi pagare nel negozio demo.

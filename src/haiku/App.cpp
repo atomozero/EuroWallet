@@ -45,6 +45,13 @@ static const int32 kDeleteButton = 1;
 	// the delete alert is built as (Cancel, Delete)
 static const bigtime_t kPayDetailsRetryDelay = 1000000;
 static const int32 kPayDetailsMaxAttempts = 120;
+static const bigtime_t kConnectRetryDelay = 1000000;
+static const bigtime_t kReconnectDelay = 3000000;
+static const int32 kMaxConnectAttempts = 180;
+	// the service needs a while to start, a long one on slow machines
+static const int32 kMaxServiceStarts = 3;
+	// per Reconnect click, so that a crashing service is not restarted
+	// forever
 	// newer wallet-cores answer preparePayForUriV2 before they have the
 	// order; under slow (emulated) crypto that can take a minute
 
@@ -70,7 +77,10 @@ App::App()
 	BApplication(kAppSignature),
 	fWindow(NULL),
 	fReady(false),
-	fRefreshScheduled(false)
+	fRefreshScheduled(false),
+	fServiceStarts(0),
+	fConnectAttempts(0),
+	fRetryScheduled(false)
 {
 	// Same variable as taler-wallet-cli --wallet-connection.
 	const char* socketPath = getenv("TALER_WALLET_CONNECTION");
@@ -96,7 +106,7 @@ App::ReadyToRun()
 	BMessenger self(this);
 	fClient.SetNotificationHandler(ForwardNotifications(self));
 	fClient.SetClosedHandler(ForwardClosed(self));
-	_Connect();
+	_Connect(true);
 }
 
 
@@ -156,18 +166,34 @@ App::MessageReceived(BMessage* message)
 			break;
 
 		case kMsgWalletClosed:
+			// try again on our own: the service may just have restarted
 			fReady = false;
-			_SetConnection(kDisconnected,
-				B_TRANSLATE("Not connected to the wallet service"));
+			fConnectAttempts = 0;
 			_SetStatus("");
+			_SetConnection(kConnecting,
+				B_TRANSLATE("Connection lost, reconnecting…"),
+				B_TRANSLATE("Reconnecting to the wallet service…"),
+				B_TRANSLATE("The connection to the wallet service was lost."));
+			_ScheduleConnectRetry(kReconnectDelay);
 			break;
 
 		case kMsgRefresh:
 			fRefreshScheduled = false;
 			if (fReady)
 				_Refresh();
-			else
-				_Connect();
+			else if (!fRetryScheduled)
+				_Connect(true);
+			break;
+
+		case kMsgReconnect:
+			if (!fReady)
+				_Connect(true);
+			break;
+
+		case kMsgConnectRetry:
+			fRetryScheduled = false;
+			if (!fReady)
+				_Connect(false);
 			break;
 
 		case kMsgShowOpenUriWindow:
@@ -251,19 +277,81 @@ App::MessageReceived(BMessage* message)
 
 
 void
-App::_Connect()
+App::_Connect(bool userRequest)
 {
-	_SetConnection(kConnecting,
-		B_TRANSLATE("Connecting to the wallet service…"));
+	if (userRequest) {
+		fServiceStarts = 0;
+		fConnectAttempts = 0;
+	}
+	if (fConnectAttempts == 0) {
+		_SetConnection(kConnecting,
+			B_TRANSLATE("Connecting to the wallet service…"));
+	}
 
 	std::string error;
-	if (!fClient.Connect(new SocketTransport(fSocketPath.String()), error)) {
-		_SetConnection(kDisconnected,
-			B_TRANSLATE("Not connected to the wallet service"));
+	if (fClient.Connect(new SocketTransport(fSocketPath.String()), error)) {
+		fClient.InitWallet(false, _Reply(kRequestInit));
 		return;
 	}
 
-	fClient.InitWallet(false, _Reply(kRequestInit));
+	// Nothing answers: start the service, unless it is already starting.
+	if (!fService.IsRunning()) {
+		if (!fService.Find()) {
+			_SetConnection(kDisconnected,
+				B_TRANSLATE("The wallet service is not installed"),
+				B_TRANSLATE("The wallet service is not installed"),
+				B_TRANSLATE("EuroWallet keeps no money itself: the coins are "
+					"held by the GNU Taler wallet service, taler-wallet-cli."),
+				B_TRANSLATE("Install taler-wallet-cli and Node.js (see the "
+					"README), then click Reconnect."));
+			return;
+		}
+		if (fServiceStarts >= kMaxServiceStarts
+			|| fService.Start(fSocketPath.String()) != B_OK) {
+			BString hint(B_TRANSLATE("Details are in the log file %path%."));
+			hint.ReplaceFirst("%path%", fService.LogPath());
+			_SetConnection(kDisconnected,
+				B_TRANSLATE("The wallet service could not start"),
+				B_TRANSLATE("The wallet service could not start"),
+				B_TRANSLATE("Click Reconnect to try again."), hint.String());
+			return;
+		}
+		fServiceStarts++;
+		fConnectAttempts = 0;
+	}
+
+	if (fConnectAttempts >= kMaxConnectAttempts) {
+		BString hint(B_TRANSLATE("Details are in the log file %path%."));
+		hint.ReplaceFirst("%path%", fService.LogPath());
+		_SetConnection(kDisconnected,
+			B_TRANSLATE("The wallet service does not answer"),
+			B_TRANSLATE("The wallet service does not answer"),
+			B_TRANSLATE("It was started but did not become ready. Click "
+				"Reconnect to try again."), hint.String());
+		return;
+	}
+
+	if (fConnectAttempts == 0) {
+		_SetConnection(kConnecting,
+			B_TRANSLATE("Starting the wallet service…"),
+			B_TRANSLATE("Starting the wallet service…"),
+			B_TRANSLATE("The GNU Taler wallet service keeps your coins; "
+				"EuroWallet starts it for you."),
+			B_TRANSLATE("On a slow computer this can take a minute."));
+	}
+	fConnectAttempts++;
+	_ScheduleConnectRetry(kConnectRetryDelay);
+}
+
+
+void
+App::_ScheduleConnectRetry(bigtime_t delay)
+{
+	if (fRetryScheduled)
+		return;
+	fRetryScheduled = true;
+	BMessage retry(kMsgConnectRetry);
+	BMessageRunner::StartSending(BMessenger(this), &retry, delay, 1);
 }
 
 
@@ -271,6 +359,7 @@ void
 App::_HandleInit(const JsonValue& result)
 {
 	fReady = true;
+	fConnectAttempts = 0;
 	BString text(B_TRANSLATE("Connected to the wallet service (version %version%)"));
 	text.ReplaceFirst("%version%",
 		result.Get("versionInfo").Get("implementationSemver").AsString().c_str());
@@ -410,13 +499,16 @@ App::_HandleResult(BMessage* message)
 		switch (request) {
 			case kRequestInit:
 				fReady = false;
+				if (message->GetInt64("code", 0) == kTransportErrorCode) {
+					// dropped while starting up: the closed handler
+					// already schedules a new attempt
+					break;
+				}
 				_SetConnection(kDisconnected,
-					B_TRANSLATE("The wallet service could not start"));
-				// A dropped connection is already explained by the main
-				// window (and is often recovered by the next refresh): an
-				// alert would only linger after the fact.
-				if (message->GetInt64("code", 0) != kTransportErrorCode)
-					_ShowError(B_TRANSLATE("Wallet service"), message);
+					B_TRANSLATE("The wallet service could not start"),
+					B_TRANSLATE("The wallet service could not start"),
+					ErrorExplanation(message->GetInt64("code", 0)).String(),
+					message->GetString("hint", ""));
 				break;
 			case kRequestBalances:
 			case kRequestTransactions:
@@ -855,13 +947,20 @@ App::_SetStatus(const char* text)
 
 
 void
-App::_SetConnection(int32 state, const char* text)
+App::_SetConnection(int32 state, const char* text, const char* noticeTitle,
+	const char* noticeText, const char* noticeHint)
 {
 	if (fWindow == NULL)
 		return;
 	BMessage message(kMsgSetConnection);
 	message.AddInt32("state", state);
 	message.AddString("text", text);
+	if (noticeTitle != NULL)
+		message.AddString("noticeTitle", noticeTitle);
+	if (noticeText != NULL)
+		message.AddString("noticeText", noticeText);
+	if (noticeHint != NULL)
+		message.AddString("noticeHint", noticeHint);
 	fWindow->PostMessage(&message);
 }
 

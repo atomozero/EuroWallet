@@ -24,6 +24,8 @@ public:
 	virtual						~TransportSink() {}
 
 	virtual	void				TransportMessage(const std::string& json) = 0;
+			// The connection ended on its own (the other side closed it, an
+			// error); not called after Stop().
 	virtual	void				TransportClosed(const std::string& reason) = 0;
 };
 

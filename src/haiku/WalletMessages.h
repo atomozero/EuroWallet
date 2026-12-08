@@ -25,6 +25,9 @@ enum {
 	kMsgShowOpenUriWindow		= 'souw',
 	kMsgPasteUri				= 'puri',
 	kMsgRefresh					= 'rfsh',
+	kMsgReconnect				= 'rcon',
+		// the user asked to connect again
+	kMsgConnectRetry			= 'crty',
 	kMsgConfirmPay				= 'cpay',
 	kMsgConfirmWithdrawal		= 'cwdr',
 	kMsgAcceptTos				= 'atos',
@@ -47,7 +50,9 @@ enum {
 	kMsgSetStatus				= 'stat',
 		// "text" string: what EuroWallet is doing right now, or empty
 	kMsgSetConnection			= 'scon'
-		// "state" int32 (connection_state), "text" string
+		// "state" int32 (connection_state), "text" string; optional
+		// "noticeTitle", "noticeText", "noticeHint": what the window shows
+		// in place of the history while not connected
 };
 
 

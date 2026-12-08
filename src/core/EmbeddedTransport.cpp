@@ -147,7 +147,7 @@ EmbeddedTransport::Stop()
 	// not necessarily end by itself after "shutdown".
 	TALER_WALLET_destroy(fInstance);
 	fInstance = NULL;
-	fSink->TransportClosed("wallet-core shut down");
+	// a deliberate stop is not reported (see WalletTransport::Stop())
 }
 
 #endif	// EW_WITH_EMBEDDED

@@ -11,6 +11,7 @@
 #include <StringList.h>
 
 #include "WalletClient.h"
+#include "WalletService.h"
 
 
 class MainWindow;
@@ -31,13 +32,18 @@ public:
 	virtual	bool				QuitRequested();
 
 private:
-			void				_Connect();
+			// userRequest: Reconnect was clicked, so try everything again
+			void				_Connect(bool userRequest);
+			void				_ScheduleConnectRetry(bigtime_t delay);
 			void				_Refresh();
 			void				_ScheduleRefresh();
 			void				_OpenUri(const BString& uri);
 			void				_PasteUri();
 			void				_SetStatus(const char* text);
-			void				_SetConnection(int32 state, const char* text);
+			void				_SetConnection(int32 state, const char* text,
+									const char* noticeTitle = NULL,
+									const char* noticeText = NULL,
+									const char* noticeHint = NULL);
 			void				_ShowError(const char* title,
 									const BMessage* result);
 			void				_ShowInfo(const char* title, const char* text);
@@ -70,6 +76,11 @@ private:
 			bool				fReady;
 			bool				fRefreshScheduled;
 			BStringList			fPendingUris;
+
+			WalletService		fService;
+			int32				fServiceStarts;
+			int32				fConnectAttempts;
+			bool				fRetryScheduled;
 };
 
 

@@ -94,8 +94,11 @@ MainWindow::MainWindow()
 		.Add(new BSeparatorView(B_HORIZONTAL))
 		.Add(_BuildStatusBar());
 
-	_SetConnection(kConnecting, B_TRANSLATE("Connecting to the wallet "
-		"service…"));
+	BMessage connecting(kMsgSetConnection);
+	connecting.AddInt32("state", kConnecting);
+	connecting.AddString("text",
+		B_TRANSLATE("Connecting to the wallet service…"));
+	_SetConnection(&connecting);
 }
 
 
@@ -154,7 +157,11 @@ MainWindow::_BuildHeader()
 	fBalanceView->SetFont(&font);
 
 	fBalanceNoteView = MutedLabel("balance note", "", true);
-	fBalanceNoteView->SetExplicitMinSize(BSize(0, B_SIZE_UNSET));
+	// the text changes later; leave room for the longest one, the warning
+	// shown while not connected
+	fBalanceNoteView->SetExplicitMinSize(BSize(
+		fBalanceNoteView->StringWidth(B_TRANSLATE("Not connected: this "
+			"balance may be out of date.")), B_SIZE_UNSET));
 
 	BButton* openButton = new BButton("open", B_TRANSLATE("Open Taler link…"),
 		new BMessage(kMsgShowOpenUriWindow));
@@ -250,7 +257,7 @@ MainWindow::_BuildStatusBar()
 	fActivityView->SetExplicitMinSize(BSize(0, B_SIZE_UNSET));
 
 	fReconnectButton = new BButton("reconnect", B_TRANSLATE("Reconnect"),
-		new BMessage(kMsgRefresh));
+		new BMessage(kMsgReconnect));
 	fReconnectButton->SetTarget(be_app);
 	fReconnectButton->Hide();
 
@@ -280,8 +287,7 @@ MainWindow::MessageReceived(BMessage* message)
 			_SetActivity(message->GetString("text", ""));
 			break;
 		case kMsgSetConnection:
-			_SetConnection(message->GetInt32("state", kDisconnected),
-				message->GetString("text", ""));
+			_SetConnection(message);
 			break;
 		case kMsgShowTransaction:
 			_ShowSelectedTransaction();
@@ -375,10 +381,15 @@ MainWindow::_UpdateTransactions(const char* json)
 
 
 void
-MainWindow::_SetConnection(int32 state, const char* text)
+MainWindow::_SetConnection(const BMessage* message)
 {
+	int32 state = message->GetInt32("state", kDisconnected);
 	fConnected = state == kConnected;
-	fConnectionView->SetState(static_cast<connection_state>(state), text);
+	fConnectionView->SetState(static_cast<connection_state>(state),
+		message->GetString("text", ""));
+	fNoticeTitle = message->GetString("noticeTitle", "");
+	fNoticeText = message->GetString("noticeText", "");
+	fNoticeHint = message->GetString("noticeHint", "");
 
 	if (state == kDisconnected) {
 		if (fReconnectButton->IsHidden())
@@ -444,14 +455,18 @@ MainWindow::_UpdateNotice()
 			"on your bank's website and open the Taler link it gives you."));
 		fNoticeHintView->SetText(B_TRANSLATE("Payments, refunds and money "
 			"received will be listed here."));
+	} else if (!fNoticeTitle.IsEmpty()) {
+		// App explains what is going on: starting, not installed, ...
+		fNoticeTitleView->SetText(fNoticeTitle.String());
+		fNoticeTextView->SetText(fNoticeText.String());
+		fNoticeHintView->SetText(fNoticeHint.String());
 	} else if (fConnectionView->State() == kDisconnected) {
-		fNoticeTitleView->SetText(B_TRANSLATE("The wallet service is not "
-			"running"));
+		fNoticeTitleView->SetText(B_TRANSLATE("Not connected to the wallet "
+			"service"));
 		fNoticeTextView->SetText(B_TRANSLATE("Your coins are kept by the GNU "
 			"Taler wallet service, which EuroWallet could not reach."));
-		fNoticeHintView->SetText(B_TRANSLATE("Start it with "
-			"\"taler-wallet-cli advanced serve --no-init\", then click "
-			"Reconnect."));
+		fNoticeHintView->SetText(B_TRANSLATE("Click Reconnect to try "
+			"again."));
 	} else {
 		fNoticeTitleView->SetText(B_TRANSLATE("Connecting…"));
 		fNoticeTextView->SetText("");

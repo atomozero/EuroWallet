@@ -36,7 +36,7 @@ private:
 
 			void				_UpdateBalances(const char* json);
 			void				_UpdateTransactions(const char* json);
-			void				_SetConnection(int32 state, const char* text);
+			void				_SetConnection(const BMessage* message);
 			void				_SetActivity(const char* text);
 			void				_UpdateNotice();
 			void				_ShowSelectedTransaction();
@@ -59,6 +59,9 @@ private:
 			BString				fBalanceNote;
 			BString				fUpdatedText;
 			BString				fActivityText;
+			BString				fNoticeTitle;
+			BString				fNoticeText;
+			BString				fNoticeHint;
 };
 
 

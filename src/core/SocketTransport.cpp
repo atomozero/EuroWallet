@@ -190,11 +190,17 @@ SocketTransport::_ReaderLoop()
 		}
 	}
 
+	// Stop() sets fClosed first: a deliberate close is not reported, the
+	// owner knows about it (and WalletClient::Disconnect() fails what is
+	// pending).
+	bool deliberate;
 	{
 		PosixLocker locker(&fLock);
+		deliberate = fClosed;
 		fClosed = true;
 	}
-	fSink->TransportClosed(reason);
+	if (!deliberate)
+		fSink->TransportClosed(reason);
 }
 
 
