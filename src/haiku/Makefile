@@ -33,7 +33,7 @@ SRCS = \
 	$(CORE)/WalletModels.cpp \
 	$(CORE)/WalletSocketCodec.cpp
 
-RDEFS = EuroWallet.rdef
+RDEFS = EuroWallet.rdef Icon.rdef
 
 LIBS = be columnlistview localestub network $(STDCPPLIBS)
 
