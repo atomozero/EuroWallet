@@ -29,14 +29,22 @@ enum {
 	kMsgConfirmWithdrawal		= 'cwdr',
 	kMsgAcceptTos				= 'atos',
 	kMsgConfirmPeerPushCredit	= 'cppc',
+	kMsgCancelTransaction		= 'cntx',
+		// "transactionId": the user declined; abort or forget it
+	kMsgAbortTransaction		= 'abtx',
+	kMsgDeleteTransaction		= 'dltx',
+		// "transactionId"
+	kMsgDeleteConfirmed			= 'dlok',
 
 	// model updates (to MainWindow)
 	kMsgBalancesUpdated			= 'bupd',
 		// "result" string: getBalances JSON result
 	kMsgTransactionsUpdated		= 'tupd',
 		// "result" string: getTransactionsV2 JSON result
-	kMsgSetStatus				= 'stat'
-		// "text" string
+	kMsgSetStatus				= 'stat',
+		// "text" string: what EuroWallet is doing right now, or empty
+	kMsgSetConnection			= 'scon'
+		// "state" int32 (connection_state), "text" string
 };
 
 
@@ -56,7 +64,10 @@ enum wallet_request {
 	kRequestPreparePushCredit,
 	kRequestConfirmPushCredit,
 	kRequestRefund,
-	kRequestAddExchange
+	kRequestAddExchange,
+	kRequestCancelLookup,
+	kRequestCancel,
+	kRequestDelete
 };
 
 

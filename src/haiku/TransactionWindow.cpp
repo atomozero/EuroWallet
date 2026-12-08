@@ -1,0 +1,169 @@
+/*
+ * Copyright 2026, Andrea Bernardi.
+ * Copyright 2026, EuroWallet contributors. All rights reserved.
+ * Distributed under the terms of the MIT License.
+ */
+
+
+#include "TransactionWindow.h"
+
+#include <AutoLocker.h>
+#include <Box.h>
+#include <Button.h>
+#include <Catalog.h>
+#include <Clipboard.h>
+#include <LayoutBuilder.h>
+#include <StringView.h>
+
+#include "DetailsView.h"
+#include "Formatting.h"
+#include "WalletMessages.h"
+
+
+#undef B_TRANSLATION_CONTEXT
+#define B_TRANSLATION_CONTEXT "TransactionWindow"
+
+
+static const uint32 kMsgCopyId = 'cpid';
+static const uint32 kMsgAbortClicked = 'abcl';
+static const uint32 kMsgDeleteClicked = 'dlcl';
+static const float kAmountFontScale = 1.6f;
+
+
+TransactionWindow::TransactionWindow(const TransactionSummary& transaction,
+	const BMessenger& target)
+	:
+	BWindow(BRect(0, 0, 100, 100), B_TRANSLATE("Transaction details"),
+		B_TITLED_WINDOW, B_NOT_ZOOMABLE | B_NOT_RESIZABLE
+			| B_AUTO_UPDATE_SIZE_LIMITS | B_CLOSE_ON_ESCAPE),
+	fTransaction(transaction),
+	fTarget(target)
+{
+	BStringView* typeView = new BStringView("type",
+		TransactionTypeLabel(transaction.type).String());
+	typeView->SetFont(be_bold_font);
+
+	BStringView* amountView = new BStringView("amount",
+		FormatSignedAmount(transaction.amountEffective,
+			transaction.incoming).String());
+	BFont font(be_bold_font);
+	font.SetSize(font.Size() * kAmountFontScale);
+	amountView->SetFont(&font);
+
+	DetailsView* details = new DetailsView("details");
+	details->AddRow(B_TRANSLATE("Status:"),
+		TransactionStateLabel(transaction).String());
+	if (transaction.timestamp > 0) {
+		details->AddRow(B_TRANSLATE("Date:"),
+			FormatDateTime(static_cast<time_t>(transaction.timestamp)).String());
+	}
+	if (!transaction.merchant.empty())
+		details->AddRow(B_TRANSLATE("Merchant:"), transaction.merchant.c_str());
+	if (!transaction.description.empty()) {
+		details->AddRow(B_TRANSLATE("Description:"),
+			transaction.description.c_str());
+	}
+	if (!transaction.exchangeBaseUrl.empty()) {
+		details->AddRow(B_TRANSLATE("Exchange:"),
+			HostOf(transaction.exchangeBaseUrl).String());
+	}
+
+	// raw: what the merchant receives or the bank sent; effective: what
+	// actually leaves or enters the wallet
+	details->AddSeparator();
+	Amount fees;
+	bool haveFees = transaction.incoming
+		? Amount::Subtract(transaction.amountRaw, transaction.amountEffective,
+			fees)
+		: Amount::Subtract(transaction.amountEffective, transaction.amountRaw,
+			fees);
+	details->AddRow(B_TRANSLATE("Amount:"),
+		FormatAmount(transaction.amountRaw).String());
+	if (haveFees)
+		details->AddRow(B_TRANSLATE("Fees:"), FormatAmount(fees).String());
+	details->AddTotalRow(transaction.incoming
+			? B_TRANSLATE("Received:") : B_TRANSLATE("Charged:"),
+		FormatAmount(transaction.amountEffective).String());
+	details->AddSeparator();
+	details->AddRow(B_TRANSLATE("Transaction ID:"),
+		transaction.transactionId.c_str());
+
+	BBox* box = new BBox("box");
+	box->AddChild(details);
+
+	BButton* closeButton = new BButton("close", B_TRANSLATE("Close"),
+		new BMessage(B_QUIT_REQUESTED));
+	BButton* copyButton = new BButton("copy", B_TRANSLATE("Copy ID"),
+		new BMessage(kMsgCopyId));
+
+	BLayoutBuilder::Group<> builder(this, B_VERTICAL, B_USE_DEFAULT_SPACING);
+	builder.SetInsets(B_USE_WINDOW_INSETS)
+		.AddGroup(B_HORIZONTAL)
+			.Add(typeView)
+			.AddGlue()
+			.Add(amountView)
+		.End()
+		.Add(box);
+
+	BGroupLayout* buttons;
+	builder.AddGroup(B_HORIZONTAL)
+		.GetLayout(&buttons)
+		.Add(copyButton)
+		.AddGlue()
+	.End();
+
+	// "abort" stops a transaction that is still running, such as a
+	// payment awaiting confirmation; "delete" only removes history.
+	if (transaction.HasAction("abort")) {
+		buttons->AddView(new BButton("abort", B_TRANSLATE("Cancel transaction"),
+			new BMessage(kMsgAbortClicked)));
+	} else if (transaction.HasAction("delete")) {
+		buttons->AddView(new BButton("delete", B_TRANSLATE("Delete…"),
+			new BMessage(kMsgDeleteClicked)));
+	}
+	buttons->AddView(closeButton);
+
+	SetDefaultButton(closeButton);
+	ResizeToPreferred();
+	CenterOnScreen();
+}
+
+
+void
+TransactionWindow::MessageReceived(BMessage* message)
+{
+	switch (message->what) {
+		case kMsgCopyId:
+		{
+			AutoLocker<BClipboard> locker(be_clipboard);
+			if (!locker.IsLocked())
+				break;
+			be_clipboard->Clear();
+			BMessage* clip = be_clipboard->Data();
+			clip->AddData("text/plain", B_MIME_TYPE,
+				fTransaction.transactionId.c_str(),
+				fTransaction.transactionId.size());
+			be_clipboard->Commit();
+			break;
+		}
+		case kMsgAbortClicked:
+			_SendAction(kMsgAbortTransaction);
+			break;
+		case kMsgDeleteClicked:
+			_SendAction(kMsgDeleteTransaction);
+			break;
+		default:
+			BWindow::MessageReceived(message);
+			break;
+	}
+}
+
+
+void
+TransactionWindow::_SendAction(uint32 what)
+{
+	BMessage action(what);
+	action.AddString("transactionId", fTransaction.transactionId.c_str());
+	fTarget.SendMessage(&action);
+	Quit();
+}

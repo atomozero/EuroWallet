@@ -331,7 +331,8 @@ TestModels()
 		" \"timestamp\":{\"t_s\":1765200000},"
 		" \"txState\":{\"major\":\"done\"},"
 		" \"amountRaw\":\"EUR:2\",\"amountEffective\":\"EUR:2.01\","
-		" \"info\":{\"summary\":\"Caff\\u00e8\",\"merchant\":{\"name\":\"Bar\"}}},"
+		" \"info\":{\"summary\":\"Caff\\u00e8\",\"merchant\":{\"name\":\"Bar\"}},"
+		" \"txActions\":[\"delete\"]},"
 		"{\"transactionId\":\"txn:withdrawal:XYZ\",\"type\":\"withdrawal\","
 		" \"timestamp\":{\"t_s\":\"never\"},"
 		" \"txState\":{\"major\":\"pending\",\"minor\":\"bank-confirm-transfer\"},"
@@ -351,6 +352,12 @@ TestModels()
 	CHECK(transactions[1].timestamp == 0);
 	CHECK_EQUAL(transactions[1].stateMinor, "bank-confirm-transfer");
 	CHECK_EQUAL(transactions[1].summary, "https://exchange.example/");
+	CHECK_EQUAL(transactions[0].merchant, "Bar");
+	CHECK_EQUAL(transactions[0].description, "Caff\xC3\xA8");
+	CHECK(transactions[0].HasAction("delete"));
+	CHECK(!transactions[0].HasAction("abort"));
+	CHECK(transactions[1].description.empty());
+	CHECK_EQUAL(transactions[1].exchangeBaseUrl, "https://exchange.example/");
 }
 
 

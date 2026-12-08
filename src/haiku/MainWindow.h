@@ -7,35 +7,58 @@
 #define MAIN_WINDOW_H
 
 
+#include <String.h>
 #include <Window.h>
 
 
-class BListView;
+class BButton;
+class BCardLayout;
+class BColumnListView;
 class BMenuBar;
 class BStringView;
+class ConnectionView;
 
 
-// Shows balances and transactions. Holds no wallet logic: App sends it
-// kMsgBalancesUpdated, kMsgTransactionsUpdated and kMsgSetStatus, and menu
-// commands go back to App.
+// Shows the balance and the transaction history. Holds no wallet logic:
+// App sends it kMsgBalancesUpdated, kMsgTransactionsUpdated,
+// kMsgSetConnection and kMsgSetStatus; commands go back to App.
 class MainWindow : public BWindow {
 public:
 								MainWindow();
-	virtual						~MainWindow();
 
 	virtual	void				MessageReceived(BMessage* message);
 
 private:
 			BMenuBar*			_BuildMenuBar();
+			BView*				_BuildHeader();
+			BView*				_BuildList();
+			BView*				_BuildStatusBar();
+
 			void				_UpdateBalances(const char* json);
 			void				_UpdateTransactions(const char* json);
-			void				_RemoveAllTransactions();
+			void				_SetConnection(int32 state, const char* text);
+			void				_SetActivity(const char* text);
+			void				_UpdateNotice();
+			void				_ShowSelectedTransaction();
+			void				_MarkUpdated();
 
 private:
 			BStringView*		fBalanceView;
-			BStringView*		fPendingView;
-			BListView*			fTransactionList;
-			BStringView*		fStatusView;
+			BStringView*		fBalanceNoteView;
+			BColumnListView*	fTransactionList;
+			BCardLayout*		fListCards;
+			BStringView*		fNoticeTitleView;
+			BStringView*		fNoticeTextView;
+			BStringView*		fNoticeHintView;
+			ConnectionView*		fConnectionView;
+			BStringView*		fActivityView;
+			BButton*			fReconnectButton;
+
+			bool				fConnected;
+			bool				fHaveBalances;
+			BString				fBalanceNote;
+			BString				fUpdatedText;
+			BString				fActivityText;
 };
 
 

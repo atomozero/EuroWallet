@@ -48,6 +48,15 @@ struct TransactionSummary {
 			bool				incoming;
 				// money flows into the wallet
 			std::string			summary;
+				// one line for lists: "merchant – order" or the exchange
+			std::string			description;
+				// order or purse summary, may be empty
+			std::string			merchant;
+			std::string			exchangeBaseUrl;
+			std::vector<std::string> actions;
+				// txActions: "abort", "delete", "suspend", "resume", ...
+
+			bool				HasAction(const std::string& action) const;
 };
 
 

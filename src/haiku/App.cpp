@@ -19,6 +19,10 @@
 #include <MessageRunner.h>
 
 #include "Amount.h"
+#include "ConfirmWindow.h"
+#include "ConnectionView.h"
+#include "DetailsView.h"
+#include "Formatting.h"
 #include "JsonValue.h"
 #include "MainWindow.h"
 #include "OpenUriWindow.h"
@@ -26,7 +30,6 @@
 #include "SocketTransport.h"
 #include "TalerUri.h"
 #include "TosWindow.h"
-#include "TransactionItem.h"
 #include "WalletMessages.h"
 
 
@@ -38,17 +41,23 @@ static const int32 kTransactionListLimit = -100;
 	// negative: the newest transactions first
 static const bigtime_t kRefreshDelay = 300000;
 	// coalesces bursts of wallet-core notifications
-static const int32 kConfirmButton = 1;
-	// alerts are built as (Cancel, Confirm)
+static const int32 kDeleteButton = 1;
+	// the delete alert is built as (Cancel, Delete)
 
 
+// Fees as the difference of two amounts, or an empty string if they cannot
+// be computed (missing amount, different currencies).
 static BString
-FormatAmountField(const JsonValue& value)
+FeesBetween(const std::string& larger, const std::string& smaller)
 {
-	Amount amount;
-	if (!Amount::Parse(value.AsString(), amount))
-		return BString(value.AsString().c_str());
-	return TransactionItem::FormatAmount(amount);
+	Amount first;
+	Amount second;
+	Amount fees;
+	if (!Amount::Parse(larger, first) || !Amount::Parse(smaller, second)
+		|| !Amount::Subtract(first, second, fees)) {
+		return BString();
+	}
+	return FormatAmount(fees);
 }
 
 
@@ -117,12 +126,15 @@ App::AboutRequested()
 {
 	BAboutWindow* about = new BAboutWindow(B_TRANSLATE_SYSTEM_NAME("EuroWallet"),
 		kAppSignature);
-	about->AddDescription(B_TRANSLATE("A native GNU Taler wallet for Haiku and "
-		"RenkuOS. It talks to the GNU Taler wallet-core, which does all the "
-		"cryptography and keeps the coins.\n\n"
-		"This is not the digital euro: the ECB has not published an interface "
-		"for third-party wallets yet."));
+	about->AddDescription(B_TRANSLATE("A wallet for GNU Taler, the payment "
+		"system that keeps buyers private and makes sellers accountable.\n\n"
+		"EuroWallet is the user interface: the coins are kept and signed by "
+		"the GNU Taler wallet service running on this computer.\n\n"
+		"EuroWallet is not the digital euro and is not affiliated with the "
+		"European Central Bank."));
 	about->AddCopyright(2026, "Andrea Bernardi");
+	about->AddText(B_TRANSLATE("Distributed under the terms of the MIT "
+		"License."));
 	about->Show();
 }
 
@@ -140,14 +152,11 @@ App::MessageReceived(BMessage* message)
 			break;
 
 		case kMsgWalletClosed:
-		{
 			fReady = false;
-			BString status(B_TRANSLATE("Disconnected from wallet-core: "
-				"%reason%. Use Wallet ▸ Refresh to reconnect."));
-			status.ReplaceFirst("%reason%", message->GetString("reason", ""));
-			_SetStatus(status.String());
+			_SetConnection(kDisconnected,
+				B_TRANSLATE("Not connected to the wallet service"));
+			_SetStatus("");
 			break;
-		}
 
 		case kMsgRefresh:
 			fRefreshScheduled = false;
@@ -170,8 +179,6 @@ App::MessageReceived(BMessage* message)
 			break;
 
 		case kMsgConfirmPay:
-			if (message->GetInt32("which", 0) != kConfirmButton)
-				break;
 			_SetStatus(B_TRANSLATE("Paying…"));
 			fClient.ConfirmPay(message->GetString("transactionId", ""),
 				_Reply(kRequestConfirmPay));
@@ -187,8 +194,6 @@ App::MessageReceived(BMessage* message)
 		}
 
 		case kMsgConfirmWithdrawal:
-			if (message->GetInt32("which", 0) != kConfirmButton)
-				break;
 			_SetStatus(B_TRANSLATE("Starting the withdrawal…"));
 			fClient.ConfirmWithdrawal(message->GetString("transactionId", ""),
 				message->GetString("exchange", ""),
@@ -197,10 +202,30 @@ App::MessageReceived(BMessage* message)
 			break;
 
 		case kMsgConfirmPeerPushCredit:
-			if (message->GetInt32("which", 0) != kConfirmButton)
-				break;
+			_SetStatus(B_TRANSLATE("Accepting the money…"));
 			fClient.ConfirmPeerPushCredit(message->GetString("transactionId", ""),
 				_Reply(kRequestConfirmPushCredit));
+			break;
+
+		case kMsgCancelTransaction:
+			_CancelTransaction(message->GetString("transactionId", ""));
+			break;
+
+		case kMsgAbortTransaction:
+			_SetStatus(B_TRANSLATE("Cancelling the transaction…"));
+			fClient.AbortTransaction(message->GetString("transactionId", ""),
+				_Reply(kRequestCancel));
+			break;
+
+		case kMsgDeleteTransaction:
+			_AskDeleteTransaction(message->GetString("transactionId", ""));
+			break;
+
+		case kMsgDeleteConfirmed:
+			if (message->GetInt32("which", 0) != kDeleteButton)
+				break;
+			fClient.DeleteTransaction(message->GetString("transactionId", ""),
+				_Reply(kRequestDelete));
 			break;
 
 		default:
@@ -216,16 +241,13 @@ App::MessageReceived(BMessage* message)
 void
 App::_Connect()
 {
-	BString status(B_TRANSLATE("Connecting to wallet-core at %path%…"));
-	status.ReplaceFirst("%path%", fSocketPath);
-	_SetStatus(status.String());
+	_SetConnection(kConnecting,
+		B_TRANSLATE("Connecting to the wallet service…"));
 
 	std::string error;
 	if (!fClient.Connect(new SocketTransport(fSocketPath.String()), error)) {
-		BString failure(B_TRANSLATE("Cannot reach wallet-core (%error%). "
-			"Start it with: taler-wallet-cli advanced serve --no-init"));
-		failure.ReplaceFirst("%error%", error.c_str());
-		_SetStatus(failure.String());
+		_SetConnection(kDisconnected,
+			B_TRANSLATE("Not connected to the wallet service"));
 		return;
 	}
 
@@ -237,10 +259,10 @@ void
 App::_HandleInit(const JsonValue& result)
 {
 	fReady = true;
-	BString status(B_TRANSLATE("Connected to wallet-core %version%"));
-	status.ReplaceFirst("%version%",
+	BString text(B_TRANSLATE("Connected to the wallet service (version %version%)"));
+	text.ReplaceFirst("%version%",
 		result.Get("versionInfo").Get("implementationSemver").AsString().c_str());
-	_SetStatus(status.String());
+	_SetConnection(kConnected, text.String());
 
 	_Refresh();
 
@@ -269,7 +291,7 @@ App::_ScheduleRefresh()
 }
 
 
-// #pragma mark - URIs
+// #pragma mark - links
 
 
 void
@@ -288,6 +310,7 @@ App::_PasteUri()
 			text.SetTo(data, size);
 		}
 	}
+	text.Trim();
 	_OpenUri(text);
 }
 
@@ -298,20 +321,21 @@ App::_OpenUri(const BString& text)
 	TalerUri uri = ParseTalerUri(text.String());
 	if (uri.action == TALER_URI_INVALID) {
 		_ShowInfo(B_TRANSLATE("Not a Taler link"),
-			B_TRANSLATE("The text is not a taler:// URI."));
+			B_TRANSLATE("The text is not a Taler link. Taler links start "
+				"with \"taler://\"."));
 		return;
 	}
 	if (!fReady) {
 		fPendingUris.Add(text);
-		_SetStatus(B_TRANSLATE("The link will be opened once wallet-core is "
-			"connected."));
+		_SetStatus(B_TRANSLATE("The link will be opened once the wallet "
+			"service is connected."));
 		return;
 	}
 
 	const std::string& normalized = uri.normalized;
 	switch (uri.action) {
 		case TALER_URI_PAY:
-			_SetStatus(B_TRANSLATE("Loading the offer…"));
+			_SetStatus(B_TRANSLATE("Loading the order…"));
 			fClient.PreparePayForUri(normalized, _Reply(kRequestPreparePay));
 			break;
 		case TALER_URI_WITHDRAW:
@@ -320,23 +344,22 @@ App::_OpenUri(const BString& text)
 				_Reply(kRequestPrepareWithdrawal));
 			break;
 		case TALER_URI_PAY_PUSH:
+			_SetStatus(B_TRANSLATE("Checking the transfer…"));
 			fClient.PreparePeerPushCredit(normalized,
 				_Reply(kRequestPreparePushCredit));
 			break;
 		case TALER_URI_REFUND:
+			_SetStatus(B_TRANSLATE("Requesting the refund…"));
 			fClient.StartRefundQueryForUri(normalized, _Reply(kRequestRefund));
 			break;
 		case TALER_URI_ADD_EXCHANGE:
 			fClient.AddExchange(normalized, _Reply(kRequestAddExchange));
 			break;
 		default:
-		{
-			BString info(B_TRANSLATE("Links of type \"%type%\" are not "
-				"supported yet."));
-			info.ReplaceFirst("%type%", uri.actionName.c_str());
-			_ShowInfo(B_TRANSLATE("Not supported yet"), info.String());
+			_ShowInfo(B_TRANSLATE("Not supported yet"),
+				B_TRANSLATE("This kind of Taler link is not supported by this "
+					"version of EuroWallet."));
 			break;
-		}
 	}
 }
 
@@ -371,21 +394,40 @@ App::_HandleResult(BMessage* message)
 	int32 request = message->GetInt32("request", 0);
 
 	if (!message->GetBool("ok", false)) {
+		_SetStatus("");
 		switch (request) {
 			case kRequestInit:
-				_ShowError(B_TRANSLATE("wallet-core could not start"), message);
+				_SetConnection(kDisconnected,
+					B_TRANSLATE("The wallet service could not start"));
+				_ShowError(B_TRANSLATE("Wallet service"), message);
 				break;
 			case kRequestBalances:
 			case kRequestTransactions:
-				// shown in the status line only: they repeat often
-			{
-				BString status(B_TRANSLATE("Refresh failed: %hint%"));
-				status.ReplaceFirst("%hint%", message->GetString("hint", ""));
-				_SetStatus(status.String());
+				// they repeat often: the status bar is enough
+				_SetStatus(B_TRANSLATE("The wallet could not be updated."));
 				break;
-			}
+			case kRequestCancelLookup:
+			case kRequestCancel:
+				// the transaction stays listed, the user can retry from
+				// its details
+				_Refresh();
+				break;
+			case kRequestPreparePay:
+			case kRequestPayDetails:
+				_ShowError(B_TRANSLATE("Payment"), message);
+				break;
+			case kRequestConfirmPay:
+				_ShowError(B_TRANSLATE("Payment"), message);
+				_Refresh();
+				break;
+			case kRequestPrepareWithdrawal:
+			case kRequestWithdrawalTos:
+			case kRequestAcceptTos:
+			case kRequestConfirmWithdrawal:
+				_ShowError(B_TRANSLATE("Withdrawal"), message);
+				break;
 			default:
-				_ShowError(B_TRANSLATE("The operation failed"), message);
+				_ShowError(B_TRANSLATE("EuroWallet"), message);
 				break;
 		}
 		return;
@@ -410,18 +452,24 @@ App::_HandleResult(BMessage* message)
 		}
 
 		case kRequestPreparePay:
+		{
+			// the details come from the transaction; the prepare status
+			// tells whether the balance suffices
+			BMessage context;
+			context.AddString("status", result.Get("status").AsString().c_str());
 			fClient.GetTransactionById(result.Get("transactionId").AsString(),
-				_Reply(kRequestPayDetails));
+				_Reply(kRequestPayDetails, &context));
 			break;
+		}
 		case kRequestPayDetails:
 			_SetStatus("");
-			_HandlePayDetails(result);
+			_HandlePayDetails(message, result);
 			break;
 		case kRequestConfirmPay:
 			if (result.Get("type").AsString() == "done")
 				_SetStatus(B_TRANSLATE("Payment completed."));
 			else
-				_SetStatus(B_TRANSLATE("Payment is being processed…"));
+				_SetStatus(B_TRANSLATE("The payment is being processed."));
 			_Refresh();
 			break;
 
@@ -436,16 +484,18 @@ App::_HandleResult(BMessage* message)
 			_AskConfirmWithdrawal(message);
 			break;
 		case kRequestConfirmWithdrawal:
-			_SetStatus(B_TRANSLATE("Withdrawal started: confirm the transfer "
-				"in your bank's page if asked."));
+			// what is left to do (confirming at the bank) is shown in the
+			// transaction's status
+			_SetStatus(B_TRANSLATE("Withdrawal started."));
 			_Refresh();
 			break;
 
 		case kRequestPreparePushCredit:
+			_SetStatus("");
 			_HandlePreparePushCredit(result);
 			break;
 		case kRequestConfirmPushCredit:
-			_SetStatus(B_TRANSLATE("Receiving the money…"));
+			_SetStatus(B_TRANSLATE("The money is being received."));
 			_Refresh();
 			break;
 
@@ -456,45 +506,91 @@ App::_HandleResult(BMessage* message)
 		case kRequestAddExchange:
 			_SetStatus(B_TRANSLATE("Exchange added."));
 			break;
+
+		case kRequestCancelLookup:
+			_HandleCancelLookup(result);
+			break;
+		case kRequestCancel:
+			_SetStatus(B_TRANSLATE("Transaction cancelled."));
+			_Refresh();
+			break;
+		case kRequestDelete:
+			_SetStatus(B_TRANSLATE("Transaction deleted."));
+			_Refresh();
+			break;
 	}
 }
 
 
+// #pragma mark - payment
+
+
 void
-App::_HandlePayDetails(const JsonValue& transaction)
+App::_HandlePayDetails(const BMessage* message, const JsonValue& transaction)
 {
-	std::string transactionId = transaction.Get("transactionId").AsString();
+	BString transactionId(transaction.Get("transactionId").AsString().c_str());
+	BString status(message->GetString("status", ""));
 	const JsonValue& state = transaction.Get("txState");
-	if (state.Get("major").AsString() == "done") {
-		_ShowInfo(B_TRANSLATE("Already paid"),
+
+	if (status == "already-confirmed" || state.Get("major").AsString() == "done") {
+		_ShowInfo(B_TRANSLATE("Payment"),
 			B_TRANSLATE("This order has already been paid with this wallet."));
 		return;
 	}
 
 	const JsonValue& info = transaction.Get("info");
-	std::string merchant = info.Get("merchant").Get("name").AsString();
-	if (merchant.empty())
-		merchant = transaction.Get("contractTerms").Get("merchant").Get("name")
-			.AsString();
-	std::string summary = info.Get("summary").AsString();
+	BString merchant(info.Get("merchant").Get("name").AsString().c_str());
+	if (merchant.IsEmpty())
+		merchant = B_TRANSLATE("The merchant");
+	BString summary(info.Get("summary").AsString().c_str());
+	std::string price = transaction.Get("amountRaw").AsString();
+	std::string total = transaction.Get("amountEffective").AsString();
 
-	BString text(B_TRANSLATE("%merchant% asks you to pay %amount% for:\n\n"
-		"%summary%\n\nAmount charged to the wallet, fees included: %effective%"));
-	text.ReplaceFirst("%merchant%", merchant.empty()
-		? B_TRANSLATE("The merchant") : merchant.c_str());
-	text.ReplaceFirst("%amount%", FormatAmountField(transaction.Get("amountRaw")));
-	text.ReplaceFirst("%summary%", summary.c_str());
-	text.ReplaceFirst("%effective%",
-		FormatAmountField(transaction.Get("amountEffective")));
+	if (status == "insufficient-balance") {
+		BString text(B_TRANSLATE("%merchant% asks for %amount%, which is more "
+			"than this wallet can pay at the moment.\n\nWithdraw more money "
+			"from your bank, then open the payment link again."));
+		text.ReplaceFirst("%merchant%", merchant);
+		text.ReplaceFirst("%amount%", FormatAmountString(price));
+		_ShowInfo(B_TRANSLATE("Payment"), text.String());
+		_CancelTransaction(transactionId.String());
+		return;
+	}
 
-	BAlert* alert = new BAlert(B_TRANSLATE("Payment"), text.String(),
-		B_TRANSLATE("Cancel"), B_TRANSLATE("Pay"), NULL, B_WIDTH_AS_USUAL,
-		B_INFO_ALERT);
-	alert->SetShortcut(0, B_ESCAPE);
-	BMessage* reply = new BMessage(kMsgConfirmPay);
-	reply->AddString("transactionId", transactionId.c_str());
-	alert->Go(new BInvoker(reply, this));
+	BString intro(B_TRANSLATE("%merchant% asks you to pay for this order. "
+		"Please check the details before you confirm."));
+	intro.ReplaceFirst("%merchant%", merchant);
+
+	BMessage confirm(kMsgConfirmPay);
+	confirm.AddString("transactionId", transactionId);
+	BMessage cancel(kMsgCancelTransaction);
+	cancel.AddString("transactionId", transactionId);
+
+	ConfirmWindow* window = new ConfirmWindow(B_TRANSLATE("Payment"),
+		B_TRANSLATE("Confirm payment"), intro.String(), BMessenger(this),
+		confirm, cancel);
+	DetailsView* details = window->Details();
+	details->AddRow(B_TRANSLATE("Merchant:"), merchant.String());
+	if (!summary.IsEmpty())
+		details->AddRow(B_TRANSLATE("Order:"), summary.String());
+	details->AddSeparator();
+	details->AddRow(B_TRANSLATE("Price:"), FormatAmountString(price).String());
+	BString fees = FeesBetween(total, price);
+	if (!fees.IsEmpty())
+		details->AddRow(B_TRANSLATE("Fees:"), fees.String());
+	details->AddTotalRow(B_TRANSLATE("Total:"),
+		FormatAmountString(total).String());
+
+	BString button(B_TRANSLATE("Pay %amount%"));
+	button.ReplaceFirst("%amount%", FormatAmountString(total));
+	window->SetConfirmLabel(button.String());
+	window->SetNote(B_TRANSLATE("The money is paid from the coins in this "
+		"wallet. The merchant does not learn who you are."));
+	window->Go();
 }
+
+
+// #pragma mark - withdrawal
 
 
 void
@@ -505,10 +601,11 @@ App::_HandlePrepareWithdrawal(const JsonValue& result)
 	if (status == "confirmed" || status == "aborted") {
 		_ShowInfo(B_TRANSLATE("Withdrawal"), status == "confirmed"
 			? B_TRANSLATE("This withdrawal has already been confirmed.")
-			: B_TRANSLATE("The bank has aborted this withdrawal."));
+			: B_TRANSLATE("The bank has cancelled this withdrawal."));
 		return;
 	}
 
+	std::string transactionId = result.Get("transactionId").AsString();
 	std::string exchange = info.Get("defaultExchangeBaseUrl").AsString();
 	if (exchange.empty()) {
 		exchange = info.Get("possibleExchanges").At(0).Get("exchangeBaseUrl")
@@ -518,21 +615,25 @@ App::_HandlePrepareWithdrawal(const JsonValue& result)
 
 	if (exchange.empty()) {
 		_ShowInfo(B_TRANSLATE("Withdrawal"),
-			B_TRANSLATE("The bank did not suggest any exchange."));
+			B_TRANSLATE("The bank did not name an exchange for this "
+				"withdrawal, so it cannot be completed."));
+		_CancelTransaction(transactionId.c_str());
 		return;
 	}
 	if (amount.empty()) {
 		// TODO: ask for the amount when the bank leaves it editable
 		_ShowInfo(B_TRANSLATE("Withdrawal"),
-			B_TRANSLATE("Choose the amount in your bank's page first, then "
+			B_TRANSLATE("Choose the amount on your bank's website first, then "
 				"open the link again."));
+		_CancelTransaction(transactionId.c_str());
 		return;
 	}
 
 	BMessage context;
-	context.AddString("transactionId", result.Get("transactionId").AsString().c_str());
+	context.AddString("transactionId", transactionId.c_str());
 	context.AddString("exchange", exchange.c_str());
 	context.AddString("amount", amount.c_str());
+	context.AddString("wireFee", info.Get("wireFee").AsString().c_str());
 
 	BString languageCode;
 	BMessage languages;
@@ -555,8 +656,12 @@ App::_HandleWithdrawalTos(BMessage* message, const JsonValue& result)
 
 	BMessage accept(*message);
 	accept.what = kMsgAcceptTos;
-	TosWindow* window = new TosWindow(message->GetString("exchange", ""),
-		result.Get("content").AsString().c_str(), BMessenger(this), accept);
+	BMessage decline(kMsgCancelTransaction);
+	decline.AddString("transactionId", message->GetString("transactionId", ""));
+	TosWindow* window = new TosWindow(
+		HostOf(message->GetString("exchange", "")).String(),
+		result.Get("content").AsString().c_str(), BMessenger(this), accept,
+		decline);
 	window->Show();
 }
 
@@ -564,47 +669,129 @@ App::_HandleWithdrawalTos(BMessage* message, const JsonValue& result)
 void
 App::_AskConfirmWithdrawal(const BMessage* context)
 {
-	Amount amount;
-	BString amountText(context->GetString("amount", ""));
-	if (Amount::Parse(amountText.String(), amount))
-		amountText = TransactionItem::FormatAmount(amount);
+	std::string amount = context->GetString("amount", "");
+	BString exchange = HostOf(context->GetString("exchange", ""));
 
-	BString text(B_TRANSLATE("Withdraw %amount% from your bank account into "
-		"this wallet?\n\nExchange: %exchange%"));
-	text.ReplaceFirst("%amount%", amountText);
-	text.ReplaceFirst("%exchange%", context->GetString("exchange", ""));
+	BMessage confirm(*context);
+	confirm.what = kMsgConfirmWithdrawal;
+	confirm.RemoveName("which");
+	BMessage cancel(kMsgCancelTransaction);
+	cancel.AddString("transactionId", context->GetString("transactionId", ""));
 
-	BAlert* alert = new BAlert(B_TRANSLATE("Withdrawal"), text.String(),
-		B_TRANSLATE("Cancel"), B_TRANSLATE("Withdraw"), NULL, B_WIDTH_AS_USUAL,
-		B_INFO_ALERT);
-	alert->SetShortcut(0, B_ESCAPE);
-	BMessage* reply = new BMessage(*context);
-	reply->what = kMsgConfirmWithdrawal;
-	reply->RemoveName("which");
-	alert->Go(new BInvoker(reply, this));
+	ConfirmWindow* window = new ConfirmWindow(B_TRANSLATE("Withdrawal"),
+		B_TRANSLATE("Withdraw from your bank"),
+		B_TRANSLATE("Your bank will transfer this amount to the exchange, "
+			"which then issues the corresponding coins to this wallet."),
+		BMessenger(this), confirm, cancel);
+	DetailsView* details = window->Details();
+	details->AddRow(B_TRANSLATE("Exchange:"), exchange.String());
+	details->AddSeparator();
+	BString wireFee(context->GetString("wireFee", ""));
+	Amount fee;
+	if (Amount::Parse(wireFee.String(), fee) && !fee.IsZero()) {
+		details->AddRow(B_TRANSLATE("Bank transfer fee:"),
+			FormatAmount(fee).String());
+	}
+	details->AddTotalRow(B_TRANSLATE("Amount:"),
+		FormatAmountString(amount).String());
+
+	BString button(B_TRANSLATE("Withdraw %amount%"));
+	button.ReplaceFirst("%amount%", FormatAmountString(amount));
+	window->SetConfirmLabel(button.String());
+	window->SetNote(B_TRANSLATE("The exchange may keep a small fee: the "
+		"amount credited is shown in the transaction once it is complete."));
+	window->Go();
 }
+
+
+// #pragma mark - money received
 
 
 void
 App::_HandlePreparePushCredit(const JsonValue& result)
 {
-	JsonValue amount = result.Get("amountEffective");
-	if (amount.IsNull())
-		amount = result.Get("amountRaw");
-	std::string summary = result.Get("contractTerms").Get("summary").AsString();
+	std::string raw = result.Get("amountRaw").AsString();
+	std::string effective = result.Get("amountEffective").AsString();
+	if (effective.empty())
+		effective = raw;
+	BString summary(result.Get("contractTerms").Get("summary")
+		.AsString().c_str());
+	BString transactionId(result.Get("transactionId").AsString().c_str());
 
-	BString text(B_TRANSLATE("Someone sent you %amount%.\n\n%summary%\n\n"
-		"Accept the money?"));
-	text.ReplaceFirst("%amount%", FormatAmountField(amount));
-	text.ReplaceFirst("%summary%", summary.c_str());
+	BMessage confirm(kMsgConfirmPeerPushCredit);
+	confirm.AddString("transactionId", transactionId);
+	BMessage cancel(kMsgCancelTransaction);
+	cancel.AddString("transactionId", transactionId);
 
-	BAlert* alert = new BAlert(B_TRANSLATE("Money received"), text.String(),
-		B_TRANSLATE("Cancel"), B_TRANSLATE("Accept"), NULL, B_WIDTH_AS_USUAL,
-		B_INFO_ALERT);
+	ConfirmWindow* window = new ConfirmWindow(B_TRANSLATE("Money received"),
+		B_TRANSLATE("Accept money"),
+		B_TRANSLATE("Someone sent you money. It is added to this wallet "
+			"once you accept it."),
+		BMessenger(this), confirm, cancel);
+	DetailsView* details = window->Details();
+	if (!summary.IsEmpty())
+		details->AddRow(B_TRANSLATE("Purpose:"), summary.String());
+	details->AddRow(B_TRANSLATE("Exchange:"),
+		HostOf(result.Get("exchangeBaseUrl").AsString()).String());
+	details->AddSeparator();
+	details->AddRow(B_TRANSLATE("Amount sent:"),
+		FormatAmountString(raw).String());
+	BString fees = FeesBetween(raw, effective);
+	if (!fees.IsEmpty())
+		details->AddRow(B_TRANSLATE("Fees:"), fees.String());
+	details->AddTotalRow(B_TRANSLATE("You receive:"),
+		FormatAmountString(effective).String());
+
+	BString button(B_TRANSLATE("Accept %amount%"));
+	button.ReplaceFirst("%amount%", FormatAmountString(effective));
+	window->SetConfirmLabel(button.String());
+	window->Go();
+}
+
+
+// #pragma mark - cancelling
+
+
+void
+App::_CancelTransaction(const char* transactionId)
+{
+	if (transactionId[0] == '\0')
+		return;
+	BMessage context;
+	context.AddString("transactionId", transactionId);
+	fClient.GetTransactionById(transactionId,
+		_Reply(kRequestCancelLookup, &context));
+}
+
+
+void
+App::_HandleCancelLookup(const JsonValue& transaction)
+{
+	TransactionSummary summary;
+	if (!ParseTransaction(transaction, summary))
+		return;
+
+	// A declined offer would otherwise stay in the history as "awaiting
+	// your confirmation" forever.
+	if (summary.HasAction("abort"))
+		fClient.AbortTransaction(summary.transactionId, _Reply(kRequestCancel));
+	else if (summary.HasAction("delete"))
+		fClient.DeleteTransaction(summary.transactionId, _Reply(kRequestCancel));
+}
+
+
+void
+App::_AskDeleteTransaction(const char* transactionId)
+{
+	BAlert* alert = new BAlert(B_TRANSLATE("Delete transaction"),
+		B_TRANSLATE("Delete this transaction from the history?\n\n"
+			"This only removes the record from this wallet; it does not "
+			"change your balance. It cannot be undone."),
+		B_TRANSLATE("Cancel"), B_TRANSLATE("Delete"), NULL, B_WIDTH_AS_USUAL,
+		B_WARNING_ALERT);
 	alert->SetShortcut(0, B_ESCAPE);
-	BMessage* reply = new BMessage(kMsgConfirmPeerPushCredit);
-	reply->AddString("transactionId",
-		result.Get("transactionId").AsString().c_str());
+	BMessage* reply = new BMessage(kMsgDeleteConfirmed);
+	reply->AddString("transactionId", transactionId);
 	alert->Go(new BInvoker(reply, this));
 }
 
@@ -624,19 +811,34 @@ App::_SetStatus(const char* text)
 
 
 void
+App::_SetConnection(int32 state, const char* text)
+{
+	if (fWindow == NULL)
+		return;
+	BMessage message(kMsgSetConnection);
+	message.AddInt32("state", state);
+	message.AddString("text", text);
+	fWindow->PostMessage(&message);
+}
+
+
+void
 App::_ShowError(const char* title, const BMessage* result)
 {
-	BString text(result->GetString("hint", ""));
-	if (text.IsEmpty())
-		text = B_TRANSLATE("Unknown error.");
 	int64 code = result->GetInt64("code", 0);
-	if (code != kTransportErrorCode && code != 0)
-		text << "\n\n" << B_TRANSLATE("Taler error code:") << " " << code;
+	BString text = ErrorExplanation(code);
+
+	// the technical part, for support requests
+	BString hint(result->GetString("hint", ""));
+	if (!hint.IsEmpty() || (code != 0 && code != kTransportErrorCode)) {
+		text << "\n\n" << B_TRANSLATE("Details:") << " " << hint;
+		if (code != 0 && code != kTransportErrorCode)
+			text << " (" << code << ")";
+	}
 
 	BAlert* alert = new BAlert(title, text.String(), B_TRANSLATE("OK"), NULL,
 		NULL, B_WIDTH_AS_USUAL, B_STOP_ALERT);
 	alert->Go(NULL);
-	_SetStatus("");
 }
 
 

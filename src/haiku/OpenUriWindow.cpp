@@ -25,13 +25,13 @@ static const uint32 kMsgCancelClicked = 'cncl';
 
 OpenUriWindow::OpenUriWindow(const BMessenger& target)
 	:
-	BWindow(BRect(0, 0, 480, 100), B_TRANSLATE("Open Taler URI"),
+	BWindow(BRect(0, 0, 480, 100), B_TRANSLATE("Open Taler link"),
 		B_FLOATING_WINDOW_LOOK, B_MODAL_APP_WINDOW_FEEL,
 		B_NOT_ZOOMABLE | B_NOT_RESIZABLE | B_AUTO_UPDATE_SIZE_LIMITS
 			| B_CLOSE_ON_ESCAPE),
 	fTarget(target)
 {
-	fUriControl = new BTextControl("uri", B_TRANSLATE("URI:"), "", NULL);
+	fUriControl = new BTextControl("uri", B_TRANSLATE("Link:"), "", NULL);
 	fUriControl->SetExplicitMinSize(BSize(be_plain_font->StringWidth("m") * 40,
 		B_SIZE_UNSET));
 

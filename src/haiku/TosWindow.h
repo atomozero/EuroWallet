@@ -12,19 +12,24 @@
 #include <Window.h>
 
 
-// Shows the terms of service of an exchange. "Accept" sends a copy of the
-// given reply message to the target; "Decline" just closes the window.
+// Shows the terms of service of an exchange. "Accept" sends the accept
+// message to the target; "Decline", Escape or closing the window send the
+// decline message, so that the pending withdrawal can be cancelled.
 class TosWindow : public BWindow {
 public:
-								TosWindow(const char* exchangeBaseUrl,
+								TosWindow(const char* exchangeName,
 									const char* terms, const BMessenger& target,
-									const BMessage& acceptMessage);
+									const BMessage& acceptMessage,
+									const BMessage& declineMessage);
 
 	virtual	void				MessageReceived(BMessage* message);
+	virtual	bool				QuitRequested();
 
 private:
 			BMessenger			fTarget;
 			BMessage			fAcceptMessage;
+			BMessage			fDeclineMessage;
+			bool				fAnswered;
 };
 
 

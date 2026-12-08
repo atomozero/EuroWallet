@@ -297,6 +297,15 @@ WalletClient::DeleteTransaction(const std::string& transactionId,
 
 
 void
+WalletClient::AbortTransaction(const std::string& transactionId,
+	ResultHandler handler)
+{
+	Request("abortTransaction", ArgumentsWith("transactionId", transactionId),
+		handler);
+}
+
+
+void
 WalletClient::ListExchanges(ResultHandler handler)
 {
 	Request("listExchanges", JsonValue::MakeObject(), handler);

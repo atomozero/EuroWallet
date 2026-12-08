@@ -91,17 +91,35 @@ ParseTransaction(const JsonValue& transaction, TransactionSummary& _summary)
 	summary.incoming = IsIncomingTransactionType(summary.type);
 
 	const JsonValue& info = transaction.Get("info");
-	const std::string& exchange = transaction.Get("exchangeBaseUrl").AsString();
-	if (!info.Get("summary").AsString().empty()) {
-		summary.summary = info.Get("summary").AsString();
-		const std::string& merchant = info.Get("merchant").Get("name").AsString();
-		if (!merchant.empty())
-			summary.summary = merchant + " – " + summary.summary;
-	} else if (!exchange.empty())
-		summary.summary = exchange;
+	summary.exchangeBaseUrl = transaction.Get("exchangeBaseUrl").AsString();
+	summary.merchant = info.Get("merchant").Get("name").AsString();
+	// payments (OrderShortInfo) and peer transactions (PeerInfoShort) both
+	// carry it in info.summary
+	summary.description = info.Get("summary").AsString();
+	if (!summary.description.empty()) {
+		summary.summary = summary.description;
+		if (!summary.merchant.empty())
+			summary.summary = summary.merchant + " – " + summary.description;
+	} else
+		summary.summary = summary.exchangeBaseUrl;
+
+	const JsonValue& actions = transaction.Get("txActions");
+	for (size_t i = 0; i < actions.Size(); i++)
+		summary.actions.push_back(actions.At(i).AsString());
 
 	_summary = summary;
 	return true;
+}
+
+
+bool
+TransactionSummary::HasAction(const std::string& action) const
+{
+	for (size_t i = 0; i < actions.size(); i++) {
+		if (actions[i] == action)
+			return true;
+	}
+	return false;
 }
 
 

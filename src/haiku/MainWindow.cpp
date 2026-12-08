@@ -7,21 +7,29 @@
 
 #include "MainWindow.h"
 
+#include <time.h>
+
 #include <Application.h>
+#include <Button.h>
+#include <CardLayout.h>
 #include <Catalog.h>
+#include <ColumnListView.h>
+#include <ColumnTypes.h>
 #include <LayoutBuilder.h>
-#include <ListView.h>
 #include <Menu.h>
 #include <MenuBar.h>
 #include <MenuItem.h>
-#include <ScrollView.h>
 #include <SeparatorView.h>
 #include <StringView.h>
+#include <TimeFormat.h>
 
 #include <vector>
 
+#include "ConnectionView.h"
+#include "Formatting.h"
 #include "JsonValue.h"
-#include "TransactionItem.h"
+#include "TransactionColumns.h"
+#include "TransactionWindow.h"
 #include "WalletMessages.h"
 #include "WalletModels.h"
 
@@ -30,52 +38,64 @@
 #define B_TRANSLATION_CONTEXT "MainWindow"
 
 
-static const float kBalanceFontScale = 2.0f;
-static const float kMinListWidthEms = 32.0f;
-static const float kMinListHeightEms = 22.0f;
+static const uint32 kMsgShowTransaction = 'shtx';
+
+static const float kBalanceFontScale = 2.2f;
+static const float kNoticeTitleFontScale = 1.2f;
+static const float kSmallFontScale = 0.9f;
+
+// column widths, in multiples of the plain font size
+static const float kWindowWidthEms = 62.0f;
+static const float kWindowHeightEms = 40.0f;
+static const float kDateColumnEms = 13.0f;
+static const float kDescriptionColumnEms = 18.0f;
+static const float kTypeColumnEms = 9.0f;
+static const float kStateColumnEms = 10.0f;
+static const float kAmountColumnEms = 9.0f;
+static const float kMinListHeightEms = 18.0f;
+
+enum {
+	kListCard = 0,
+	kNoticeCard
+};
+
+
+static BStringView*
+MutedLabel(const char* name, const char* text, bool small)
+{
+	BStringView* view = new BStringView(name, text);
+	view->SetHighUIColor(B_PANEL_TEXT_COLOR, B_LIGHTEN_1_TINT);
+	// a string view's maximum is its text width, which would otherwise
+	// cap the width of the whole window
+	view->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNSET));
+	if (small) {
+		BFont font(be_plain_font);
+		font.SetSize(font.Size() * kSmallFontScale);
+		view->SetFont(&font);
+	}
+	return view;
+}
 
 
 MainWindow::MainWindow()
 	:
-	BWindow(BRect(100, 100, 560, 640), B_TRANSLATE_SYSTEM_NAME("EuroWallet"),
-		B_TITLED_WINDOW, B_AUTO_UPDATE_SIZE_LIMITS | B_QUIT_ON_WINDOW_CLOSE)
+	BWindow(BRect(100, 100, 100 + kWindowWidthEms * be_plain_font->Size(),
+			100 + kWindowHeightEms * be_plain_font->Size()),
+		B_TRANSLATE_SYSTEM_NAME("EuroWallet"), B_TITLED_WINDOW,
+		B_AUTO_UPDATE_SIZE_LIMITS | B_QUIT_ON_WINDOW_CLOSE),
+	fConnected(false),
+	fHaveBalances(false)
 {
-	fBalanceView = new BStringView("balance", "–");
-	BFont font(be_bold_font);
-	font.SetSize(font.Size() * kBalanceFontScale);
-	fBalanceView->SetFont(&font);
-	fBalanceView->SetAlignment(B_ALIGN_CENTER);
-
-	fPendingView = new BStringView("pending", "");
-	fPendingView->SetAlignment(B_ALIGN_CENTER);
-
-	fTransactionList = new BListView("transactions");
-	BScrollView* scrollView = new BScrollView("scroll", fTransactionList, 0,
-		false, true);
-	// The layout would otherwise shrink the window to the list's tiny
-	// minimum; keep room for a readable description and amount.
-	float fontSize = be_plain_font->Size();
-	scrollView->SetExplicitMinSize(BSize(fontSize * kMinListWidthEms,
-		fontSize * kMinListHeightEms));
-
-	fStatusView = new BStringView("status", B_TRANSLATE("Connecting…"));
-	fStatusView->SetExplicitMinSize(BSize(0, B_SIZE_UNSET));
-
 	BLayoutBuilder::Group<>(this, B_VERTICAL, 0)
 		.Add(_BuildMenuBar())
-		.AddGroup(B_VERTICAL, B_USE_SMALL_SPACING)
-			.SetInsets(B_USE_WINDOW_INSETS)
-			.Add(fBalanceView)
-			.Add(fPendingView)
-			.Add(scrollView, 1.0f)
-			.Add(fStatusView)
-		.End();
-}
+		.Add(_BuildHeader())
+		.Add(new BSeparatorView(B_HORIZONTAL))
+		.Add(_BuildList(), 1.0f)
+		.Add(new BSeparatorView(B_HORIZONTAL))
+		.Add(_BuildStatusBar());
 
-
-MainWindow::~MainWindow()
-{
-	_RemoveAllTransactions();
+	_SetConnection(kConnecting, B_TRANSLATE("Connecting to the wallet "
+		"service…"));
 }
 
 
@@ -84,29 +104,165 @@ MainWindow::_BuildMenuBar()
 {
 	BMenuBar* menuBar = new BMenuBar("menu bar");
 
+	// Program menu, named after the application (Haiku HIG)
+	BMenu* appMenu = new BMenu(B_TRANSLATE_SYSTEM_NAME("EuroWallet"));
+	BMenuItem* item = new BMenuItem(B_TRANSLATE("About EuroWallet…"),
+		new BMessage(B_ABOUT_REQUESTED));
+	item->SetTarget(be_app);
+	appMenu->AddItem(item);
+	appMenu->AddSeparatorItem();
+	item = new BMenuItem(B_TRANSLATE("Quit"), new BMessage(B_QUIT_REQUESTED),
+		'Q');
+	item->SetTarget(be_app);
+	appMenu->AddItem(item);
+	menuBar->AddItem(appMenu);
+
 	BMenu* walletMenu = new BMenu(B_TRANSLATE("Wallet"));
-	BMenuItem* item = new BMenuItem(B_TRANSLATE("Open Taler URI…"),
+	item = new BMenuItem(B_TRANSLATE("Open Taler link…"),
 		new BMessage(kMsgShowOpenUriWindow), 'O');
 	item->SetTarget(be_app);
 	walletMenu->AddItem(item);
-	item = new BMenuItem(B_TRANSLATE("Paste Taler URI"),
+	item = new BMenuItem(B_TRANSLATE("Open Taler link from clipboard"),
 		new BMessage(kMsgPasteUri), 'V', B_SHIFT_KEY);
 	item->SetTarget(be_app);
 	walletMenu->AddItem(item);
 	walletMenu->AddSeparatorItem();
-	item = new BMenuItem(B_TRANSLATE("Refresh"), new BMessage(kMsgRefresh), 'R');
+	item = new BMenuItem(B_TRANSLATE("Refresh"), new BMessage(kMsgRefresh),
+		'R');
 	item->SetTarget(be_app);
 	walletMenu->AddItem(item);
-	walletMenu->AddSeparatorItem();
-	item = new BMenuItem(B_TRANSLATE("About EuroWallet"),
-		new BMessage(B_ABOUT_REQUESTED));
-	item->SetTarget(be_app);
-	walletMenu->AddItem(item);
-	walletMenu->AddItem(new BMenuItem(B_TRANSLATE("Quit"),
-		new BMessage(B_QUIT_REQUESTED), 'Q'));
-
 	menuBar->AddItem(walletMenu);
+
+	BMenu* transactionMenu = new BMenu(B_TRANSLATE("Transaction"));
+	transactionMenu->AddItem(new BMenuItem(B_TRANSLATE("Show details…"),
+		new BMessage(kMsgShowTransaction), 'I'));
+	menuBar->AddItem(transactionMenu);
+
 	return menuBar;
+}
+
+
+BView*
+MainWindow::_BuildHeader()
+{
+	BStringView* captionView = MutedLabel("caption",
+		B_TRANSLATE("Available balance"), false);
+
+	fBalanceView = new BStringView("balance", "—");
+	BFont font(be_bold_font);
+	font.SetSize(font.Size() * kBalanceFontScale);
+	fBalanceView->SetFont(&font);
+
+	fBalanceNoteView = MutedLabel("balance note", "", true);
+	fBalanceNoteView->SetExplicitMinSize(BSize(0, B_SIZE_UNSET));
+
+	BButton* openButton = new BButton("open", B_TRANSLATE("Open Taler link…"),
+		new BMessage(kMsgShowOpenUriWindow));
+	openButton->SetTarget(be_app);
+	BButton* pasteButton = new BButton("paste",
+		B_TRANSLATE("Open link from clipboard"), new BMessage(kMsgPasteUri));
+	pasteButton->SetTarget(be_app);
+
+	BGroupView* header = new BGroupView(B_HORIZONTAL);
+	BLayoutBuilder::Group<>(header)
+		.SetInsets(B_USE_WINDOW_INSETS)
+		.AddGroup(B_VERTICAL, 0)
+			.Add(captionView)
+			.Add(fBalanceView)
+			.Add(fBalanceNoteView)
+		.End()
+		.AddGlue()
+		.AddGroup(B_VERTICAL)
+			.AddGlue()
+			.AddGroup(B_HORIZONTAL, B_USE_SMALL_SPACING)
+				.Add(pasteButton)
+				.Add(openButton)
+			.End()
+		.End();
+	return header;
+}
+
+
+BView*
+MainWindow::_BuildList()
+{
+	float em = be_plain_font->Size();
+
+	fTransactionList = new BColumnListView("transactions", B_NAVIGABLE,
+		B_NO_BORDER, false);
+	fTransactionList->SetSelectionMode(B_SINGLE_SELECTION_LIST);
+	fTransactionList->SetColumnFlags(B_ALLOW_COLUMN_RESIZE);
+	fTransactionList->SetInvocationMessage(new BMessage(kMsgShowTransaction));
+	fTransactionList->SetExplicitMinSize(BSize(B_SIZE_UNSET,
+		em * kMinListHeightEms));
+
+	BDateColumn* dateColumn = new BDateColumn(B_TRANSLATE("Date"),
+		em * kDateColumnEms, em * 5, em * 20);
+	fTransactionList->AddColumn(dateColumn, kDateColumn);
+	fTransactionList->AddColumn(new BStringColumn(B_TRANSLATE("Description"),
+		em * kDescriptionColumnEms, em * 6, em * 60, B_TRUNCATE_END),
+		kDescriptionColumn);
+	fTransactionList->AddColumn(new BStringColumn(B_TRANSLATE("Type"),
+		em * kTypeColumnEms, em * 4, em * 20, B_TRUNCATE_END), kTypeColumn);
+	fTransactionList->AddColumn(new StateColumn(B_TRANSLATE("Status"),
+		em * kStateColumnEms, em * 4, em * 24), kStateColumn);
+	fTransactionList->AddColumn(new AmountColumn(B_TRANSLATE("Amount"),
+		em * kAmountColumnEms, em * 5, em * 20), kAmountColumn);
+	fTransactionList->SetSortColumn(dateColumn, false, false);
+
+	// shown instead of the list when there is nothing to list
+	fNoticeTitleView = new BStringView("notice title", "");
+	BFont font(be_bold_font);
+	font.SetSize(font.Size() * kNoticeTitleFontScale);
+	fNoticeTitleView->SetFont(&font);
+	fNoticeTitleView->SetAlignment(B_ALIGN_CENTER);
+	fNoticeTitleView->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNSET));
+	fNoticeTextView = MutedLabel("notice text", "", false);
+	fNoticeTextView->SetAlignment(B_ALIGN_CENTER);
+	fNoticeHintView = MutedLabel("notice hint", "", false);
+	fNoticeHintView->SetAlignment(B_ALIGN_CENTER);
+
+	BGroupView* notice = new BGroupView(B_VERTICAL, B_USE_SMALL_SPACING);
+	BLayoutBuilder::Group<>(notice)
+		.SetInsets(B_USE_WINDOW_INSETS)
+		.AddGlue()
+		.Add(fNoticeTitleView)
+		.Add(fNoticeTextView)
+		.Add(fNoticeHintView)
+		.AddGlue(2.0f);
+
+	BView* cards = new BView("cards", 0);
+	fListCards = new BCardLayout();
+	cards->SetLayout(fListCards);
+	fListCards->AddView(fTransactionList);
+	fListCards->AddView(notice);
+	fListCards->SetVisibleItem(kNoticeCard);
+	return cards;
+}
+
+
+BView*
+MainWindow::_BuildStatusBar()
+{
+	fConnectionView = new ConnectionView("connection");
+	fActivityView = MutedLabel("activity", "", false);
+	fActivityView->SetAlignment(B_ALIGN_RIGHT);
+	fActivityView->SetExplicitMinSize(BSize(0, B_SIZE_UNSET));
+
+	fReconnectButton = new BButton("reconnect", B_TRANSLATE("Reconnect"),
+		new BMessage(kMsgRefresh));
+	fReconnectButton->SetTarget(be_app);
+	fReconnectButton->Hide();
+
+	BGroupView* statusBar = new BGroupView(B_HORIZONTAL);
+	BLayoutBuilder::Group<>(statusBar)
+		.SetInsets(B_USE_WINDOW_INSETS, B_USE_SMALL_INSETS,
+			B_USE_WINDOW_INSETS, B_USE_SMALL_INSETS)
+		.Add(fConnectionView)
+		.AddGlue()
+		.Add(fActivityView)
+		.Add(fReconnectButton);
+	return statusBar;
 }
 
 
@@ -121,7 +277,14 @@ MainWindow::MessageReceived(BMessage* message)
 			_UpdateTransactions(message->GetString("result", "{}"));
 			break;
 		case kMsgSetStatus:
-			fStatusView->SetText(message->GetString("text", ""));
+			_SetActivity(message->GetString("text", ""));
+			break;
+		case kMsgSetConnection:
+			_SetConnection(message->GetInt32("state", kDisconnected),
+				message->GetString("text", ""));
+			break;
+		case kMsgShowTransaction:
+			_ShowSelectedTransaction();
 			break;
 		default:
 			BWindow::MessageReceived(message);
@@ -138,34 +301,46 @@ MainWindow::_UpdateBalances(const char* json)
 	if (!JsonValue::Parse(json, result) || !ParseBalances(result, balances))
 		return;
 
+	fHaveBalances = true;
+	_MarkUpdated();
+
 	if (balances.empty()) {
-		fBalanceView->SetText(B_TRANSLATE("No money yet"));
-		fPendingView->SetText(
-			B_TRANSLATE("Withdraw from your bank with a taler://withdraw link"));
+		fBalanceView->SetText(B_TRANSLATE("No funds"));
+		fBalanceNote = "";
+		_UpdateNotice();
 		return;
 	}
 
-	// One line per currency/scope; the first one is shown large.
-	BString balanceText = TransactionItem::FormatAmount(balances[0].available);
-	BString pendingText;
+	// The first currency is shown large; further currencies and money
+	// on its way in or out go to the line below.
+	fBalanceView->SetText(FormatAmount(balances[0].available).String());
+
+	BString note;
 	for (size_t i = 1; i < balances.size(); i++) {
-		if (!pendingText.IsEmpty())
-			pendingText << "   ";
-		pendingText << TransactionItem::FormatAmount(balances[i].available);
+		if (!note.IsEmpty())
+			note << "  ·  ";
+		note << FormatAmount(balances[i].available);
 	}
 	for (size_t i = 0; i < balances.size(); i++) {
 		if (!balances[i].pendingIncoming.IsZero()) {
-			BString incoming(B_TRANSLATE("incoming: %amount%"));
+			BString incoming(B_TRANSLATE("Incoming: %amount%"));
 			incoming.ReplaceFirst("%amount%",
-				TransactionItem::FormatAmount(balances[i].pendingIncoming));
-			if (!pendingText.IsEmpty())
-				pendingText << "   ";
-			pendingText << incoming;
+				FormatAmount(balances[i].pendingIncoming));
+			if (!note.IsEmpty())
+				note << "  ·  ";
+			note << incoming;
+		}
+		if (!balances[i].pendingOutgoing.IsZero()) {
+			BString outgoing(B_TRANSLATE("Outgoing: %amount%"));
+			outgoing.ReplaceFirst("%amount%",
+				FormatAmount(balances[i].pendingOutgoing));
+			if (!note.IsEmpty())
+				note << "  ·  ";
+			note << outgoing;
 		}
 	}
-
-	fBalanceView->SetText(balanceText.String());
-	fPendingView->SetText(pendingText.String());
+	fBalanceNote = note;
+	_UpdateNotice();
 }
 
 
@@ -179,15 +354,119 @@ MainWindow::_UpdateTransactions(const char* json)
 		return;
 	}
 
-	_RemoveAllTransactions();
-	for (size_t i = 0; i < transactions.size(); i++)
-		fTransactionList->AddItem(new TransactionItem(transactions[i]));
+	// keep the selection across refreshes
+	std::string selectedId;
+	TransactionRow* selected = dynamic_cast<TransactionRow*>(
+		fTransactionList->CurrentSelection());
+	if (selected != NULL)
+		selectedId = selected->Transaction().transactionId;
+
+	fTransactionList->Clear();
+	for (size_t i = 0; i < transactions.size(); i++) {
+		TransactionRow* row = new TransactionRow(transactions[i]);
+		fTransactionList->AddRow(row);
+		if (!selectedId.empty() && transactions[i].transactionId == selectedId)
+			fTransactionList->AddToSelection(row);
+	}
+
+	_MarkUpdated();
+	_UpdateNotice();
 }
 
 
 void
-MainWindow::_RemoveAllTransactions()
+MainWindow::_SetConnection(int32 state, const char* text)
 {
-	for (int32 i = fTransactionList->CountItems() - 1; i >= 0; i--)
-		delete fTransactionList->RemoveItem(i);
+	fConnected = state == kConnected;
+	fConnectionView->SetState(static_cast<connection_state>(state), text);
+
+	if (state == kDisconnected) {
+		if (fReconnectButton->IsHidden())
+			fReconnectButton->Show();
+	} else if (!fReconnectButton->IsHidden())
+		fReconnectButton->Hide();
+
+	_UpdateNotice();
+}
+
+
+void
+MainWindow::_SetActivity(const char* text)
+{
+	// the outcome of the last action stays until the next one starts
+	fActivityText = text;
+	if (!fActivityText.IsEmpty())
+		fActivityView->SetText(fActivityText.String());
+	else
+		fActivityView->SetText(fUpdatedText.String());
+}
+
+
+void
+MainWindow::_MarkUpdated()
+{
+	BString time;
+	BTimeFormat().Format(time, ::time(NULL), B_SHORT_TIME_FORMAT);
+	fUpdatedText = B_TRANSLATE("Updated at %time%");
+	fUpdatedText.ReplaceFirst("%time%", time);
+	if (fActivityText.IsEmpty())
+		fActivityView->SetText(fUpdatedText.String());
+}
+
+
+void
+MainWindow::_UpdateNotice()
+{
+	// An old balance must never look current: when the wallet service is
+	// gone, the figures are dimmed and say so.
+	if (fConnected) {
+		fBalanceView->SetHighUIColor(B_PANEL_TEXT_COLOR);
+		fBalanceNoteView->SetHighUIColor(B_PANEL_TEXT_COLOR, B_LIGHTEN_1_TINT);
+		fBalanceNoteView->SetText(fBalanceNote.String());
+	} else if (fHaveBalances) {
+		fBalanceView->SetHighUIColor(B_PANEL_TEXT_COLOR, B_LIGHTEN_2_TINT);
+		fBalanceNoteView->SetHighColor(tint_color(ui_color(B_FAILURE_COLOR),
+			B_DARKEN_1_TINT));
+		fBalanceNoteView->SetText(B_TRANSLATE("Not connected: this balance "
+			"may be out of date."));
+	}
+	fBalanceView->Invalidate();
+	fBalanceNoteView->Invalidate();
+
+	if (fTransactionList->CountRows() > 0) {
+		fListCards->SetVisibleItem(kListCard);
+		return;
+	}
+
+	if (fConnected) {
+		fNoticeTitleView->SetText(B_TRANSLATE("No transactions yet"));
+		fNoticeTextView->SetText(B_TRANSLATE("To add money, start a withdrawal "
+			"on your bank's website and open the Taler link it gives you."));
+		fNoticeHintView->SetText(B_TRANSLATE("Payments, refunds and money "
+			"received will be listed here."));
+	} else if (fConnectionView->State() == kDisconnected) {
+		fNoticeTitleView->SetText(B_TRANSLATE("The wallet service is not "
+			"running"));
+		fNoticeTextView->SetText(B_TRANSLATE("Your coins are kept by the GNU "
+			"Taler wallet service, which EuroWallet could not reach."));
+		fNoticeHintView->SetText(B_TRANSLATE("Start it with "
+			"\"taler-wallet-cli advanced serve --no-init\", then click "
+			"Reconnect."));
+	} else {
+		fNoticeTitleView->SetText(B_TRANSLATE("Connecting…"));
+		fNoticeTextView->SetText("");
+		fNoticeHintView->SetText("");
+	}
+	fListCards->SetVisibleItem(kNoticeCard);
+}
+
+
+void
+MainWindow::_ShowSelectedTransaction()
+{
+	TransactionRow* row = dynamic_cast<TransactionRow*>(
+		fTransactionList->CurrentSelection());
+	if (row == NULL)
+		return;
+	(new TransactionWindow(row->Transaction(), BMessenger(be_app)))->Show();
 }

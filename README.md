@@ -11,12 +11,16 @@ Wallet nativo **GNU Taler** per **Haiku** e **RenkuOS**, scritto con la Be API.
 
 | Parte | Stato |
 |-------|-------|
-| Core portabile (`src/core`) | Compila senza warning con `-Wall -Wextra -Werror` su **Haiku R1/beta6** (gcc 15.3) e su Linux. 103 controlli unitari superati su entrambi. Su Linux è pulito anche con ASan/UBSan e TSan. |
-| Trasporto socket verso `taler-wallet-cli advanced serve` | Framing verificato sul sorgente di wallet-core. Testato su Haiku e su Linux, ma solo contro il server finto `tests/fake_wallet_server.py`. Mai provato con un wallet-core reale. |
-| Interfaccia Haiku (`src/haiku`) | **Compila e si avvia su Haiku R1/beta6 x86_64** (in QEMU). Saldo e transazioni vengono mostrati correttamente con il server finto. I flussi di pagamento, prelievo e ToS non sono ancora stati provati. |
+| Core portabile (`src/core`) | Compila senza warning con `-Wall -Wextra -Werror` su **Haiku R1/beta6** (gcc 15.3) e su Linux. 116 controlli unitari superati. Su Linux è pulito anche con ASan/UBSan e TSan. |
+| Trasporto socket verso `taler-wallet-cli advanced serve` | Provato su Haiku contro **wallet-core 1.2.1 reale**: `initWallet`, `getBalances`, `getTransactionsV2` e `preparePayForUri` funzionano. Con le versioni 1.2.x si usa automaticamente `preparePayForUri` al posto di `preparePayForUriV2`. |
+| Interfaccia Haiku (`src/haiku`) | Compila e si avvia su Haiku R1/beta6 x86_64 (in QEMU). Le schermate di storico, conferma di pagamento, termini di servizio e prelievo sono state provate con il server finto `tests/fake_wallet_server.py`. Un pagamento o prelievo reale non è ancora stato fatto (vedi sotto). |
 | Trasporto embedded (`libtalerwalletcore`) | Bozza non verificata e non compilata: serve il port di quickjs-tart. |
 
 ![EuroWallet su Haiku R1/beta6](docs/screenshots/eurowallet-0.1-haiku-r1beta6.png)
+
+![Conferma di pagamento](docs/screenshots/eurowallet-0.1-payment.png)
+
+Gli screenshot usano i dati del server finto (valuta di test KUDOS).
 
 Funzioni dell'interfaccia:
 
@@ -28,12 +32,22 @@ Funzioni dell'interfaccia:
 
 ## Compilare ed eseguire su Haiku / RenkuOS
 
-Requisiti di wallet-core, **non ancora verificati su Haiku**:
+Requisiti di wallet-core, verificati su Haiku R1/beta6:
 
-- `nodejs20` da HaikuDepot;
-- `taler-wallet-cli` compilato da taler-typescript-core (non è su npm);
-- `python3`, per lo script `taler-helper-sqlite3` che la CLI usa per il
-  database.
+- `nodejs20` (`pkgman install nodejs20`);
+- `taler-wallet-cli`, che non è su npm: va compilato dal rilascio GNU
+  `taler-wallet-v*.tar.gz` (<https://ftp.gnu.org/gnu/taler/>) con
+  `pnpm install --filter @gnu-taler/taler-wallet-cli...` e
+  `pnpm run compile`, anche su un'altra macchina; su Haiku servono solo il
+  bundle JavaScript e il launcher (la firma `.sig` del rilascio non è
+  stata ancora controllata);
+- `python3` con il modulo `sqlite3`, per lo script `taler-helper-sqlite3`
+  che la CLI usa per il database.
+
+Limite noto: wallet-core **1.2.1** (l'ultimo rilascio) è troppo vecchio per
+l'exchange demo attuale (`WALLET_EXCHANGE_PROTOCOL_VERSION_INCOMPATIBLE`):
+per prelevare KUDOS veri serve un wallet-core compilato dai sorgenti
+recenti di taler-typescript-core.
 
 ```sh
 # 1. wallet-core
@@ -50,6 +64,10 @@ la stessa variabile usata da `taler-wallet-cli`.
 
 Per le prove si usano i servizi demo <https://demo.taler.net/> con la valuta
 di test KUDOS: prelevare dalla banca demo, poi pagare nel negozio demo.
+
+L'interfaccia usa header privati di Haiku (`ColumnListView.h`,
+`AboutWindow.h`, `AutoLocker.h`): su RenkuOS vanno verificati a ogni
+aggiornamento del sistema.
 
 ## Test del core (Haiku, RenkuOS o Linux)
 

@@ -37,6 +37,7 @@ private:
 			void				_OpenUri(const BString& uri);
 			void				_PasteUri();
 			void				_SetStatus(const char* text);
+			void				_SetConnection(int32 state, const char* text);
 			void				_ShowError(const char* title,
 									const BMessage* result);
 			void				_ShowInfo(const char* title, const char* text);
@@ -48,12 +49,19 @@ private:
 
 			void				_HandleResult(BMessage* message);
 			void				_HandleInit(const JsonValue& result);
-			void				_HandlePayDetails(const JsonValue& transaction);
+			void				_HandlePayDetails(const BMessage* message,
+									const JsonValue& transaction);
 			void				_HandlePrepareWithdrawal(const JsonValue& result);
 			void				_HandleWithdrawalTos(BMessage* message,
 									const JsonValue& result);
 			void				_AskConfirmWithdrawal(const BMessage* context);
 			void				_HandlePreparePushCredit(const JsonValue& result);
+
+			// The user declined: abort the transaction if it is still
+			// running, otherwise drop it from the history.
+			void				_CancelTransaction(const char* transactionId);
+			void				_HandleCancelLookup(const JsonValue& transaction);
+			void				_AskDeleteTransaction(const char* transactionId);
 
 private:
 			MainWindow*			fWindow;

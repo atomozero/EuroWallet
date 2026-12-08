@@ -14,11 +14,17 @@ CORE = ../core
 
 SRCS = \
 	App.cpp \
+	ConfirmWindow.cpp \
+	ConnectionView.cpp \
+	DetailsView.cpp \
+	Formatting.cpp \
 	MainWindow.cpp \
 	OpenUriWindow.cpp \
 	ResultForwarder.cpp \
 	TosWindow.cpp \
-	TransactionItem.cpp \
+	TransactionColumns.cpp \
+	TransactionWindow.cpp \
+	WrappedText.cpp \
 	$(CORE)/Amount.cpp \
 	$(CORE)/JsonValue.cpp \
 	$(CORE)/SocketTransport.cpp \
@@ -29,12 +35,13 @@ SRCS = \
 
 RDEFS = EuroWallet.rdef
 
-LIBS = be localestub network $(STDCPPLIBS)
+LIBS = be columnlistview localestub network $(STDCPPLIBS)
 
 LIBPATHS =
 
-# Private headers of haiku_devel: AutoLocker.h (header-only, "shared") and
-# AboutWindow.h ("interface").
+# Private headers of haiku_devel: AutoLocker.h (header-only, "shared"),
+# AboutWindow.h and ColumnListView.h ("interface", the latter linked from
+# the static libcolumnlistview.a).
 SYSTEM_INCLUDE_PATHS = \
 	$(shell findpaths -e B_FIND_PATH_HEADERS_DIRECTORY private/interface) \
 	$(shell findpaths -e B_FIND_PATH_HEADERS_DIRECTORY private/shared)

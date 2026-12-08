@@ -96,6 +96,8 @@ public:
 									ResultHandler handler);
 			void				DeleteTransaction(const std::string& transactionId,
 									ResultHandler handler);
+			void				AbortTransaction(const std::string& transactionId,
+									ResultHandler handler);
 
 			void				ListExchanges(ResultHandler handler);
 			void				AddExchange(const std::string& uri,

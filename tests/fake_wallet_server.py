@@ -6,8 +6,11 @@
 
 Speaks the documented framing (%hello-from-server / %request ... %end /
 %message ... %end), answers a few operations with canned results, and
-emits one notification. It does NOT implement Taler: it only exercises our
-client's protocol handling.
+emits notifications. It does NOT implement Taler: it exercises the client's
+protocol handling and gives the user interface varied data (pending,
+failed and long rows) and canned answers for the pay, withdraw (with terms
+of service) and peer-to-peer flows. Serves any number of clients until
+killed.
 
 Usage: fake_wallet_server.py SOCKET_PATH
 """
@@ -15,6 +18,8 @@ import json
 import os
 import socket
 import sys
+import threading
+import time
 
 
 def reply(conn, obj, pretty=False):
@@ -54,36 +59,133 @@ def handle(conn):
                     body.append(line)
 
 
+NOW = int(time.time())
+EXCHANGE = "https://exchange.demo.taler.net/"
+
+
+def tx(tid, ttype, age, major, raw, eff, minor=None, summary=None,
+       merchant=None, actions=None):
+    t = {"transactionId": tid, "type": ttype,
+         "timestamp": {"t_s": NOW - age},
+         "txState": {"major": major}, "amountRaw": raw,
+         "amountEffective": eff, "exchangeBaseUrl": EXCHANGE,
+         "txActions": actions or ["delete"]}
+    if minor:
+        t["txState"]["minor"] = minor
+    if summary:
+        t["info"] = {"summary": summary}
+        if merchant:
+            t["info"]["merchant"] = {"name": merchant}
+    return t
+
+
+# Varied rows: long text, pending, failed, waiting for the user, refunds.
+TRANSACTIONS = [
+    tx("txn:payment:P1", "payment", 2 * 3600, "done", "KUDOS:3.2",
+       "KUDOS:3.21", summary="Cappuccino e cornetto", merchant="Caff\u00e8 "
+       "Aurora"),
+    tx("txn:withdrawal:W2", "withdrawal", 5 * 3600, "pending", "KUDOS:100",
+       "KUDOS:99.8", minor="bank-confirm-transfer",
+       actions=["abort", "suspend"]),
+    tx("txn:peer-push-credit:C1", "peer-push-credit", 26 * 3600, "done",
+       "KUDOS:15", "KUDOS:14.98", summary="Quota cena di venerd\u00ec"),
+    tx("txn:refund:R1", "refund", 2 * 86400, "done", "KUDOS:4.5",
+       "KUDOS:4.5", summary="Rimborso spese di spedizione",
+       merchant="Libreria Centrale"),
+    tx("txn:payment:P2", "payment", 2 * 86400 + 600, "done", "KUDOS:23.9",
+       "KUDOS:24.02", summary="Il nome della rosa, edizione tascabile, "
+       "e spedizione", merchant="Libreria Centrale"),
+    tx("txn:payment:P3", "payment", 4 * 86400, "failed", "KUDOS:7",
+       "KUDOS:0", summary="Biglietto museo", merchant="Musei Civici"),
+    tx("txn:withdrawal:W1", "withdrawal", 6 * 86400, "done", "KUDOS:50",
+       "KUDOS:49.9"),
+]
+
+PENDING = {
+    "txn:payment:NEW": tx("txn:payment:NEW", "payment", 0, "dialog",
+        "KUDOS:12.5", "KUDOS:12.62", minor="proposed",
+        summary="Abbonamento annuale alla rivista", merchant="Edizioni Nord",
+        actions=["delete"]),
+    "txn:withdrawal:NEW": tx("txn:withdrawal:NEW", "withdrawal", 0, "dialog",
+        "KUDOS:100", "KUDOS:99.8", minor="proposed", actions=["abort"]),
+    "txn:peer-push-credit:NEW": tx("txn:peer-push-credit:NEW",
+        "peer-push-credit", 0, "dialog", "KUDOS:20", "KUDOS:19.98",
+        minor="proposed", actions=["delete"]),
+}
+
+TERMS = ("Terms of service of the demo exchange\n\n"
+         "1. This exchange is operated for demonstration purposes only. "
+         "KUDOS have no monetary value.\n\n"
+         "2. Coins are issued against a transfer from your bank account and "
+         "can be spent at participating merchants.\n\n"
+         "3. The exchange does not learn what you buy; merchants do not "
+         "learn who you are.\n")
+
+
 def answer(conn, req):
-    op, rid = req["operation"], req["id"]
+    op, rid, args = req["operation"], req["id"], req.get("args", {})
+    notify = False
     if op == "initWallet":
         result = {"versionInfo": {"implementationSemver": "fake"},
                   "databaseBackend": "sqlite"}
     elif op == "getBalances":
         result = {"balances": [{
             "scopeInfo": {"type": "exchange", "currency": "KUDOS",
-                          "url": "https://exchange.demo.taler.net/"},
-            "available": "KUDOS:42.25", "pendingIncoming": "KUDOS:0",
+                          "url": EXCHANGE},
+            "available": "KUDOS:142.25", "pendingIncoming": "KUDOS:99.8",
             "pendingOutgoing": "KUDOS:0", "flags": []}],
             "haveProdBalance": False}
         # a notification before the response, as wallet-core may do
         reply(conn, {"type": "notification",
                      "payload": {"type": "balance-change"}})
     elif op == "getTransactionsV2":
-        result = {"transactions": [{
-            "transactionId": "txn:withdrawal:FAKE", "type": "withdrawal",
-            "timestamp": {"t_s": 1765200000}, "txState": {"major": "done"},
-            "amountRaw": "KUDOS:50", "amountEffective": "KUDOS:49.9",
-            "exchangeBaseUrl": "https://exchange.demo.taler.net/"}]}
+        result = {"transactions": TRANSACTIONS}
+    elif op == "getTransactionById":
+        tid = args.get("transactionId")
+        found = [t for t in TRANSACTIONS if t["transactionId"] == tid]
+        result = PENDING.get(tid) or (found[0] if found else None)
+        if result is None:
+            return error(conn, rid, op, 7003, "no such transaction")
+    elif op in ("preparePayForUriV2", "preparePayForUri"):
+        if "invalid" in args.get("talerPayUri", ""):
+            return error(conn, rid, op, 7005, "Error in HTTP request")
+        result = {"status": "payment-possible",
+                  "transactionId": "txn:payment:NEW"}
+    elif op == "prepareBankIntegratedWithdrawal":
+        result = {"transactionId": "txn:withdrawal:NEW", "info": {
+            "operationId": "OP", "status": "selected", "currency": "KUDOS",
+            "amount": "KUDOS:100", "editableAmount": False,
+            "wireFee": "KUDOS:0", "defaultExchangeBaseUrl": EXCHANGE,
+            "editableExchange": False, "possibleExchanges": []}}
+    elif op == "getExchangeTos":
+        result = {"tosStatus": "proposed", "content": TERMS,
+                  "currentEtag": "1", "contentType": "text/plain"}
+    elif op == "preparePeerPushCredit":
+        result = {"transactionId": "txn:peer-push-credit:NEW",
+                  "amountRaw": "KUDOS:20", "amountEffective": "KUDOS:19.98",
+                  "exchangeBaseUrl": EXCHANGE,
+                  "contractTerms": {"amount": "KUDOS:20",
+                                    "summary": "Regalo di compleanno"}}
+    elif op in ("confirmPay", "confirmWithdrawal", "confirmPeerPushCredit",
+                "setExchangeTosAccepted", "abortTransaction",
+                "deleteTransaction", "startRefundQueryForUri", "addExchange"):
+        result = {"type": "done"} if op == "confirmPay" else {}
+        notify = True
     elif op == "shutdown":
         result = {}
     else:
-        reply(conn, {"type": "error", "id": rid, "operation": op,
-                     "error": {"code": 7002, "hint": "fake server: " + op}})
-        return
+        return error(conn, rid, op, 7007, "unknown operation")
     # pretty=True makes the JSON span several lines, like the real server may
     reply(conn, {"type": "response", "id": rid, "operation": op,
                  "result": result}, pretty=True)
+    if notify:
+        reply(conn, {"type": "notification",
+                     "payload": {"type": "transaction-state-transition"}})
+
+
+def error(conn, rid, op, code, hint):
+    reply(conn, {"type": "error", "id": rid, "operation": op,
+                 "error": {"code": code, "hint": hint}})
 
 
 def main():
@@ -92,13 +194,20 @@ def main():
         os.unlink(path)
     srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     srv.bind(path)
-    srv.listen(1)
+    srv.listen(4)
     print("ready", flush=True)
-    conn, _ = srv.accept()
+    # one thread per client, like the real server; runs until killed
+    while True:
+        conn, _ = srv.accept()
+        threading.Thread(target=serve, args=(conn,), daemon=True).start()
+
+
+def serve(conn):
     with conn:
-        handle(conn)
-    srv.close()
-    os.unlink(path)
+        try:
+            handle(conn)
+        except (OSError, ValueError):
+            pass
 
 
 if __name__ == "__main__":
