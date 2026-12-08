@@ -1,0 +1,418 @@
+/*
+ * Copyright 2026, Andrea Bernardi.
+ * Copyright 2026, EuroWallet contributors. All rights reserved.
+ * Distributed under the terms of the MIT License.
+ */
+
+
+#include "WalletClient.h"
+
+#include <stdio.h>
+
+#include "PosixLocker.h"
+
+
+WalletResult::WalletResult()
+	:
+	ok(false),
+	errorCode(0)
+{
+}
+
+
+WalletClient::WalletClient()
+	:
+	fTransport(NULL),
+	fNextRequestId(1)
+{
+	pthread_mutex_init(&fLock, NULL);
+}
+
+
+WalletClient::~WalletClient()
+{
+	Disconnect();
+	pthread_mutex_destroy(&fLock);
+}
+
+
+void
+WalletClient::SetNotificationHandler(NotificationHandler handler)
+{
+	fNotificationHandler = handler;
+}
+
+
+void
+WalletClient::SetClosedHandler(ClosedHandler handler)
+{
+	fClosedHandler = handler;
+}
+
+
+bool
+WalletClient::Connect(WalletTransport* transport, std::string& _error)
+{
+	Disconnect();
+
+	if (!transport->Start(this, _error)) {
+		delete transport;
+		return false;
+	}
+	fTransport = transport;
+	return true;
+}
+
+
+void
+WalletClient::Disconnect()
+{
+	if (fTransport != NULL) {
+		fTransport->Stop();
+		delete fTransport;
+		fTransport = NULL;
+	}
+	_FailAllPending("disconnected");
+}
+
+
+std::string
+WalletClient::Request(const std::string& operation, const JsonValue& arguments,
+	ResultHandler handler)
+{
+	std::string id;
+	{
+		PosixLocker locker(&fLock);
+		char buffer[32];
+		snprintf(buffer, sizeof(buffer), "ew-%llu",
+			static_cast<unsigned long long>(fNextRequestId++));
+		id = buffer;
+		fPending[id] = handler;
+	}
+
+	JsonValue envelope = JsonValue::MakeObject();
+	envelope.Set("id", JsonValue::MakeString(id));
+	envelope.Set("operation", JsonValue::MakeString(operation));
+	envelope.Set("args", arguments.IsNull() ? JsonValue::MakeObject() : arguments);
+
+	if (fTransport != NULL && fTransport->Send(envelope.Serialize()))
+		return id;
+
+	// The request did not go out: fail it right away, unless a concurrent
+	// TransportClosed() already did.
+	ResultHandler pendingHandler;
+	{
+		PosixLocker locker(&fLock);
+		HandlerMap::iterator found = fPending.find(id);
+		if (found != fPending.end()) {
+			pendingHandler = found->second;
+			fPending.erase(found);
+		}
+	}
+	if (pendingHandler) {
+		WalletResult result;
+		result.operation = operation;
+		result.errorCode = kTransportErrorCode;
+		result.errorHint = "wallet-core is not connected";
+		pendingHandler(result);
+	}
+	return std::string();
+}
+
+
+void
+WalletClient::TransportMessage(const std::string& json)
+{
+	JsonValue message;
+	if (!JsonValue::Parse(json, message) || !message.IsObject())
+		return;
+
+	const std::string& type = message.Get("type").AsString();
+	if (type == "notification") {
+		if (fNotificationHandler)
+			fNotificationHandler(message.Get("payload"));
+		return;
+	}
+	if (type != "response" && type != "error")
+		return;
+
+	ResultHandler handler;
+	{
+		PosixLocker locker(&fLock);
+		HandlerMap::iterator found = fPending.find(message.Get("id").AsString());
+		if (found == fPending.end())
+			return;
+		handler = found->second;
+		fPending.erase(found);
+	}
+
+	WalletResult result;
+	result.operation = message.Get("operation").AsString();
+	if (type == "response") {
+		result.ok = true;
+		result.result = message.Get("result");
+	} else {
+		result.error = message.Get("error");
+		result.errorCode = result.error.Get("code").AsInt(0);
+		result.errorHint = result.error.Get("hint").AsString();
+		if (result.errorHint.empty())
+			result.errorHint = result.error.Get("message").AsString();
+	}
+
+	if (handler)
+		handler(result);
+}
+
+
+void
+WalletClient::TransportClosed(const std::string& reason)
+{
+	_FailAllPending(reason);
+	if (fClosedHandler)
+		fClosedHandler(reason);
+}
+
+
+void
+WalletClient::_FailAllPending(const std::string& reason)
+{
+	HandlerMap pending;
+	{
+		PosixLocker locker(&fLock);
+		pending.swap(fPending);
+	}
+
+	for (HandlerMap::iterator iterator = pending.begin();
+			iterator != pending.end(); iterator++) {
+		if (!iterator->second)
+			continue;
+		WalletResult result;
+		result.errorCode = kTransportErrorCode;
+		result.errorHint = reason;
+		iterator->second(result);
+	}
+}
+
+
+// #pragma mark - typed helpers
+
+
+static JsonValue
+StringValue(const std::string& text)
+{
+	return JsonValue::MakeString(text);
+}
+
+
+static JsonValue
+ArgumentsWith(const char* key, const std::string& value)
+{
+	JsonValue arguments = JsonValue::MakeObject();
+	arguments.Set(key, StringValue(value));
+	return arguments;
+}
+
+
+static JsonValue
+InitArguments(bool allowHttp)
+{
+	JsonValue features = JsonValue::MakeObject();
+	features.Set("allowHttp", JsonValue::MakeBool(allowHttp));
+	JsonValue config = JsonValue::MakeObject();
+	config.Set("features", features);
+	JsonValue arguments = JsonValue::MakeObject();
+	arguments.Set("config", config);
+	return arguments;
+}
+
+
+void
+WalletClient::InitWallet(bool allowHttp, ResultHandler handler)
+{
+	Request("initWallet", InitArguments(allowHttp), handler);
+}
+
+
+void
+WalletClient::InitEmbeddedWallet(const std::string& databasePath, bool allowHttp,
+	ResultHandler handler)
+{
+	// taler-wallet-embedded (wallet-qjs.ts) handles "init" itself: its
+	// arguments go to createNativeWalletHost2(), then "config" is passed on
+	// to initWallet.
+	JsonValue arguments = InitArguments(allowHttp);
+	arguments.Set("persistentStoragePath", StringValue(databasePath));
+	Request("init", arguments, handler);
+}
+
+
+void
+WalletClient::Shutdown(ResultHandler handler)
+{
+	Request("shutdown", JsonValue::MakeObject(), handler);
+}
+
+
+void
+WalletClient::GetVersion(ResultHandler handler)
+{
+	Request("getVersion", JsonValue::MakeObject(), handler);
+}
+
+
+void
+WalletClient::GetBalances(ResultHandler handler)
+{
+	Request("getBalances", JsonValue::MakeObject(), handler);
+}
+
+
+void
+WalletClient::GetTransactions(int32 limit, ResultHandler handler)
+{
+	JsonValue arguments = JsonValue::MakeObject();
+	if (limit != 0)
+		arguments.Set("limit", JsonValue::MakeNumber(static_cast<int64>(limit)));
+	Request("getTransactionsV2", arguments, handler);
+}
+
+
+void
+WalletClient::GetTransactionById(const std::string& transactionId,
+	ResultHandler handler)
+{
+	JsonValue arguments = ArgumentsWith("transactionId", transactionId);
+	arguments.Set("includeContractTerms", JsonValue::MakeBool(true));
+	Request("getTransactionById", arguments, handler);
+}
+
+
+void
+WalletClient::DeleteTransaction(const std::string& transactionId,
+	ResultHandler handler)
+{
+	Request("deleteTransaction", ArgumentsWith("transactionId", transactionId),
+		handler);
+}
+
+
+void
+WalletClient::ListExchanges(ResultHandler handler)
+{
+	Request("listExchanges", JsonValue::MakeObject(), handler);
+}
+
+
+void
+WalletClient::AddExchange(const std::string& uri, ResultHandler handler)
+{
+	Request("addExchange", ArgumentsWith("uri", uri), handler);
+}
+
+
+void
+WalletClient::GetExchangeTos(const std::string& exchangeBaseUrl,
+	const std::string& language, ResultHandler handler)
+{
+	JsonValue formats = JsonValue::MakeArray();
+	formats.Append(StringValue("text/plain"));
+	formats.Append(StringValue("text/markdown"));
+
+	JsonValue arguments = ArgumentsWith("exchangeBaseUrl", exchangeBaseUrl);
+	arguments.Set("acceptedFormat", formats);
+	if (!language.empty())
+		arguments.Set("acceptLanguage", StringValue(language));
+	Request("getExchangeTos", arguments, handler);
+}
+
+
+void
+WalletClient::SetExchangeTosAccepted(const std::string& exchangeBaseUrl,
+	ResultHandler handler)
+{
+	Request("setExchangeTosAccepted",
+		ArgumentsWith("exchangeBaseUrl", exchangeBaseUrl), handler);
+}
+
+
+void
+WalletClient::PreparePayForUri(const std::string& talerPayUri,
+	ResultHandler handler)
+{
+	Request("preparePayForUriV2", ArgumentsWith("talerPayUri", talerPayUri),
+		handler);
+}
+
+
+void
+WalletClient::ConfirmPay(const std::string& transactionId, ResultHandler handler)
+{
+	Request("confirmPay", ArgumentsWith("transactionId", transactionId), handler);
+}
+
+
+void
+WalletClient::PrepareBankIntegratedWithdrawal(const std::string& talerWithdrawUri,
+	ResultHandler handler)
+{
+	Request("prepareBankIntegratedWithdrawal",
+		ArgumentsWith("talerWithdrawUri", talerWithdrawUri), handler);
+}
+
+
+void
+WalletClient::ConfirmWithdrawal(const std::string& transactionId,
+	const std::string& exchangeBaseUrl, const std::string& amount,
+	ResultHandler handler)
+{
+	JsonValue arguments = ArgumentsWith("transactionId", transactionId);
+	arguments.Set("exchangeBaseUrl", StringValue(exchangeBaseUrl));
+	if (!amount.empty())
+		arguments.Set("amount", StringValue(amount));
+	Request("confirmWithdrawal", arguments, handler);
+}
+
+
+void
+WalletClient::CheckPeerPushDebit(const std::string& amount, ResultHandler handler)
+{
+	Request("checkPeerPushDebitV2", ArgumentsWith("amount", amount), handler);
+}
+
+
+void
+WalletClient::InitiatePeerPushDebit(const std::string& amount,
+	const std::string& summary, ResultHandler handler)
+{
+	JsonValue terms = ArgumentsWith("amount", amount);
+	terms.Set("summary", StringValue(summary));
+	JsonValue arguments = JsonValue::MakeObject();
+	arguments.Set("partialContractTerms", terms);
+	Request("initiatePeerPushDebit", arguments, handler);
+}
+
+
+void
+WalletClient::PreparePeerPushCredit(const std::string& talerUri,
+	ResultHandler handler)
+{
+	Request("preparePeerPushCredit", ArgumentsWith("talerUri", talerUri), handler);
+}
+
+
+void
+WalletClient::ConfirmPeerPushCredit(const std::string& transactionId,
+	ResultHandler handler)
+{
+	Request("confirmPeerPushCredit", ArgumentsWith("transactionId", transactionId),
+		handler);
+}
+
+
+void
+WalletClient::StartRefundQueryForUri(const std::string& talerRefundUri,
+	ResultHandler handler)
+{
+	Request("startRefundQueryForUri",
+		ArgumentsWith("talerRefundUri", talerRefundUri), handler);
+}

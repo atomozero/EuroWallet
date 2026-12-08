@@ -1,0 +1,4 @@
+objects/
+objects.*/
+tests/objects/
+*.o

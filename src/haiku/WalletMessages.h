@@ -1,0 +1,63 @@
+/*
+ * Copyright 2026, Andrea Bernardi.
+ * Copyright 2026, EuroWallet contributors. All rights reserved.
+ * Distributed under the terms of the MIT License.
+ */
+#ifndef WALLET_MESSAGES_H
+#define WALLET_MESSAGES_H
+
+
+#include <SupportDefs.h>
+
+
+static const char* const kAppSignature = "application/x-vnd.EuroWallet";
+
+
+enum {
+	// wallet-core results, notifications and transport state (to App)
+	kMsgWalletResult			= 'wres',
+	kMsgWalletNotification		= 'wnot',
+	kMsgWalletClosed			= 'wcls',
+
+	// user actions (to App)
+	kMsgOpenUri					= 'ouri',
+		// "uri" string
+	kMsgShowOpenUriWindow		= 'souw',
+	kMsgPasteUri				= 'puri',
+	kMsgRefresh					= 'rfsh',
+	kMsgConfirmPay				= 'cpay',
+	kMsgConfirmWithdrawal		= 'cwdr',
+	kMsgAcceptTos				= 'atos',
+	kMsgConfirmPeerPushCredit	= 'cppc',
+
+	// model updates (to MainWindow)
+	kMsgBalancesUpdated			= 'bupd',
+		// "result" string: getBalances JSON result
+	kMsgTransactionsUpdated		= 'tupd',
+		// "result" string: getTransactionsV2 JSON result
+	kMsgSetStatus				= 'stat'
+		// "text" string
+};
+
+
+// Value of the "request" field of kMsgWalletResult: which step of which
+// flow a wallet-core answer belongs to.
+enum wallet_request {
+	kRequestInit = 1,
+	kRequestBalances,
+	kRequestTransactions,
+	kRequestPreparePay,
+	kRequestPayDetails,
+	kRequestConfirmPay,
+	kRequestPrepareWithdrawal,
+	kRequestWithdrawalTos,
+	kRequestAcceptTos,
+	kRequestConfirmWithdrawal,
+	kRequestPreparePushCredit,
+	kRequestConfirmPushCredit,
+	kRequestRefund,
+	kRequestAddExchange
+};
+
+
+#endif	// WALLET_MESSAGES_H

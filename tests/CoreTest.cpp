@@ -1,0 +1,347 @@
+/*
+ * Copyright 2026, Andrea Bernardi.
+ * Copyright 2026, EuroWallet contributors. All rights reserved.
+ * Distributed under the terms of the MIT License.
+ */
+
+
+// Unit tests for the portable core: "make test" on Haiku, RenkuOS or Linux.
+
+
+#include <stdio.h>
+
+#include <string>
+#include <vector>
+
+#include "Amount.h"
+#include "JsonValue.h"
+#include "TalerUri.h"
+#include "WalletClient.h"
+#include "WalletModels.h"
+#include "WalletSocketCodec.h"
+
+
+static int32 sFailures = 0;
+static int32 sChecks = 0;
+
+
+#define CHECK(condition) \
+	do { \
+		sChecks++; \
+		if (!(condition)) { \
+			sFailures++; \
+			fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #condition); \
+		} \
+	} while (false)
+
+#define CHECK_EQUAL(actual, expected) \
+	do { \
+		sChecks++; \
+		std::string actualText = (actual); \
+		std::string expectedText = (expected); \
+		if (actualText != expectedText) { \
+			sFailures++; \
+			fprintf(stderr, "FAIL %s:%d: '%s' != '%s'\n", __FILE__, __LINE__, \
+				actualText.c_str(), expectedText.c_str()); \
+		} \
+	} while (false)
+
+
+// Transport double: records the requests and lets the test inject replies.
+class FakeTransport : public WalletTransport {
+public:
+								FakeTransport()
+									:
+									sink(NULL)
+								{
+								}
+
+	virtual	bool				Start(TransportSink* newSink, std::string& /*_error*/)
+								{
+									sink = newSink;
+									return true;
+								}
+
+	virtual	bool				Send(const std::string& json)
+								{
+									sent.push_back(json);
+									return true;
+								}
+
+	virtual	void				Stop() {}
+
+			std::vector<std::string> sent;
+			TransportSink*		sink;
+};
+
+
+static void
+TestAmount()
+{
+	Amount amount;
+	CHECK(Amount::Parse("EUR:1.50", amount));
+	CHECK_EQUAL(amount.Currency(), "EUR");
+	CHECK(amount.Value() == 1 && amount.Fraction() == 50000000);
+	CHECK_EQUAL(amount.ToString(), "EUR:1.5");
+	CHECK_EQUAL(amount.FormatNumber(2, ','), "1,50");
+
+	CHECK(Amount::Parse("EUR:0.00000001", amount));
+	CHECK(amount.Fraction() == 1);
+	CHECK_EQUAL(amount.FormatNumber(2), "0.00000001");
+
+	CHECK(Amount::Parse("KUDOS:10", amount));
+	CHECK_EQUAL(amount.ToString(), "KUDOS:10");
+	CHECK_EQUAL(amount.FormatNumber(2), "10.00");
+
+	CHECK(!Amount::Parse("EUR:", amount));
+	CHECK(!Amount::Parse("EUR:1.", amount));
+	CHECK(!Amount::Parse("EUR:1.123456789", amount));
+	CHECK(!Amount::Parse(":1", amount));
+	CHECK(!Amount::Parse("EUR1.0", amount));
+	CHECK(!Amount::Parse("EUR:-1", amount));
+	CHECK(!Amount::Parse("EUR:1e3", amount));
+	CHECK(!Amount::Parse("EUR:4503599627370497", amount));
+
+	Amount first;
+	Amount second;
+	Amount result;
+	Amount::Parse("EUR:0.7", first);
+	Amount::Parse("EUR:0.6", second);
+	CHECK(Amount::Add(first, second, result));
+	CHECK_EQUAL(result.ToString(), "EUR:1.3");
+	CHECK(Amount::Subtract(first, second, result));
+	CHECK_EQUAL(result.ToString(), "EUR:0.1");
+	CHECK(!Amount::Subtract(second, first, result));
+
+	Amount::Parse("EUR:1.2", first);
+	Amount::Parse("EUR:0.3", second);
+	CHECK(Amount::Subtract(first, second, result));
+	CHECK_EQUAL(result.ToString(), "EUR:0.9");
+	CHECK(Amount::Compare(first, second) > 0);
+
+	Amount swiss;
+	Amount::Parse("CHF:1", swiss);
+	CHECK(!Amount::Add(first, swiss, result));
+}
+
+
+static void
+TestJson()
+{
+	JsonValue value;
+	std::string error;
+	CHECK(JsonValue::Parse("{\"a\": [1, -2.5e3, true, null, "
+		"\"x\\n\\u00e8\\ud83d\\ude00\"], \"b\": {}}", value, &error));
+	CHECK(value.IsObject());
+	CHECK(value.Get("a").Size() == 5);
+	CHECK(value.Get("a").At(0).AsInt() == 1);
+	CHECK_EQUAL(value.Get("a").At(1).NumberText(), "-2.5e3");
+	CHECK(value.Get("a").At(2).AsBool());
+	CHECK(value.Get("a").At(3).IsNull());
+	CHECK_EQUAL(value.Get("a").At(4).AsString(), "x\n\xC3\xA8\xF0\x9F\x98\x80");
+	CHECK(value.Get("missing").Get("deeper").IsNull());
+
+	JsonValue object = JsonValue::MakeObject();
+	object.Set("s", JsonValue::MakeString("line1\nline2 \"q\""));
+	object.Set("n", JsonValue::MakeNumber("12.30"));
+	CHECK_EQUAL(object.Serialize(),
+		"{\"n\":12.30,\"s\":\"line1\\nline2 \\\"q\\\"\"}");
+	CHECK(object.Serialize().find('\n') == std::string::npos);
+
+	CHECK(!JsonValue::Parse("{\"a\":}", value));
+	CHECK(!JsonValue::Parse("[1,2", value));
+	CHECK(!JsonValue::Parse("{} x", value));
+	CHECK(!JsonValue::Parse("\"unterminated", value));
+	CHECK(!JsonValue::Parse(std::string(300, '['), value));
+}
+
+
+static void
+TestTalerUri()
+{
+	TalerUri uri = ParseTalerUri("  TALER://Pay/backend.demo.taler.net/order/1/  ");
+	CHECK(uri.action == TALER_URI_PAY);
+	CHECK_EQUAL(uri.normalized, "taler://pay/backend.demo.taler.net/order/1/");
+	CHECK(!uri.insecureHttp);
+
+	uri = ParseTalerUri("taler+http://withdraw/localhost:8082/abc");
+	CHECK(uri.action == TALER_URI_WITHDRAW);
+	CHECK(uri.insecureHttp);
+
+	CHECK(ParseTalerUri("taler://pay-push/ex.example/abc").action
+		== TALER_URI_PAY_PUSH);
+	CHECK(ParseTalerUri("taler://pay-template/m.example/t").action
+		== TALER_URI_PAY_TEMPLATE);
+	CHECK(ParseTalerUri("taler://refund/m.example/o/").action
+		== TALER_URI_REFUND);
+	CHECK(ParseTalerUri("taler://restore/xyz").action == TALER_URI_UNSUPPORTED);
+	CHECK(ParseTalerUri("https://taler.net").action == TALER_URI_INVALID);
+	CHECK(ParseTalerUri("taler://").action == TALER_URI_INVALID);
+	CHECK(ParseTalerUri("taler://pay").action == TALER_URI_INVALID);
+	CHECK_EQUAL(TalerUriActionName(TALER_URI_PAY_PULL), "pay-pull");
+}
+
+
+static void
+TestCodec()
+{
+	CHECK_EQUAL(WalletSocketCodec::EncodeRequest("{\"a\":1}"),
+		"%request\n{\"a\":1}\n%end\n");
+
+	// one byte at a time, multi-line JSON, CRLF line endings
+	std::string stream = "%hello-from-server\n"
+		"%message\r\n"
+		"{\"type\":\"response\",\n"
+		" \"id\":\"ew-1\"}\n"
+		"%end\n"
+		"%message\n{\"type\":\"notification\",\"payload\":{}}\n%end\n";
+
+	WalletSocketCodec codec;
+	std::vector<WalletSocketCodec::Event> events;
+	for (size_t i = 0; i < stream.size(); i++)
+		codec.Feed(&stream[i], 1, events);
+
+	CHECK(events.size() == 3);
+	CHECK(events[0].type == WalletSocketCodec::kServerHello);
+	CHECK(events[1].type == WalletSocketCodec::kMessage);
+	CHECK_EQUAL(events[1].payload, "{\"type\":\"response\",\n \"id\":\"ew-1\"}");
+	JsonValue parsed;
+	CHECK(JsonValue::Parse(events[1].payload, parsed));
+	CHECK(events[2].type == WalletSocketCodec::kMessage);
+
+	WalletSocketCodec errorCodec;
+	events.clear();
+	std::string errorStream = "%error: invalid message\n%message\n";
+	errorCodec.Feed(errorStream.data(), errorStream.size(), events);
+	CHECK(events.size() == 1);
+	CHECK(events[0].type == WalletSocketCodec::kProtocolError);
+}
+
+
+static void
+TestClient()
+{
+	WalletClient client;
+	FakeTransport* transport = new FakeTransport;
+	std::string error;
+	CHECK(client.Connect(transport, error));
+
+	int32 notifications = 0;
+	client.SetNotificationHandler([&](const JsonValue&) { notifications++; });
+
+	WalletResult balanceResult;
+	WalletResult payResult;
+	client.GetBalances([&](const WalletResult& result) { balanceResult = result; });
+	client.PreparePayForUri("taler://pay/x/y/",
+		[&](const WalletResult& result) { payResult = result; });
+	CHECK(transport->sent.size() == 2);
+
+	JsonValue balanceRequest;
+	JsonValue payRequest;
+	CHECK(JsonValue::Parse(transport->sent[0], balanceRequest));
+	CHECK(JsonValue::Parse(transport->sent[1], payRequest));
+	CHECK_EQUAL(balanceRequest.Get("operation").AsString(), "getBalances");
+	CHECK(balanceRequest.Get("args").IsObject());
+	CHECK_EQUAL(payRequest.Get("operation").AsString(), "preparePayForUriV2");
+	CHECK_EQUAL(payRequest.Get("args").Get("talerPayUri").AsString(),
+		"taler://pay/x/y/");
+	std::string balanceId = balanceRequest.Get("id").AsString();
+	std::string payId = payRequest.Get("id").AsString();
+	CHECK(balanceId != payId);
+
+	client.InitEmbeddedWallet("/boot/home/config/settings/EuroWallet/wallet.sqlite3",
+		false, WalletClient::ResultHandler());
+	JsonValue initRequest;
+	CHECK(JsonValue::Parse(transport->sent.back(), initRequest));
+	CHECK_EQUAL(initRequest.Get("operation").AsString(), "init");
+	CHECK_EQUAL(initRequest.Get("args").Get("persistentStoragePath").AsString(),
+		"/boot/home/config/settings/EuroWallet/wallet.sqlite3");
+	CHECK(!initRequest.Get("args").Get("config").Get("features")
+		.Get("allowHttp").AsBool(true));
+
+	// answers arrive out of order, with a notification in between
+	transport->sink->TransportMessage("{\"type\":\"error\",\"id\":\"" + payId
+		+ "\",\"operation\":\"preparePayForUriV2\",\"error\":{\"code\":7001,"
+		"\"hint\":\"bad uri\"}}");
+	transport->sink->TransportMessage("{\"type\":\"notification\",\"payload\":"
+		"{\"type\":\"balance-change\"}}");
+	transport->sink->TransportMessage("{\"type\":\"response\",\"id\":\""
+		+ balanceId + "\",\"operation\":\"getBalances\",\"result\":{"
+		"\"balances\":[{\"scopeInfo\":{\"type\":\"exchange\","
+		"\"currency\":\"KUDOS\",\"url\":\"https://exchange.demo.taler.net/\"},"
+		"\"available\":\"KUDOS:12.5\",\"pendingIncoming\":\"KUDOS:0\","
+		"\"pendingOutgoing\":\"KUDOS:0\",\"flags\":[]}],"
+		"\"haveProdBalance\":false}}");
+
+	CHECK(!payResult.ok);
+	CHECK(payResult.errorCode == 7001);
+	CHECK_EQUAL(payResult.errorHint, "bad uri");
+	CHECK(balanceResult.ok);
+	CHECK(notifications == 1);
+
+	std::vector<Balance> balances;
+	CHECK(ParseBalances(balanceResult.result, balances));
+	CHECK(balances.size() == 1);
+	CHECK_EQUAL(balances[0].currency, "KUDOS");
+	CHECK_EQUAL(balances[0].available.FormatNumber(2, ','), "12,50");
+	CHECK_EQUAL(balances[0].scopeUrl, "https://exchange.demo.taler.net/");
+
+	// an answer to an unknown id is ignored
+	transport->sink->TransportMessage("{\"type\":\"response\",\"id\":\"nope\"}");
+
+	// pending requests fail when the transport goes away
+	WalletResult pendingResult;
+	client.GetVersion([&](const WalletResult& result) { pendingResult = result; });
+	transport->sink->TransportClosed("gone");
+	CHECK(!pendingResult.ok);
+	CHECK(pendingResult.errorCode == kTransportErrorCode);
+	CHECK_EQUAL(pendingResult.errorHint, "gone");
+}
+
+
+static void
+TestModels()
+{
+	JsonValue result;
+	CHECK(JsonValue::Parse("{\"transactions\":["
+		"{\"transactionId\":\"txn:payment:ABC\",\"type\":\"payment\","
+		" \"timestamp\":{\"t_s\":1765200000},"
+		" \"txState\":{\"major\":\"done\"},"
+		" \"amountRaw\":\"EUR:2\",\"amountEffective\":\"EUR:2.01\","
+		" \"info\":{\"summary\":\"Caff\\u00e8\",\"merchant\":{\"name\":\"Bar\"}}},"
+		"{\"transactionId\":\"txn:withdrawal:XYZ\",\"type\":\"withdrawal\","
+		" \"timestamp\":{\"t_s\":\"never\"},"
+		" \"txState\":{\"major\":\"pending\",\"minor\":\"bank-confirm-transfer\"},"
+		" \"amountRaw\":\"EUR:10\",\"amountEffective\":\"EUR:9.9\","
+		" \"exchangeBaseUrl\":\"https://exchange.example/\"},"
+		"{\"type\":\"broken\"}"
+		"]}", result));
+
+	std::vector<TransactionSummary> transactions;
+	CHECK(ParseTransactions(result, transactions));
+	CHECK(transactions.size() == 2);
+	CHECK(!transactions[0].incoming);
+	CHECK(transactions[0].timestamp == 1765200000);
+	CHECK_EQUAL(transactions[0].summary, "Bar – Caff\xC3\xA8");
+	CHECK_EQUAL(transactions[0].amountEffective.ToString(), "EUR:2.01");
+	CHECK(transactions[1].incoming);
+	CHECK(transactions[1].timestamp == 0);
+	CHECK_EQUAL(transactions[1].stateMinor, "bank-confirm-transfer");
+	CHECK_EQUAL(transactions[1].summary, "https://exchange.example/");
+}
+
+
+int
+main()
+{
+	TestAmount();
+	TestJson();
+	TestTalerUri();
+	TestCodec();
+	TestClient();
+	TestModels();
+
+	printf("%d checks, %d failures\n", static_cast<int>(sChecks),
+		static_cast<int>(sFailures));
+	return sFailures == 0 ? 0 : 1;
+}

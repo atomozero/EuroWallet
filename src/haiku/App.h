@@ -1,0 +1,68 @@
+/*
+ * Copyright 2026, Andrea Bernardi.
+ * Copyright 2026, EuroWallet contributors. All rights reserved.
+ * Distributed under the terms of the MIT License.
+ */
+#ifndef APP_H
+#define APP_H
+
+
+#include <Application.h>
+#include <StringList.h>
+
+#include "WalletClient.h"
+
+
+class MainWindow;
+
+
+// Owns the wallet-core connection and drives every user flow. All wallet
+// answers arrive here as kMsgWalletResult messages (see ResultForwarder),
+// so the flows run on the application looper only.
+class App : public BApplication {
+public:
+								App();
+	virtual						~App();
+
+	virtual	void				ReadyToRun();
+	virtual	void				ArgvReceived(int32 argc, char** argv);
+	virtual	void				MessageReceived(BMessage* message);
+	virtual	void				AboutRequested();
+	virtual	bool				QuitRequested();
+
+private:
+			void				_Connect();
+			void				_Refresh();
+			void				_ScheduleRefresh();
+			void				_OpenUri(const BString& uri);
+			void				_PasteUri();
+			void				_SetStatus(const char* text);
+			void				_ShowError(const char* title,
+									const BMessage* result);
+			void				_ShowInfo(const char* title, const char* text);
+
+			// sends a wallet-core request whose answer comes back as
+			// kMsgWalletResult with "request" = request plus "context"
+			WalletClient::ResultHandler _Reply(int32 request,
+									const BMessage* context = NULL);
+
+			void				_HandleResult(BMessage* message);
+			void				_HandleInit(const JsonValue& result);
+			void				_HandlePayDetails(const JsonValue& transaction);
+			void				_HandlePrepareWithdrawal(const JsonValue& result);
+			void				_HandleWithdrawalTos(BMessage* message,
+									const JsonValue& result);
+			void				_AskConfirmWithdrawal(const BMessage* context);
+			void				_HandlePreparePushCredit(const JsonValue& result);
+
+private:
+			MainWindow*			fWindow;
+			WalletClient		fClient;
+			BString				fSocketPath;
+			bool				fReady;
+			bool				fRefreshScheduled;
+			BStringList			fPendingUris;
+};
+
+
+#endif	// APP_H

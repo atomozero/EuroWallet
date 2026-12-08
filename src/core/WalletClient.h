@@ -1,0 +1,159 @@
+/*
+ * Copyright 2026, Andrea Bernardi.
+ * Copyright 2026, EuroWallet contributors. All rights reserved.
+ * Distributed under the terms of the MIT License.
+ */
+#ifndef WALLET_CLIENT_H
+#define WALLET_CLIENT_H
+
+
+#include <pthread.h>
+
+#include <functional>
+#include <map>
+#include <string>
+
+#include "CoreDefs.h"
+#include "JsonValue.h"
+#include "WalletTransport.h"
+
+
+// Envelopes of the GNU Taler wallet-core API (docs.taler.net):
+//	request:		{"id", "operation", "args"}
+//	response:		{"type": "response", "id", "operation", "result"}
+//	error:			{"type": "error", "id", "operation", "error"}
+//	notification:	{"type": "notification", "payload"}
+struct WalletResult {
+								WalletResult();
+
+			bool				ok;
+			std::string			operation;
+			JsonValue			result;
+				// valid when ok
+			JsonValue			error;
+				// TalerErrorDetail when !ok
+			int64				errorCode;
+				// error.code, or kTransportErrorCode
+			std::string			errorHint;
+};
+
+
+// Error code used when the request never reached wallet-core or the
+// transport went away before the answer.
+static const int64 kTransportErrorCode = -1;
+
+
+// Threading: every handler runs on the transport thread. The user
+// interface must forward the results to its own looper.
+class WalletClient : public TransportSink {
+public:
+	typedef std::function<void(const WalletResult&)> ResultHandler;
+	typedef std::function<void(const JsonValue&)> NotificationHandler;
+	typedef std::function<void(const std::string&)> ClosedHandler;
+
+								WalletClient();
+	virtual						~WalletClient();
+
+			// Set the handlers before Connect().
+			void				SetNotificationHandler(NotificationHandler handler);
+			void				SetClosedHandler(ClosedHandler handler);
+
+			// Takes ownership of the transport, also on failure.
+			bool				Connect(WalletTransport* transport,
+									std::string& _error);
+			// Pending requests fail with kTransportErrorCode. Must not be
+			// called from inside a handler.
+			void				Disconnect();
+
+			// Returns the request id, or an empty string if the request
+			// could not be sent (the handler has then already been called).
+			std::string			Request(const std::string& operation,
+									const JsonValue& arguments,
+									ResultHandler handler);
+
+			// Typed helpers. Operation names follow the current wallet-core
+			// reference; deprecated variants are avoided on purpose.
+
+			// Must be the first request. allowHttp only for local tests.
+			// For an external wallet-core (taler-wallet-cli advanced serve):
+			// the CLI already owns its database.
+			void				InitWallet(bool allowHttp, ResultHandler handler);
+			// For the embedded wallet-core: the "init" operation creates the
+			// wallet host. Without a database path the wallet would live in
+			// memory only and lose its coins on exit.
+			void				InitEmbeddedWallet(const std::string& databasePath,
+									bool allowHttp, ResultHandler handler);
+			void				Shutdown(ResultHandler handler);
+			void				GetVersion(ResultHandler handler);
+			void				GetBalances(ResultHandler handler);
+			// limit < 0 means newest first.
+			void				GetTransactions(int32 limit, ResultHandler handler);
+			void				GetTransactionById(const std::string& transactionId,
+									ResultHandler handler);
+			void				DeleteTransaction(const std::string& transactionId,
+									ResultHandler handler);
+
+			void				ListExchanges(ResultHandler handler);
+			void				AddExchange(const std::string& uri,
+									ResultHandler handler);
+			void				GetExchangeTos(const std::string& exchangeBaseUrl,
+									const std::string& language,
+									ResultHandler handler);
+			void				SetExchangeTosAccepted(
+									const std::string& exchangeBaseUrl,
+									ResultHandler handler);
+
+			// Payment: PreparePayForUri() -> {transactionId}, then
+			// GetTransactionById() to show the offer, then ConfirmPay().
+			void				PreparePayForUri(const std::string& talerPayUri,
+									ResultHandler handler);
+			void				ConfirmPay(const std::string& transactionId,
+									ResultHandler handler);
+
+			// Bank withdrawal: prepare -> {transactionId, info}, then
+			// confirm with the chosen exchange (and amount if editable).
+			void				PrepareBankIntegratedWithdrawal(
+									const std::string& talerWithdrawUri,
+									ResultHandler handler);
+			void				ConfirmWithdrawal(const std::string& transactionId,
+									const std::string& exchangeBaseUrl,
+									const std::string& amount,
+									ResultHandler handler);
+
+			// Peer-to-peer payments.
+			void				CheckPeerPushDebit(const std::string& amount,
+									ResultHandler handler);
+			void				InitiatePeerPushDebit(const std::string& amount,
+									const std::string& summary,
+									ResultHandler handler);
+			void				PreparePeerPushCredit(const std::string& talerUri,
+									ResultHandler handler);
+			void				ConfirmPeerPushCredit(
+									const std::string& transactionId,
+									ResultHandler handler);
+
+			void				StartRefundQueryForUri(
+									const std::string& talerRefundUri,
+									ResultHandler handler);
+
+	// TransportSink
+	virtual	void				TransportMessage(const std::string& json);
+	virtual	void				TransportClosed(const std::string& reason);
+
+private:
+			void				_FailAllPending(const std::string& reason);
+
+private:
+			typedef std::map<std::string, ResultHandler> HandlerMap;
+
+			WalletTransport*	fTransport;
+			NotificationHandler	fNotificationHandler;
+			ClosedHandler		fClosedHandler;
+
+			pthread_mutex_t		fLock;
+			HandlerMap			fPending;
+			uint64				fNextRequestId;
+};
+
+
+#endif	// WALLET_CLIENT_H
