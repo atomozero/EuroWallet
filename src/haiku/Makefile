@@ -29,13 +29,14 @@ SRCS = \
 
 RDEFS = EuroWallet.rdef
 
-LIBS = be localestore network $(STDCPPLIBS)
+LIBS = be localestub network $(STDCPPLIBS)
 
 LIBPATHS =
 
-# AutoLocker.h (header-only) lives in the private "shared" headers of
-# haiku_devel.
+# Private headers of haiku_devel: AutoLocker.h (header-only, "shared") and
+# AboutWindow.h ("interface").
 SYSTEM_INCLUDE_PATHS = \
+	$(shell findpaths -e B_FIND_PATH_HEADERS_DIRECTORY private/interface) \
 	$(shell findpaths -e B_FIND_PATH_HEADERS_DIRECTORY private/shared)
 
 LOCAL_INCLUDE_PATHS = $(CORE)
@@ -53,7 +54,7 @@ SYMBOLS :=
 
 DEBUGGER :=
 
-COMPILER_FLAGS = -std=c++17
+COMPILER_FLAGS =
 
 LINKER_FLAGS =
 

@@ -11,10 +11,12 @@ Wallet nativo **GNU Taler** per **Haiku** e **RenkuOS**, scritto con la Be API.
 
 | Parte | Stato |
 |-------|-------|
-| Core portabile (`src/core`) | Compila con `-Wall -Wextra -Werror`. 103 controlli unitari superati, puliti anche con ASan/UBSan e TSan (su Linux). |
-| Trasporto socket verso `taler-wallet-cli advanced serve` | Framing verificato sul sorgente di wallet-core. Testato solo contro il server finto `tests/fake_wallet_server.py`, non ancora contro un wallet-core reale. |
-| Interfaccia Haiku (`src/haiku`) | Scritta, **non ancora compilata** su Haiku/RenkuOS. |
+| Core portabile (`src/core`) | Compila senza warning con `-Wall -Wextra -Werror` su **Haiku R1/beta6** (gcc 15.3) e su Linux. 103 controlli unitari superati su entrambi. Su Linux è pulito anche con ASan/UBSan e TSan. |
+| Trasporto socket verso `taler-wallet-cli advanced serve` | Framing verificato sul sorgente di wallet-core. Testato su Haiku e su Linux, ma solo contro il server finto `tests/fake_wallet_server.py`. Mai provato con un wallet-core reale. |
+| Interfaccia Haiku (`src/haiku`) | **Compila e si avvia su Haiku R1/beta6 x86_64** (in QEMU). Saldo e transazioni vengono mostrati correttamente con il server finto. I flussi di pagamento, prelievo e ToS non sono ancora stati provati. |
 | Trasporto embedded (`libtalerwalletcore`) | Bozza non verificata e non compilata: serve il port di quickjs-tart. |
+
+![EuroWallet su Haiku R1/beta6](docs/screenshots/eurowallet-0.1-haiku-r1beta6.png)
 
 Funzioni dell'interfaccia:
 
@@ -39,7 +41,7 @@ taler-wallet-cli advanced serve --no-init &
 
 # 2. l'applicazione
 cd src/haiku
-make
+make            # requisiti: pkgman install gcc binutils make haiku_devel makefile_engine
 ./objects.*/EuroWallet          # il percorso esatto dipende dall'architettura
 ```
 

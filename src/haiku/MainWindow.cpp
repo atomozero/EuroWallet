@@ -31,6 +31,8 @@
 
 
 static const float kBalanceFontScale = 2.0f;
+static const float kMinListWidthEms = 32.0f;
+static const float kMinListHeightEms = 22.0f;
 
 
 MainWindow::MainWindow()
@@ -50,6 +52,11 @@ MainWindow::MainWindow()
 	fTransactionList = new BListView("transactions");
 	BScrollView* scrollView = new BScrollView("scroll", fTransactionList, 0,
 		false, true);
+	// The layout would otherwise shrink the window to the list's tiny
+	// minimum; keep room for a readable description and amount.
+	float fontSize = be_plain_font->Size();
+	scrollView->SetExplicitMinSize(BSize(fontSize * kMinListWidthEms,
+		fontSize * kMinListHeightEms));
 
 	fStatusView = new BStringView("status", B_TRANSLATE("Connecting…"));
 	fStatusView->SetExplicitMinSize(BSize(0, B_SIZE_UNSET));
