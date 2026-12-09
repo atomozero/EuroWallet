@@ -1,4 +1,4 @@
-1	English	application/x-vnd.EuroWallet	2919601103
+1	English	application/x-vnd.EuroWallet	2759169434
 Show link…	TransactionWindow		Show link…
 IBAN:	DepositWindow		IBAN:
 Link:	ShareLinkWindow		Link:
@@ -59,6 +59,7 @@ Terms of service	App		Terms of service
 Enter a purpose: the payer sees it before paying.	SendWindow		Enter a purpose: the payer sees it before paying.
 EuroWallet prepares a link for the money. You pass it on to the recipient, who accepts it with a GNU Taler wallet. If nobody accepts it in time, the money comes back to you.	SendWindow		EuroWallet prepares a link for the money. You pass it on to the recipient, who accepts it with a GNU Taler wallet. If nobody accepts it in time, the money comes back to you.
 Not accepted yet	ExchangesWindow		Not accepted yet
+The merchant was asked about refunds.	App		The merchant was asked about refunds.
 Starting the wallet service…	App		Starting the wallet service…
 No transactions yet	MainWindow		No transactions yet
 EuroWallet	App		EuroWallet
@@ -92,6 +93,7 @@ Loading the order…	App		Loading the order…
 Merchant:	App		Merchant:
 This kind of Taler link is not supported by this version of EuroWallet.	App		This kind of Taler link is not supported by this version of EuroWallet.
 Waiting for the recipient	Formatting		Waiting for the recipient
+Refund	App		Refund
 EuroWallet lost the connection to the wallet service.	Formatting		EuroWallet lost the connection to the wallet service.
 Fees:	App		Fees:
 Restore the wallet from %file%?\n\nThe coins and the history in this wallet are replaced by those in the backup. Money received since the backup was made is lost, unless it is also in the backup.	App		Restore the wallet from %file%?\n\nThe coins and the history in this wallet are replaced by those in the backup. Money received since the backup was made is lost, unless it is also in the backup.
@@ -171,6 +173,7 @@ A wallet for GNU Taler, the payment system that keeps buyers private and makes s
 Click Reconnect to try again.	App		Click Reconnect to try again.
 Date	MainWindow		Date
 Waiting for the payer	Formatting		Waiting for the payer
+Check for a refund	TransactionWindow		Check for a refund
 Back up the wallet	App		Back up the wallet
 Reconnecting to the wallet service…	App		Reconnecting to the wallet service…
 Add	ExchangesWindow		Add
@@ -211,8 +214,8 @@ Connecting to the wallet service…	MainWindow		Connecting to the wallet service
 Bank transfer fee:	App		Bank transfer fee:
 There is no money in this wallet yet. Withdraw some from your bank first.	App		There is no money in this wallet yet. Withdraw some from your bank first.
 The money is being received.	App		The money is being received.
-Install taler-wallet-cli and Node.js (see the README), then click Reconnect.	App		Install taler-wallet-cli and Node.js (see the README), then click Reconnect.
 Completed	Formatting		Completed
+Install taler-wallet-cli and Node.js (see the README), then click Reconnect.	App		Install taler-wallet-cli and Node.js (see the README), then click Reconnect.
 Decline	App		Decline
 Status	ExchangesWindow		Status
 Out of date	ExchangesWindow		Out of date
@@ -299,6 +302,7 @@ The installed wallet service is not compatible with this exchange. Please update
 Amount:	ShareLinkWindow		Amount:
 Cancel	SendWindow		Cancel
 Continue…	SendWindow		Continue…
+Asking the merchant about refunds…	App		Asking the merchant about refunds…
 Restore from a backup…	MainWindow		Restore from a backup…
 Send money	ShareLinkWindow		Send money
 1 week	SendWindow		1 week

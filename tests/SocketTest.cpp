@@ -178,6 +178,11 @@ main(int argc, char** argv)
 		"taler://pay-pull/invalid.example/NOTHING", signal);
 	success &= CallKnown("preparePeerPullDebit", waiter);
 
+	client.StartRefundQuery("txn:payment:NOTHING", signal);
+	success &= CallKnown("startRefundQuery", waiter);
+	client.ListExchanges(signal);
+	success &= Call("listExchanges", waiter, true);
+
 	client.Disconnect();
 	printf("%d notifications\n", static_cast<int>(notifications));
 	printf(success ? "PASS\n" : "FAILED\n");

@@ -28,6 +28,7 @@
 
 static const uint32 kMsgCopyId = 'cpid';
 static const uint32 kMsgShowLink = 'shln';
+static const uint32 kMsgCheckRefundClicked = 'ckrc';
 static const uint32 kMsgAbortClicked = 'abcl';
 static const uint32 kMsgDeleteClicked = 'dlcl';
 static const float kAmountFontScale = 1.6f;
@@ -133,6 +134,12 @@ TransactionWindow::TransactionWindow(const TransactionSummary& transaction,
 		buttons->AddView(new BButton("show link", B_TRANSLATE("Show link…"),
 			new BMessage(kMsgShowLink)));
 	}
+	// merchants can refund a completed payment later
+	if (transaction.type == "payment" && transaction.stateMajor == "done") {
+		buttons->AddView(new BButton("check refund",
+			B_TRANSLATE("Check for a refund"),
+			new BMessage(kMsgCheckRefundClicked)));
+	}
 	buttons->AddItem(BSpaceLayoutItem::CreateGlue());
 
 	// "abort" stops a transaction that is still running, such as a
@@ -166,6 +173,9 @@ TransactionWindow::MessageReceived(BMessage* message)
 				fTransaction.description.c_str(),
 				fTransaction.talerUri.c_str(),
 				static_cast<time_t>(fTransaction.expiration)))->Show();
+			break;
+		case kMsgCheckRefundClicked:
+			_SendAction(kMsgCheckRefund);
 			break;
 		case kMsgAbortClicked:
 			_SendAction(kMsgAbortTransaction);

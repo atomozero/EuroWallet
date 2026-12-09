@@ -199,6 +199,11 @@ public:
 									const std::string& amount,
 									ResultHandler handler);
 
+			// Asks the merchant of a payment whether it granted a refund;
+			// one shows up as a refund transaction.
+			void				StartRefundQuery(
+									const std::string& transactionId,
+									ResultHandler handler);
 			void				StartRefundQueryForUri(
 									const std::string& talerRefundUri,
 									ResultHandler handler);

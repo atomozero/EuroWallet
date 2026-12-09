@@ -569,6 +569,15 @@ WalletClient::ConfirmPeerPushCredit(const std::string& transactionId,
 
 
 void
+WalletClient::StartRefundQuery(const std::string& transactionId,
+	ResultHandler handler)
+{
+	Request("startRefundQuery", ArgumentsWith("transactionId", transactionId),
+		handler);
+}
+
+
+void
 WalletClient::StartRefundQueryForUri(const std::string& talerRefundUri,
 	ResultHandler handler)
 {

@@ -340,6 +340,12 @@ App::MessageReceived(BMessage* message)
 			break;
 		}
 
+		case kMsgCheckRefund:
+			_SetStatus(B_TRANSLATE("Asking the merchant about refunds…"));
+			fClient.StartRefundQuery(message->GetString("transactionId", ""),
+				_Reply(kRequestCheckRefund));
+			break;
+
 		case kMsgBackUpWallet:
 			_ShowBackUpPanel();
 			break;
@@ -772,6 +778,9 @@ App::_HandleResult(BMessage* message)
 				_ShowError(B_TRANSLATE("Exchanges"), message);
 				_RefreshExchanges();
 				break;
+			case kRequestCheckRefund:
+				_ShowError(B_TRANSLATE("Refund"), message);
+				break;
 			case kRequestExportDb:
 				_ShowError(B_TRANSLATE("Back up the wallet"), message);
 				break;
@@ -956,6 +965,11 @@ App::_HandleResult(BMessage* message)
 			_ShowInfo(B_TRANSLATE("Back up the wallet"), text.String());
 			break;
 		}
+		case kRequestCheckRefund:
+			// a refund, if any, arrives as a transaction of its own
+			_SetStatus(B_TRANSLATE("The merchant was asked about refunds."));
+			_Refresh();
+			break;
 		case kRequestImportDb:
 			_SetStatus(B_TRANSLATE("Wallet restored."));
 			_Refresh();

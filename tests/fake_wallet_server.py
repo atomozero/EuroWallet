@@ -316,6 +316,15 @@ def answer(conn, req):
         result = {"transactionId": "txn:deposit:NEW", "depositGroupId": "D",
                   "txState": {"major": "pending", "minor": "deposit"}}
         notify = True
+    elif op == "startRefundQuery":
+        # the bookshop refunds the shipping of the second order once
+        if (args["transactionId"] == "txn:payment:P2" and not any(
+                t["transactionId"] == "txn:refund:R2" for t in TRANSACTIONS)):
+            TRANSACTIONS.insert(0, tx("txn:refund:R2", "refund", 0, "done",
+                "KUDOS:3.9", "KUDOS:3.9", summary="Il nome della rosa, "
+                "spedizione", merchant="Libreria Centrale"))
+        result = {}
+        notify = True
     elif op == "exportDbToFile":
         path = "%s/%s.sqlite3" % (args["directory"], args["stem"])
         open(path, "w").write("fake wallet backup\n")

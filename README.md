@@ -39,7 +39,11 @@ Funzioni dell'interfaccia:
 - apertura di link `taler://` dal menu o dagli appunti (l'apertura
   dal sistema tramite `application/x-vnd.Be.URL.taler` non è ancora provata);
 - pagamento, prelievo dalla banca con accettazione dei termini
-  dell'exchange, ricezione di denaro P2P, rimborsi, aggiunta di exchange.
+  dell'exchange, ricezione di denaro P2P, aggiunta di exchange;
+- rimborsi: dai link `taler://refund` oppure, nei dettagli di un pagamento
+  completato, con «Verifica rimborso», che chiede all'esercente se ha
+  concesso un rimborso (provato solo con il server finto: il wallet reale
+  non ha ancora pagamenti);
 - **invio di denaro** a una persona: EuroWallet prepara un link
   `taler://pay-push/…` da mandarle (per esempio via e-mail o in chat); se
   nessuno lo accetta entro la scadenza scelta, il denaro torna indietro.

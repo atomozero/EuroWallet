@@ -77,6 +77,8 @@ enum {
 		// from the open panel: "refs"
 	kMsgRestoreConfirmed		= 'rsok',
 		// "path", "which": answer to the warning
+	kMsgCheckRefund				= 'ckrf',
+		// "transactionId" of a payment
 	kMsgFlowCancelled			= 'fcnl',
 		// a confirmation that had nothing to undo was declined
 		// "transactionId", "status", "attempt" int32: the order is still
@@ -134,7 +136,8 @@ enum wallet_request {
 	kRequestAcceptExchangeTos,
 	kRequestDeleteExchange,
 	kRequestExportDb,
-	kRequestImportDb
+	kRequestImportDb,
+	kRequestCheckRefund
 };
 
 
