@@ -11,9 +11,9 @@ Wallet nativo **GNU Taler** per **Haiku** e **RenkuOS**, scritto con la Be API.
 
 | Parte | Stato |
 |-------|-------|
-| Core portabile (`src/core`) | Compila senza warning con `-Wall -Wextra -Werror` su **Haiku R1/beta6** (gcc 15.3) e su Linux. 137 controlli unitari superati. Su Linux è pulito anche con ASan/UBSan e TSan. |
+| Core portabile (`src/core`) | Compila senza warning con `-Wall -Wextra -Werror` su **Haiku R1/beta6** (gcc 15.3) e su Linux. 143 controlli unitari superati. Su Linux è pulito anche con ASan/UBSan e TSan. |
 | Trasporto socket verso `taler-wallet-cli advanced serve` | Provato su Haiku contro wallet-core **1.2.1** e contro i sorgenti recenti (**1.6.52-187**, commit `a821326`). Con le versioni 1.2.x si usa `preparePayForUri` al posto di `preparePayForUriV2`; con le recenti, che caricano l'ordine in background, EuroWallet attende che l'ordine sia arrivato prima di chiedere la conferma. |
-| Interfaccia Haiku (`src/haiku`) | Avvia da sé il servizio wallet se non è attivo. Compila e si avvia su Haiku R1/beta6 x86_64 (in QEMU). **Prelievo reale riuscito**: 25 KUDOS dalla banca demo, con condizioni dell'exchange e conferma fatte nelle finestre di EuroWallet. **Invio reale riuscito**: 5 KUDOS inviati con un link `taler://pay-push`, accettato da un secondo wallet. **Bonifico reale riuscito**: 10 KUDOS arrivati sul conto della banca demo. **Richiesta di denaro reale riuscita** nei due sensi: 3 KUDOS chiesti da EuroWallet e pagati da un secondo wallet, poi 2 KUDOS chiesti dal secondo wallet e pagati da EuroWallet. Pagamento, denaro ricevuto e annullamento sono stati provati solo con il server finto. |
+| Interfaccia Haiku (`src/haiku`) | Avvia da sé il servizio wallet se non è attivo. Compila e si avvia su Haiku R1/beta6 x86_64 (in QEMU). **Prelievo reale riuscito**: 25 KUDOS dalla banca demo, con condizioni dell'exchange e conferma fatte nelle finestre di EuroWallet. **Invio reale riuscito**: 5 KUDOS inviati con un link `taler://pay-push`, accettato da un secondo wallet. **Bonifico reale riuscito**: 10 KUDOS arrivati sul conto della banca demo. **Richiesta di denaro reale riuscita** nei due sensi: 3 KUDOS chiesti da EuroWallet e pagati da un secondo wallet, poi 2 KUDOS chiesti dal secondo wallet e pagati da EuroWallet. **Gestione degli exchange provata con un wallet reale**: aggiunta di `exchange.test.taler.net`, lettura e accettazione delle sue condizioni, rimozione; per l'exchange che ha ancora monete, EuroWallet avvisa che il denaro andrebbe perso. Pagamento, denaro ricevuto e annullamento sono stati provati solo con il server finto. |
 | Trasporto embedded (`libtalerwalletcore`) | Bozza non verificata e non compilata: serve il port di quickjs-tart. |
 
 ![EuroWallet su Haiku R1/beta6](docs/screenshots/eurowallet-0.1-haiku-r1beta6.png)
@@ -47,6 +47,11 @@ Funzioni dell'interfaccia:
 - **richiesta di denaro**: EuroWallet prepara un link `taler://pay-pull/…`
   da mandare a chi deve pagare; i link di richiesta ricevuti si aprono
   come gli altri e, dopo la conferma, vengono pagati da questo portafoglio;
+- **exchange** (Portafoglio ▸ Exchange…): elenco degli exchange
+  conosciuti con valuta, condizioni di servizio e stato; aggiunta per
+  indirizzo, lettura e accettazione delle condizioni, rimozione. Se un
+  exchange ha ancora monete in questo portafoglio, EuroWallet mostra
+  l'importo che andrebbe perso e chiede una seconda conferma;
 - **codice QR** per i link di invio e di richiesta, da inquadrare con un
   wallet GNU Taler sul telefono;
 - **bonifico sul conto**: l'exchange riconverte le monete e le trasferisce

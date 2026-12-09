@@ -8,6 +8,8 @@
 
 
 #include <Application.h>
+#include <Messenger.h>
+#include <String.h>
 #include <StringList.h>
 
 #include <vector>
@@ -84,6 +86,12 @@ private:
 									const JsonValue& result);
 			void				_HandlePreparePullDebit(
 									const JsonValue& result);
+			void				_ShowExchangesWindow();
+			void				_RefreshExchanges();
+			void				_HandleExchangeTos(const BMessage* context,
+									const JsonValue& result);
+			void				_AskPurgeExchange(const char* exchange);
+			BString				_PreferredLanguage() const;
 			void				_ShowDepositWindow();
 			void				_HandleWireTypes(const BMessage* context,
 									const JsonValue& result);
@@ -99,6 +107,7 @@ private:
 			BStringList			fPendingUris;
 
 			std::vector<Balance> fBalances;
+			BMessenger			fExchangesWindow;
 				// from the last refresh
 
 			WalletService		fService;

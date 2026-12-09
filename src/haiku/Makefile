@@ -18,6 +18,7 @@ SRCS = \
 	ConnectionView.cpp \
 	DepositWindow.cpp \
 	DetailsView.cpp \
+	ExchangesWindow.cpp \
 	Formatting.cpp \
 	MainWindow.cpp \
 	OpenUriWindow.cpp \

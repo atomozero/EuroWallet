@@ -14,11 +14,15 @@
 
 // Shows the terms of service of an exchange. "Accept" sends the accept
 // message to the target; "Decline", Escape or closing the window send the
-// decline message, so that the pending withdrawal can be cancelled.
+// decline message, so that a pending withdrawal can be cancelled. Without
+// an accept label the terms are only shown; without a decline label the
+// other button is called Close.
 class TosWindow : public BWindow {
 public:
-								TosWindow(const char* exchangeName,
-									const char* terms, const BMessenger& target,
+								TosWindow(const char* intro, const char* terms,
+									const char* acceptLabel,
+									const char* declineLabel,
+									const BMessenger& target,
 									const BMessage& acceptMessage,
 									const BMessage& declineMessage);
 

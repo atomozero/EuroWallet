@@ -379,6 +379,20 @@ TestModels()
 	CHECK(transactions[0].expiration == 1765900000);
 	CHECK(!transactions[0].incoming);
 	CHECK_EQUAL(transactions[1].summary, "DE89 3704 0044 0532 0130 00");
+
+	CHECK(JsonValue::Parse("{\"exchanges\":["
+		"{\"exchangeBaseUrl\":\"https://exchange.example/\","
+		" \"currency\":\"EUR\",\"tosStatus\":\"accepted\","
+		" \"exchangeEntryStatus\":\"used\","
+		" \"exchangeUpdateStatus\":\"ready\"},"
+		"{\"currency\":\"KUDOS\"}"
+		"]}", result));
+	std::vector<ExchangeSummary> exchanges;
+	CHECK(ParseExchanges(result, exchanges));
+	CHECK(exchanges.size() == 1);
+	CHECK_EQUAL(exchanges[0].baseUrl, "https://exchange.example/");
+	CHECK_EQUAL(exchanges[0].tosStatus, "accepted");
+	CHECK_EQUAL(exchanges[0].updateStatus, "ready");
 }
 
 

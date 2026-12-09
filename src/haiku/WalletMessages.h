@@ -58,6 +58,17 @@ enum {
 	kMsgDepositMoney			= 'depm',
 		// "payto", "amount", "holder" string: from DepositWindow
 	kMsgConfirmDeposit			= 'cdep',
+	kMsgShowExchangesWindow		= 'exsw',
+	kMsgAddExchange				= 'exad',
+		// "exchange": base URL typed by the user
+	kMsgShowExchangeTos			= 'exts',
+		// "exchange"
+	kMsgAcceptExchangeTos		= 'exat',
+		// "exchange", "etag"
+	kMsgRemoveExchange			= 'exrm',
+		// "exchange"; with "purge" true the coins go too
+	kMsgPurgeConfirmed			= 'expk',
+		// "exchange", "which": answer to the warning about the coins
 	kMsgFlowCancelled			= 'fcnl',
 		// a confirmation that had nothing to undo was declined
 		// "transactionId", "status", "attempt" int32: the order is still
@@ -70,10 +81,12 @@ enum {
 		// "result" string: getTransactionsV2 JSON result
 	kMsgSetStatus				= 'stat',
 		// "text" string: what EuroWallet is doing right now, or empty
-	kMsgSetConnection			= 'scon'
+	kMsgSetConnection			= 'scon',
 		// "state" int32 (connection_state), "text" string; optional
 		// "noticeTitle", "noticeText", "noticeHint": what the window shows
 		// in place of the history while not connected
+	kMsgExchangesUpdated		= 'exup'
+		// "result" string: listExchanges JSON result (to ExchangesWindow)
 };
 
 
@@ -106,7 +119,12 @@ enum wallet_request {
 	kRequestCheckRequest,
 	kRequestInitiateRequest,
 	kRequestPreparePullDebit,
-	kRequestConfirmPullDebit
+	kRequestConfirmPullDebit,
+	kRequestExchanges,
+	kRequestAddExchangeUrl,
+	kRequestExchangeTos,
+	kRequestAcceptExchangeTos,
+	kRequestDeleteExchange
 };
 
 

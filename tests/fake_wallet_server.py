@@ -113,6 +113,17 @@ PENDING = {
         minor="proposed", actions=["delete"]),
 }
 
+EXCHANGES = {
+    EXCHANGE: {"exchangeBaseUrl": EXCHANGE, "currency": "KUDOS",
+               "tosStatus": "accepted", "exchangeEntryStatus": "used",
+               "exchangeUpdateStatus": "ready", "inUse": True},
+    "https://exchange.test.taler.net/": {
+        "exchangeBaseUrl": "https://exchange.test.taler.net/",
+        "currency": "TESTKUDOS", "tosStatus": "proposed",
+        "exchangeEntryStatus": "preset",
+        "exchangeUpdateStatus": "unavailable-update", "inUse": False},
+}
+
 CLAIM_POLLS = [0]
 PURSE_POLLS = [0]
 SENT = {}
@@ -190,8 +201,36 @@ def answer(conn, req):
             "wireFee": "KUDOS:0", "defaultExchangeBaseUrl": EXCHANGE,
             "editableExchange": False, "possibleExchanges": []}}
     elif op == "getExchangeTos":
-        result = {"tosStatus": "proposed", "content": TERMS,
-                  "currentEtag": "1", "contentType": "text/plain"}
+        entry = EXCHANGES.get(args.get("exchangeBaseUrl"), {})
+        result = {"tosStatus": entry.get("tosStatus", "proposed"),
+                  "content": TERMS, "currentEtag": "1",
+                  "contentType": "text/plain"}
+    elif op == "setExchangeTosAccepted" and args.get(
+            "exchangeBaseUrl") in EXCHANGES:
+        EXCHANGES[args["exchangeBaseUrl"]]["tosStatus"] = "accepted"
+        result = {}
+        notify = True
+    elif op == "listExchanges":
+        result = {"exchanges": [dict((k, v) for k, v in e.items()
+                                     if k != "inUse")
+                                for e in EXCHANGES.values()]}
+    elif op == "addExchange" and "exchangeBaseUrl" in args:
+        url = args["exchangeBaseUrl"]
+        if "invalid" in url:
+            return error(conn, rid, op, 7001, "could not reach the exchange")
+        EXCHANGES.setdefault(url, {
+            "exchangeBaseUrl": url, "currency": "KUDOS",
+            "tosStatus": "proposed", "exchangeEntryStatus": "ephemeral",
+            "exchangeUpdateStatus": "ready", "inUse": False})
+        result = {}
+        notify = True
+    elif op == "deleteExchange":
+        url = args["exchangeBaseUrl"]
+        if EXCHANGES.get(url, {}).get("inUse") and not args.get("purge"):
+            return error(conn, rid, op, 7033, "Exchange in use.")
+        EXCHANGES.pop(url, None)
+        result = {}
+        notify = True
     elif op == "preparePeerPushCredit":
         result = {"transactionId": "txn:peer-push-credit:NEW",
                   "amountRaw": "KUDOS:20", "amountEffective": "KUDOS:19.98",

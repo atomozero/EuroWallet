@@ -143,6 +143,10 @@ MainWindow::_BuildMenuBar()
 	item->SetTarget(be_app);
 	walletMenu->AddItem(item);
 	walletMenu->AddSeparatorItem();
+	item = new BMenuItem(B_TRANSLATE("Exchanges…"),
+		new BMessage(kMsgShowExchangesWindow), 'E');
+	item->SetTarget(be_app);
+	walletMenu->AddItem(item);
 	item = new BMenuItem(B_TRANSLATE("Refresh"), new BMessage(kMsgRefresh),
 		'R');
 	item->SetTarget(be_app);

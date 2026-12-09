@@ -75,6 +75,8 @@ struct ExchangeSummary {
 				// "pending", "proposed", "accepted", "missing-tos"
 			std::string			entryStatus;
 				// "preset", "ephemeral", "used"
+			std::string			updateStatus;
+				// "ready", "unavailable-update", "initial-update", ...
 };
 
 

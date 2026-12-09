@@ -1,4 +1,4 @@
-1	English	application/x-vnd.EuroWallet	4157140662
+1	English	application/x-vnd.EuroWallet	702238378
 Show link…	TransactionWindow		Show link…
 IBAN:	DepositWindow		IBAN:
 Link:	ShareLinkWindow		Link:
@@ -7,14 +7,15 @@ Transfer to a bank account	DepositWindow		Transfer to a bank account
 Request money	SendWindow		Request money
 Exchange:	TransactionWindow		Exchange:
 Transfer to a bank account	App		Transfer to a bank account
-Please check the account carefully: a transfer cannot be called back once the exchange has made it.	App		Please check the account carefully: a transfer cannot be called back once the exchange has made it.
+Cancel	ExchangesWindow		Cancel
 Status	MainWindow		Status
+Please check the account carefully: a transfer cannot be called back once the exchange has made it.	App		Please check the account carefully: a transfer cannot be called back once the exchange has made it.
 Requesting the refund…	App		Requesting the refund…
 Total:	App		Total:
 Transaction cancelled.	App		Transaction cancelled.
 Available: %amount%	DepositWindow		Available: %amount%
-Accept and continue	TosWindow		Accept and continue
-This is the first time you use the exchange %exchange%. Please read and accept its terms of service to continue the withdrawal.	TosWindow		This is the first time you use the exchange %exchange%. Please read and accept its terms of service to continue the withdrawal.
+Terms of service	ExchangesWindow		Terms of service
+Close	TosWindow		Close
 Exchange added.	App		Exchange added.
 The exchange keeps the request open until it is paid or it expires.	App		The exchange keeps the request open until it is paid or it expires.
 Transfer to bank…	MainWindow		Transfer to bank…
@@ -22,8 +23,9 @@ It was started but did not become ready. Click Reconnect to try again.	App		It w
 Request money	App		Request money
 Asking the exchange…	App		Asking the exchange…
 Your bank will transfer this amount to the exchange, which then issues the corresponding coins to this wallet.	App		Your bank will transfer this amount to the exchange, which then issues the corresponding coins to this wallet.
-The money leaves this wallet now and waits at the exchange until the recipient accepts it.	App		The money leaves this wallet now and waits at the exchange until the recipient accepts it.
+Contacting the exchange…	App		Contacting the exchange…
 The balance in this wallet is not sufficient for this operation.	Formatting		The balance in this wallet is not sufficient for this operation.
+The money leaves this wallet now and waits at the exchange until the recipient accepts it.	App		The money leaves this wallet now and waits at the exchange until the recipient accepts it.
 Transfer to a bank account…	MainWindow		Transfer to a bank account…
 Identity check required	Formatting		Identity check required
 Awaiting your confirmation	Formatting		Awaiting your confirmation
@@ -35,11 +37,15 @@ Send this link to the recipient, for example by e-mail or in a chat. Whoever ope
 To account:	TransactionWindow		To account:
 Cancel	OpenUriWindow		Cancel
 Expired	Formatting		Expired
-Decline	TosWindow		Decline
+Accept and continue	App		Accept and continue
+Updating…	ExchangesWindow		Updating…
+You have not accepted the terms of service of the exchange %exchange% yet. It is needed before withdrawing money from it.	App		You have not accepted the terms of service of the exchange %exchange% yet. It is needed before withdrawing money from it.
 Valid for:	SendWindow		Valid for:
 Transfer %amount%	App		Transfer %amount%
 Charged:	TransactionWindow		Charged:
+Close	ExchangesWindow		Close
 Someone asks you for money. It is paid from this wallet once you confirm.	App		Someone asks you for money. It is paid from this wallet once you confirm.
+Exchanges issue the coins in this wallet and change them back into money. EuroWallet adds one by itself when you withdraw from a bank; here you can add one by its address, read its terms of service or remove it.	ExchangesWindow		Exchanges issue the coins in this wallet and change them back into money. EuroWallet adds one by itself when you withdraw from a bank; here you can add one by its address, read its terms of service or remove it.
 Merchant:	TransactionWindow		Merchant:
 The amount is more than the money available.	DepositWindow		The amount is more than the money available.
 The server sent an answer that could not be understood. Please try again later.	Formatting		The server sent an answer that could not be understood. Please try again later.
@@ -47,18 +53,23 @@ Transaction ID:	TransactionWindow		Transaction ID:
 Your coins are kept by the GNU Taler wallet service, which EuroWallet could not reach.	MainWindow		Your coins are kept by the GNU Taler wallet service, which EuroWallet could not reach.
 This order has already been taken by another wallet.	Formatting		This order has already been taken by another wallet.
 Reconnect	MainWindow		Reconnect
+Terms of service	App		Terms of service
 Enter a purpose: the payer sees it before paying.	SendWindow		Enter a purpose: the payer sees it before paying.
 EuroWallet prepares a link for the money. You pass it on to the recipient, who accepts it with a GNU Taler wallet. If nobody accepts it in time, the money comes back to you.	SendWindow		EuroWallet prepares a link for the money. You pass it on to the recipient, who accepts it with a GNU Taler wallet. If nobody accepts it in time, the money comes back to you.
+Not accepted yet	ExchangesWindow		Not accepted yet
 Starting the wallet service…	App		Starting the wallet service…
-EuroWallet	App		EuroWallet
 No transactions yet	MainWindow		No transactions yet
+EuroWallet	App		EuroWallet
 If nobody accepts it by %date%, the money comes back to this wallet. Until then you can find the link again in the transaction's details.	ShareLinkWindow		If nobody accepts it by %date%, the money comes back to this wallet. Until then you can find the link again in the transaction's details.
-Paying…	App		Paying…
+Remove %exchange% from this wallet?\n\nEuroWallet adds it again when you withdraw from a bank that uses it.	ExchangesWindow		Remove %exchange% from this wallet?\n\nEuroWallet adds it again when you withdraw from a bank that uses it.
 Open Taler link from clipboard	MainWindow		Open Taler link from clipboard
+Paying…	App		Paying…
 EuroWallet keeps no money itself: the coins are held by the GNU Taler wallet service, taler-wallet-cli.	App		EuroWallet keeps no money itself: the coins are held by the GNU Taler wallet service, taler-wallet-cli.
 Cancelled	Formatting		Cancelled
-The wallet service does not answer	App		The wallet service does not answer
 Not connected: this balance may be out of date.	MainWindow		Not connected: this balance may be out of date.
+The wallet service does not answer	App		The wallet service does not answer
+Unreachable	ExchangesWindow		Unreachable
+Exchanges	App		Exchanges
 Description:	TransactionWindow		Description:
 Withdrawal	App		Withdrawal
 Account holder:	DepositWindow		Account holder:
@@ -68,8 +79,8 @@ Enter a purpose: the recipient sees it before accepting the money.	SendWindow		E
 Transfer started.	App		Transfer started.
 Connection lost, reconnecting…	App		Connection lost, reconnecting…
 Withdraw %amount%	App		Withdraw %amount%
-Returns if not accepted by:	App		Returns if not accepted by:
 EuroWallet	System name		EuroWallet
+Returns if not accepted by:	App		Returns if not accepted by:
 Payment	App		Payment
 Account:	DepositWindow		Account:
 Close	TransactionWindow		Close
@@ -77,13 +88,16 @@ Loading the order…	App		Loading the order…
 Merchant:	App		Merchant:
 This kind of Taler link is not supported by this version of EuroWallet.	App		This kind of Taler link is not supported by this version of EuroWallet.
 Waiting for the recipient	Formatting		Waiting for the recipient
-Fees:	App		Fees:
 EuroWallet lost the connection to the wallet service.	Formatting		EuroWallet lost the connection to the wallet service.
+Fees:	App		Fees:
 Choose the amount on your bank's website first, then open the link again.	App		Choose the amount on your bank's website first, then open the link again.
 Bank:	DepositWindow		Bank:
 Distributed under the terms of the MIT License.	App		Distributed under the terms of the MIT License.
+Remove and delete	App		Remove and delete
+Accept	App		Accept
 Send money	SendWindow		Send money
 Send %amount%	App		Send %amount%
+The exchange %exchange% has no terms of service.	App		The exchange %exchange% has no terms of service.
 Cancel	ConfirmWindow		Cancel
 The GNU Taler wallet service keeps your coins; EuroWallet starts it for you.	App		The GNU Taler wallet service keeps your coins; EuroWallet starts it for you.
 Requested:	App		Requested:
@@ -98,28 +112,31 @@ Enter the name of the account holder, as the bank knows it.	DepositWindow		Enter
 Enter the amount to transfer, for example 12,50.	DepositWindow		Enter the amount to transfer, for example 12,50.
 Next you get a link to pass on to the recipient.	App		Next you get a link to pass on to the recipient.
 Request %amount%	App		Request %amount%
-Wallet	MainWindow		Wallet
-Request money…	MainWindow		Request money…
 No funds	MainWindow		No funds
+Request money…	MainWindow		Request money…
+Wallet	MainWindow		Wallet
 Copy ID	TransactionWindow		Copy ID
+None	ExchangesWindow		None
 The money is ready to be sent	ShareLinkWindow		The money is ready to be sent
 Payment request	App		Payment request
 Confirm	ConfirmWindow		Confirm
 Money requested	Formatting		Money requested
 Request money	ShareLinkWindow		Request money
 Payment completed.	App		Payment completed.
+Add an exchange:	ExchangesWindow		Add an exchange:
 The server is busy. Please try again in a few minutes.	Formatting		The server is busy. Please try again in a few minutes.
 Suspended	Formatting		Suspended
 Delete	App		Delete
 The exchange did not prepare the link. The transaction's status in the history tells what happened.	App		The exchange did not prepare the link. The transaction's status in the history tells what happened.
+Remove exchange	App		Remove exchange
 Loading the payment request…	App		Loading the payment request…
 Preparing the link…	App		Preparing the link…
 Pay %amount%	App		Pay %amount%
 Transaction details	TransactionWindow		Transaction details
 Not supported yet	App		Not supported yet
 1 day	SendWindow		1 day
-The bank did not name an exchange for this withdrawal, so it cannot be completed.	App		The bank did not name an exchange for this withdrawal, so it cannot be completed.
 Outgoing: %amount%	MainWindow		Outgoing: %amount%
+The bank did not name an exchange for this withdrawal, so it cannot be completed.	App		The bank did not name an exchange for this withdrawal, so it cannot be completed.
 Available: %amount%	SendWindow		Available: %amount%
 Starting the withdrawal…	App		Starting the withdrawal…
 Returns if not accepted by:	TransactionWindow		Returns if not accepted by:
@@ -127,8 +144,8 @@ The operation could not be completed.	Formatting		The operation could not be com
 Continue…	DepositWindow		Continue…
 %merchant% asks for %amount%, which is more than this wallet can pay at the moment.\n\nWithdraw more money from your bank, then open the payment link again.	App		%merchant% asks for %amount%, which is more than this wallet can pay at the moment.\n\nWithdraw more money from your bank, then open the payment link again.
 Cancelling	Formatting		Cancelling
-Withdrawal started.	App		Withdrawal started.
 Incoming: %amount%	MainWindow		Incoming: %amount%
+Withdrawal started.	App		Withdrawal started.
 Delete this transaction from the history?\n\nThis only removes the record from this wallet; it does not change your balance. It cannot be undone.	App		Delete this transaction from the history?\n\nThis only removes the record from this wallet; it does not change your balance. It cannot be undone.
 Open Taler link…	MainWindow		Open Taler link…
 The payer pays:	App		The payer pays:
@@ -137,17 +154,20 @@ Payment sent.	App		Payment sent.
 Description	MainWindow		Description
 This wallet does not know an exchange yet. Withdraw some money from your bank first: the exchange that issues it is then used for requests too.	App		This wallet does not know an exchange yet. Withdraw some money from your bank first: the exchange that issues it is then used for requests too.
 The installed wallet service does not support this operation. Please update the wallet service.	Formatting		The installed wallet service does not support this operation. Please update the wallet service.
+Coins or transactions of this wallet still depend on %exchange%.\n\nRemoving the exchange deletes them from this wallet: any money they hold is lost.	App		Coins or transactions of this wallet still depend on %exchange%.\n\nRemoving the exchange deletes them from this wallet: any money they hold is lost.
 3 days	SendWindow		3 days
 Send money	App		Send money
 Available balance	MainWindow		Available balance
 Details are in the log file %path%.	App		Details are in the log file %path%.
 Account holder:	App		Account holder:
-A wallet for GNU Taler, the payment system that keeps buyers private and makes sellers accountable.\n\nEuroWallet is the user interface: the coins are kept and signed by the GNU Taler wallet service running on this computer.\n\nEuroWallet is not the digital euro and is not affiliated with the European Central Bank.	App		A wallet for GNU Taler, the payment system that keeps buyers private and makes sellers accountable.\n\nEuroWallet is the user interface: the coins are kept and signed by the GNU Taler wallet service running on this computer.\n\nEuroWallet is not the digital euro and is not affiliated with the European Central Bank.
+Available	ExchangesWindow		Available
 Updated at %time%	MainWindow		Updated at %time%
+A wallet for GNU Taler, the payment system that keeps buyers private and makes sellers accountable.\n\nEuroWallet is the user interface: the coins are kept and signed by the GNU Taler wallet service running on this computer.\n\nEuroWallet is not the digital euro and is not affiliated with the European Central Bank.	App		A wallet for GNU Taler, the payment system that keeps buyers private and makes sellers accountable.\n\nEuroWallet is the user interface: the coins are kept and signed by the GNU Taler wallet service running on this computer.\n\nEuroWallet is not the digital euro and is not affiliated with the European Central Bank.
 Click Reconnect to try again.	App		Click Reconnect to try again.
-Waiting for the payer	Formatting		Waiting for the payer
 Date	MainWindow		Date
+Waiting for the payer	Formatting		Waiting for the payer
 Reconnecting to the wallet service…	App		Reconnecting to the wallet service…
+Add	ExchangesWindow		Add
 The money is paid from the coins in this wallet. The merchant does not learn who you are.	App		The money is paid from the coins in this wallet. The merchant does not learn who you are.
 %merchant% asks you to pay for this order. Please check the details before you confirm.	App		%merchant% asks you to pay for this order. Please check the details before you confirm.
 The wallet service is not installed	App		The wallet service is not installed
@@ -155,6 +175,7 @@ OK	App		OK
 EuroWallet is not connected to the wallet service. Wait until it is connected, then try again.	App		EuroWallet is not connected to the wallet service. Wait until it is connected, then try again.
 Delete…	TransactionWindow		Delete…
 Confirm at your bank	Formatting		Confirm at your bank
+This wallet still holds %amount% issued by %exchange%.\n\nRemoving the exchange deletes these coins and its transactions from this wallet: the money is lost. Transfer it to a bank account first if you want to keep it.	App		This wallet still holds %amount% issued by %exchange%.\n\nRemoving the exchange deletes these coins and its transactions from this wallet: the money is lost. Transfer it to a bank account first if you want to keep it.
 Or let the recipient scan this code with a GNU Taler wallet on a phone.	ShareLinkWindow		Or let the recipient scan this code with a GNU Taler wallet on a phone.
 This IBAN is not valid: check it for typing errors.	DepositWindow		This IBAN is not valid: check it for typing errors.
 Link:	OpenUriWindow		Link:
@@ -164,12 +185,13 @@ The amount is more than the money available.	SendWindow		The amount is more than
 Purpose:	App		Purpose:
 To add money, start a withdrawal on your bank's website and open the Taler link it gives you.	MainWindow		To add money, start a withdrawal on your bank's website and open the Taler link it gives you.
 Or let the payer scan this code with a GNU Taler wallet on a phone.	ShareLinkWindow		Or let the payer scan this code with a GNU Taler wallet on a phone.
-On a slow computer this can take a minute.	App		On a slow computer this can take a minute.
 The connection to the wallet service was lost.	App		The connection to the wallet service was lost.
+On a slow computer this can take a minute.	App		On a slow computer this can take a minute.
 The merchant	App		The merchant
 Calculating the fees…	App		Calculating the fees…
 Details:	App		Details:
 Bank transfer	Formatting		Bank transfer
+Currency	ExchangesWindow		Currency
 Starting the transfer…	App		Starting the transfer…
 Date:	TransactionWindow		Date:
 The server could not be reached. Check your internet connection and try again.	Formatting		The server could not be reached. Check your internet connection and try again.
@@ -177,31 +199,39 @@ You receive:	App		You receive:
 The link will be opened once the wallet service is connected.	App		The link will be opened once the wallet service is connected.
 Purpose:	ShareLinkWindow		Purpose:
 About EuroWallet…	MainWindow		About EuroWallet…
-Connecting to the wallet service…	MainWindow		Connecting to the wallet service…
 Transaction	MainWindow		Transaction
+Connecting to the wallet service…	MainWindow		Connecting to the wallet service…
 Bank transfer fee:	App		Bank transfer fee:
 There is no money in this wallet yet. Withdraw some from your bank first.	App		There is no money in this wallet yet. Withdraw some from your bank first.
 The money is being received.	App		The money is being received.
 Install taler-wallet-cli and Node.js (see the README), then click Reconnect.	App		Install taler-wallet-cli and Node.js (see the README), then click Reconnect.
 Completed	Formatting		Completed
+Decline	App		Decline
+Status	ExchangesWindow		Status
+Out of date	ExchangesWindow		Out of date
 Exchange:	App		Exchange:
 Close	ShareLinkWindow		Close
 The account receives:	App		The account receives:
-Cancelling the transaction…	App		Cancelling the transaction…
 Refresh	MainWindow		Refresh
+Cancelling the transaction…	App		Cancelling the transaction…
 Enter the amount to ask for, for example 12,50.	SendWindow		Enter the amount to ask for, for example 12,50.
 Checking the transfer…	App		Checking the transfer…
+This is the first time you use the exchange %exchange%. Please read and accept its terms of service to continue the withdrawal.	App		This is the first time you use the exchange %exchange%. Please read and accept its terms of service to continue the withdrawal.
 Cancel	DepositWindow		Cancel
 Amount:	App		Amount:
 Show details…	MainWindow		Show details…
 The exchange did not prepare the link. The transaction's status in the history tells what happened; if it failed, the money comes back to this wallet.	App		The exchange did not prepare the link. The transaction's status in the history tells what happened; if it failed, the money comes back to this wallet.
 The wallet could not be updated.	App		The wallet could not be updated.
+Exchange removed.	App		Exchange removed.
+Exchanges	ExchangesWindow		Exchanges
 The exchange makes the bank transfer; it can take a few days to reach the account.	App		The exchange makes the bank transfer; it can take a few days to reach the account.
+Suspended	ExchangesWindow		Suspended
 In progress	Formatting		In progress
 Expired coins	Formatting		Expired coins
 Accept %amount%	App		Accept %amount%
 Connected to the wallet service (version %version%)	App		Connected to the wallet service (version %version%)
 Sending %amount% needs more money than this wallet can spend at the moment, fees included.	App		Sending %amount% needs more money than this wallet can spend at the moment, fees included.
+Remove	ExchangesWindow		Remove
 Failed	Formatting		Failed
 Amount sent:	App		Amount sent:
 Copy link	ShareLinkWindow		Copy link
@@ -211,6 +241,7 @@ The wallet service could not start	App		The wallet service could not start
 Send money…	MainWindow		Send money…
 Quit	MainWindow		Quit
 Open Taler link	OpenUriWindow		Open Taler link
+Enter the exchange's web address, for example https://exchange.demo.taler.net/.	ExchangesWindow		Enter the exchange's web address, for example https://exchange.demo.taler.net/.
 Money received	Formatting		Money received
 Link copied	ShareLinkWindow		Link copied
 This withdrawal has already been confirmed.	App		This withdrawal has already been confirmed.
@@ -237,11 +268,17 @@ Cancel transaction	TransactionWindow		Cancel transaction
 The exchange of this money cannot transfer it to a bank account.	App		The exchange of this money cannot transfer it to a bank account.
 Delete transaction	App		Delete transaction
 Coin renewal	Formatting		Coin renewal
+Terms of service…	ExchangesWindow		Terms of service…
 Fees:	TransactionWindow		Fees:
 Recipient gets:	App		Recipient gets:
+Exchange	ExchangesWindow		Exchange
 Connecting to the wallet service…	App		Connecting to the wallet service…
 Connecting…	MainWindow		Connecting…
+You have accepted these terms of service of the exchange %exchange%.	App		You have accepted these terms of service of the exchange %exchange%.
+Exchanges…	MainWindow		Exchanges…
 The payment is being processed.	App		The payment is being processed.
+Accepted	ExchangesWindow		Accepted
+Remove exchange	ExchangesWindow		Remove exchange
 The bank has cancelled this withdrawal.	App		The bank has cancelled this withdrawal.
 Withdrawal	Formatting		Withdrawal
 Request paid	Formatting		Request paid
@@ -259,7 +296,8 @@ EuroWallet prepares a link that asks for the money. You pass it on to the payer,
 The exchange may keep a small fee: the amount credited is shown in the transaction once it is complete.	App		The exchange may keep a small fee: the amount credited is shown in the transaction once it is complete.
 Purpose:	SendWindow		Purpose:
 Terms of service	TosWindow		Terms of service
-Waiting for the bank transfer	Formatting		Waiting for the bank transfer
 Not connected to the wallet service	MainWindow		Not connected to the wallet service
+Waiting for the bank transfer	Formatting		Waiting for the bank transfer
 Money received	App		Money received
+Remove…	ExchangesWindow		Remove…
 Status:	TransactionWindow		Status:

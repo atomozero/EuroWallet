@@ -164,6 +164,7 @@ ParseExchanges(const JsonValue& result, std::vector<ExchangeSummary>& _exchanges
 		exchange.currency = entry.Get("currency").AsString();
 		exchange.tosStatus = entry.Get("tosStatus").AsString();
 		exchange.entryStatus = entry.Get("exchangeEntryStatus").AsString();
+		exchange.updateStatus = entry.Get("exchangeUpdateStatus").AsString();
 		if (!exchange.baseUrl.empty())
 			_exchanges.push_back(exchange);
 	}

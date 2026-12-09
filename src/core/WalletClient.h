@@ -46,6 +46,10 @@ static const int64 kTransportErrorCode = -1;
 // is older than the operation (e.g. preparePayForUriV2 on 1.2.x).
 static const int64 kOperationUnknownErrorCode = 7007;
 
+// TalerErrorCode WALLET_EXCHANGE_ENTRY_USED: coins or transactions still
+// depend on the exchange the wallet was asked to forget.
+static const int64 kExchangeInUseErrorCode = 7033;
+
 
 // Threading: every handler runs on the transport thread. The user
 // interface must forward the results to its own looper.
@@ -102,6 +106,16 @@ public:
 			void				ListExchanges(ResultHandler handler);
 			void				AddExchange(const std::string& uri,
 									ResultHandler handler);
+			// An exchange by its https URL, as the user types it
+			void				AddExchangeUrl(
+									const std::string& exchangeBaseUrl,
+									ResultHandler handler);
+			// Fails with kExchangeInUseErrorCode while coins or
+			// transactions depend on the exchange, unless purge is set:
+			// then they are deleted too.
+			void				DeleteExchange(
+									const std::string& exchangeBaseUrl,
+									bool purge, ResultHandler handler);
 			void				GetExchangeTos(const std::string& exchangeBaseUrl,
 									const std::string& language,
 									ResultHandler handler);

@@ -27,9 +27,10 @@ static const float kTermsWidthEms = 40.0f;
 static const float kTermsHeightEms = 20.0f;
 
 
-TosWindow::TosWindow(const char* exchangeName, const char* terms,
-	const BMessenger& target, const BMessage& acceptMessage,
-	const BMessage& declineMessage)
+TosWindow::TosWindow(const char* intro, const char* terms,
+	const char* acceptLabel, const char* declineLabel,
+	const BMessenger& target,
+	const BMessage& acceptMessage, const BMessage& declineMessage)
 	:
 	BWindow(BRect(0, 0, 100, 100), B_TRANSLATE("Terms of service"),
 		B_TITLED_WINDOW, B_NOT_ZOOMABLE | B_AUTO_UPDATE_SIZE_LIMITS
@@ -45,12 +46,7 @@ TosWindow::TosWindow(const char* exchangeName, const char* terms,
 	font.SetSize(font.Size() * kHeadingFontScale);
 	headingView->SetFont(&font);
 
-	BString intro(B_TRANSLATE("This is the first time you use the exchange "
-		"%exchange%. Please read and accept its terms of service to continue "
-		"the withdrawal."));
-	intro.ReplaceFirst("%exchange%", exchangeName);
-	BView* introView = CreateWrappedText(intro.String(), kTermsWidthEms,
-		false);
+	BView* introView = CreateWrappedText(intro, kTermsWidthEms, false);
 
 	BTextView* textView = new BTextView("terms");
 	textView->SetText(terms);
@@ -66,8 +62,9 @@ TosWindow::TosWindow(const char* exchangeName, const char* terms,
 		em * kTermsHeightEms));
 
 	BButton* acceptButton = new BButton("accept",
-		B_TRANSLATE("Accept and continue"), new BMessage(kMsgAcceptClicked));
-	BButton* declineButton = new BButton("decline", B_TRANSLATE("Decline"),
+		acceptLabel != NULL ? acceptLabel : "", new BMessage(kMsgAcceptClicked));
+	BButton* declineButton = new BButton("decline", declineLabel != NULL
+			? declineLabel : B_TRANSLATE("Close"),
 		new BMessage(B_QUIT_REQUESTED));
 
 	BLayoutBuilder::Group<>(this, B_VERTICAL)
@@ -81,7 +78,12 @@ TosWindow::TosWindow(const char* exchangeName, const char* terms,
 			.Add(acceptButton)
 		.End();
 
-	SetDefaultButton(acceptButton);
+	if (acceptLabel != NULL)
+		SetDefaultButton(acceptButton);
+	else {
+		acceptButton->Hide();
+		SetDefaultButton(declineButton);
+	}
 	ResizeToPreferred();
 	CenterOnScreen();
 }

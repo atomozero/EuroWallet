@@ -337,6 +337,26 @@ WalletClient::AddExchange(const std::string& uri, ResultHandler handler)
 
 
 void
+WalletClient::AddExchangeUrl(const std::string& exchangeBaseUrl,
+	ResultHandler handler)
+{
+	Request("addExchange", ArgumentsWith("exchangeBaseUrl", exchangeBaseUrl),
+		handler);
+}
+
+
+void
+WalletClient::DeleteExchange(const std::string& exchangeBaseUrl, bool purge,
+	ResultHandler handler)
+{
+	JsonValue arguments = ArgumentsWith("exchangeBaseUrl", exchangeBaseUrl);
+	if (purge)
+		arguments.Set("purge", JsonValue::MakeBool(true));
+	Request("deleteExchange", arguments, handler);
+}
+
+
+void
 WalletClient::GetExchangeTos(const std::string& exchangeBaseUrl,
 	const std::string& language, ResultHandler handler)
 {

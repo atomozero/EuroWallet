@@ -28,6 +28,7 @@
 #include "JsonValue.h"
 #include "MainWindow.h"
 #include "DepositWindow.h"
+#include "ExchangesWindow.h"
 #include "OpenUriWindow.h"
 #include "Payto.h"
 #include "SendWindow.h"
@@ -295,6 +296,51 @@ App::MessageReceived(BMessage* message)
 			_SetStatus("");
 			break;
 
+		case kMsgShowExchangesWindow:
+			_ShowExchangesWindow();
+			break;
+
+		case kMsgAddExchange:
+			_SetStatus(B_TRANSLATE("Contacting the exchange…"));
+			fClient.AddExchangeUrl(message->GetString("exchange", ""),
+				_Reply(kRequestAddExchangeUrl));
+			break;
+
+		case kMsgShowExchangeTos:
+		{
+			BMessage context;
+			context.AddString("exchange", message->GetString("exchange", ""));
+			fClient.GetExchangeTos(message->GetString("exchange", ""),
+				_PreferredLanguage().String(),
+				_Reply(kRequestExchangeTos, &context));
+			break;
+		}
+
+		case kMsgAcceptExchangeTos:
+			fClient.SetExchangeTosAccepted(message->GetString("exchange", ""),
+				_Reply(kRequestAcceptExchangeTos));
+			break;
+
+		case kMsgRemoveExchange:
+		{
+			BMessage context;
+			context.AddString("exchange", message->GetString("exchange", ""));
+			context.AddBool("purge", message->GetBool("purge", false));
+			fClient.DeleteExchange(message->GetString("exchange", ""),
+				message->GetBool("purge", false),
+				_Reply(kRequestDeleteExchange, &context));
+			break;
+		}
+
+		case kMsgPurgeConfirmed:
+			if (message->GetInt32("which", 0) == 1) {
+				BMessage remove(kMsgRemoveExchange);
+				remove.AddString("exchange", message->GetString("exchange", ""));
+				remove.AddBool("purge", true);
+				PostMessage(&remove);
+			}
+			break;
+
 		case kMsgOpenUri:
 			_OpenUri(message->GetString("uri", ""));
 			break;
@@ -469,6 +515,15 @@ App::_Refresh()
 {
 	fClient.GetBalances(_Reply(kRequestBalances));
 	fClient.GetTransactions(kTransactionListLimit, _Reply(kRequestTransactions));
+	_RefreshExchanges();
+}
+
+
+void
+App::_RefreshExchanges()
+{
+	if (fReady && fExchangesWindow.IsValid())
+		fClient.ListExchanges(_Reply(kRequestExchanges));
 }
 
 
@@ -653,6 +708,20 @@ App::_HandleResult(BMessage* message)
 				_ShowError(B_TRANSLATE("Payment request"), message);
 				_Refresh();
 				break;
+			case kRequestDeleteExchange:
+				if (message->GetInt64("code", 0) == kExchangeInUseErrorCode
+					&& !message->GetBool("purge", false)) {
+					_AskPurgeExchange(message->GetString("exchange", ""));
+					break;
+				}
+				// fall through
+			case kRequestExchanges:
+			case kRequestAddExchangeUrl:
+			case kRequestExchangeTos:
+			case kRequestAcceptExchangeTos:
+				_ShowError(B_TRANSLATE("Exchanges"), message);
+				_RefreshExchanges();
+				break;
 			case kRequestWireTypes:
 			case kRequestCheckDeposit:
 			case kRequestCreateDeposit:
@@ -812,6 +881,32 @@ App::_HandleResult(BMessage* message)
 			break;
 		case kRequestAddExchange:
 			_SetStatus(B_TRANSLATE("Exchange added."));
+			_RefreshExchanges();
+			break;
+
+		case kRequestExchanges:
+		{
+			if (!fExchangesWindow.IsValid())
+				break;
+			BMessage update(kMsgExchangesUpdated);
+			update.AddString("result", message->GetString("result", "{}"));
+			fExchangesWindow.SendMessage(&update);
+			break;
+		}
+		case kRequestAddExchangeUrl:
+			_SetStatus(B_TRANSLATE("Exchange added."));
+			_RefreshExchanges();
+			break;
+		case kRequestExchangeTos:
+			_HandleExchangeTos(message, result);
+			break;
+		case kRequestAcceptExchangeTos:
+			_RefreshExchanges();
+			break;
+		case kRequestDeleteExchange:
+			_SetStatus(B_TRANSLATE("Exchange removed."));
+			_RefreshExchanges();
+			_Refresh();
 			break;
 
 		case kRequestCancelLookup:
@@ -950,12 +1045,7 @@ App::_HandlePrepareWithdrawal(const JsonValue& result)
 	context.AddString("amount", amount.c_str());
 	context.AddString("wireFee", info.Get("wireFee").AsString().c_str());
 
-	BString languageCode;
-	BMessage languages;
-	if (BLocaleRoster::Default()->GetPreferredLanguages(&languages) == B_OK)
-		languageCode = languages.GetString("language", "");
-	languageCode.Truncate(2);
-	fClient.GetExchangeTos(exchange, languageCode.String(),
+	fClient.GetExchangeTos(exchange, _PreferredLanguage().String(),
 		_Reply(kRequestWithdrawalTos, &context));
 }
 
@@ -973,10 +1063,15 @@ App::_HandleWithdrawalTos(BMessage* message, const JsonValue& result)
 	accept.what = kMsgAcceptTos;
 	BMessage decline(kMsgCancelTransaction);
 	decline.AddString("transactionId", message->GetString("transactionId", ""));
-	TosWindow* window = new TosWindow(
-		HostOf(message->GetString("exchange", "")).String(),
-		result.Get("content").AsString().c_str(), BMessenger(this), accept,
-		decline);
+	BString intro(B_TRANSLATE("This is the first time you use the exchange "
+		"%exchange%. Please read and accept its terms of service to continue "
+		"the withdrawal."));
+	intro.ReplaceFirst("%exchange%",
+		HostOf(message->GetString("exchange", "")));
+	TosWindow* window = new TosWindow(intro.String(),
+		result.Get("content").AsString().c_str(),
+		B_TRANSLATE("Accept and continue"), B_TRANSLATE("Decline"),
+		BMessenger(this), accept, decline);
 	window->Show();
 }
 
@@ -1452,6 +1547,108 @@ App::_HandlePreparePullDebit(const JsonValue& result)
 	button.ReplaceFirst("%amount%", FormatAmountString(effective));
 	window->SetConfirmLabel(button.String());
 	window->Go();
+}
+
+
+// #pragma mark - exchanges
+
+
+void
+App::_ShowExchangesWindow()
+{
+	if (fExchangesWindow.IsValid()) {
+		BMessage activate(B_SET_PROPERTY);
+		activate.AddSpecifier("Active");
+		activate.AddBool("data", true);
+		fExchangesWindow.SendMessage(&activate);
+		return;
+	}
+	ExchangesWindow* window = new ExchangesWindow(BMessenger(this));
+	fExchangesWindow = BMessenger(window);
+	window->Show();
+	_RefreshExchanges();
+}
+
+
+void
+App::_HandleExchangeTos(const BMessage* context, const JsonValue& result)
+{
+	BString exchange(context->GetString("exchange", ""));
+	std::string status = result.Get("tosStatus").AsString();
+	std::string content = result.Get("content").AsString();
+	if (status == "missing-tos" || content.empty()) {
+		BString text(B_TRANSLATE("The exchange %exchange% has no terms of "
+			"service."));
+		text.ReplaceFirst("%exchange%", HostOf(exchange.String()));
+		_ShowInfo(B_TRANSLATE("Terms of service"), text.String());
+		return;
+	}
+
+	bool accepted = status == "accepted";
+	BString intro(accepted
+		? B_TRANSLATE("You have accepted these terms of service of the "
+			"exchange %exchange%.")
+		: B_TRANSLATE("You have not accepted the terms of service of the "
+			"exchange %exchange% yet. It is needed before withdrawing "
+			"money from it."));
+	intro.ReplaceFirst("%exchange%", HostOf(exchange.String()));
+
+	BMessage accept(kMsgAcceptExchangeTos);
+	accept.AddString("exchange", exchange);
+	BMessage close(kMsgFlowCancelled);
+	(new TosWindow(intro.String(), content.c_str(),
+		accepted ? NULL : B_TRANSLATE("Accept"), NULL, BMessenger(this),
+		accept, close))->Show();
+}
+
+
+void
+App::_AskPurgeExchange(const char* exchange)
+{
+	// the money that would be lost, if it is known
+	BString amount;
+	for (size_t i = 0; i < fBalances.size(); i++) {
+		if (fBalances[i].scopeUrl == exchange
+			&& !fBalances[i].available.IsZero()) {
+			amount = FormatAmount(fBalances[i].available);
+		}
+	}
+
+	BString text;
+	if (!amount.IsEmpty()) {
+		text = B_TRANSLATE("This wallet still holds %amount% issued by "
+			"%exchange%.\n\nRemoving the exchange deletes these coins and "
+			"its transactions from this wallet: the money is lost. Transfer "
+			"it to a bank account first if you want to keep it.");
+		text.ReplaceFirst("%amount%", amount);
+	} else {
+		text = B_TRANSLATE("Coins or transactions of this wallet still "
+			"depend on %exchange%.\n\nRemoving the exchange deletes them "
+			"from this wallet: any money they hold is lost.");
+	}
+	text.ReplaceFirst("%exchange%", HostOf(exchange));
+
+	BAlert* alert = new BAlert(B_TRANSLATE("Remove exchange"), text.String(),
+		B_TRANSLATE("Cancel"), B_TRANSLATE("Remove and delete"), NULL,
+		B_WIDTH_AS_USUAL, B_STOP_ALERT);
+	alert->SetShortcut(0, B_ESCAPE);
+	// Enter must not destroy money
+	alert->SetDefaultButton(alert->ButtonAt(0));
+	BMessage* reply = new BMessage(kMsgPurgeConfirmed);
+	reply->AddString("exchange", exchange);
+	alert->Go(new BInvoker(reply, this));
+}
+
+
+BString
+App::_PreferredLanguage() const
+{
+	BString languageCode;
+	BMessage languages;
+	if (BLocaleRoster::Default()->GetPreferredLanguages(&languages) == B_OK)
+		languageCode = languages.GetString("language", "");
+	languageCode.Truncate(2);
+	return languageCode;
 }
 
 
