@@ -213,6 +213,23 @@ ArgumentsWith(const char* key, const std::string& value)
 }
 
 
+// {partialContractTerms: {amount, summary, purse_expiration}}, for the
+// peer-to-peer operations that create a purse
+static JsonValue
+PeerContractArguments(const std::string& amount, const std::string& summary,
+	int64 expiration)
+{
+	JsonValue terms = ArgumentsWith("amount", amount);
+	terms.Set("summary", StringValue(summary));
+	JsonValue timestamp = JsonValue::MakeObject();
+	timestamp.Set("t_s", JsonValue::MakeNumber(expiration));
+	terms.Set("purse_expiration", timestamp);
+	JsonValue arguments = JsonValue::MakeObject();
+	arguments.Set("partialContractTerms", terms);
+	return arguments;
+}
+
+
 static JsonValue
 InitArguments(bool allowHttp)
 {
@@ -414,14 +431,57 @@ void
 WalletClient::InitiatePeerPushDebit(const std::string& amount,
 	const std::string& summary, int64 expiration, ResultHandler handler)
 {
-	JsonValue terms = ArgumentsWith("amount", amount);
-	terms.Set("summary", StringValue(summary));
-	JsonValue timestamp = JsonValue::MakeObject();
-	timestamp.Set("t_s", JsonValue::MakeNumber(expiration));
-	terms.Set("purse_expiration", timestamp);
-	JsonValue arguments = JsonValue::MakeObject();
-	arguments.Set("partialContractTerms", terms);
-	Request("initiatePeerPushDebit", arguments, handler);
+	Request("initiatePeerPushDebit",
+		PeerContractArguments(amount, summary, expiration), handler);
+}
+
+
+void
+WalletClient::CheckPeerPullCredit(const std::string& amount,
+	const std::string& scopeType, const std::string& scopeUrl,
+	ResultHandler handler)
+{
+	// wallet-core does not pick an exchange for incoming money by itself
+	JsonValue arguments = ArgumentsWith("amount", amount);
+	if (!scopeType.empty()) {
+		JsonValue scope = ArgumentsWith("type", scopeType);
+		std::string currency = amount.substr(0, amount.find(':'));
+		scope.Set("currency", StringValue(currency));
+		if (!scopeUrl.empty())
+			scope.Set("url", StringValue(scopeUrl));
+		arguments.Set("restrictScope", scope);
+	}
+	Request("checkPeerPullCredit", arguments, handler);
+}
+
+
+void
+WalletClient::InitiatePeerPullCredit(const std::string& amount,
+	const std::string& summary, int64 expiration,
+	const std::string& exchangeBaseUrl, ResultHandler handler)
+{
+	JsonValue arguments = PeerContractArguments(amount, summary, expiration);
+	if (!exchangeBaseUrl.empty())
+		arguments.Set("exchangeBaseUrl", StringValue(exchangeBaseUrl));
+	Request("initiatePeerPullCredit", arguments, handler);
+}
+
+
+void
+WalletClient::PreparePeerPullDebit(const std::string& talerUri,
+	ResultHandler handler)
+{
+	Request("preparePeerPullDebit", ArgumentsWith("talerUri", talerUri),
+		handler);
+}
+
+
+void
+WalletClient::ConfirmPeerPullDebit(const std::string& transactionId,
+	ResultHandler handler)
+{
+	Request("confirmPeerPullDebit",
+		ArgumentsWith("transactionId", transactionId), handler);
 }
 
 

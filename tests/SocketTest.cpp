@@ -85,6 +85,31 @@ Call(const char* label, Waiter& waiter, bool expectOk)
 }
 
 
+// For operations whose outcome depends on the wallet's state (an exchange,
+// money): any answer but "unknown operation" proves wallet-core has them.
+static bool
+CallKnown(const char* label, Waiter& waiter)
+{
+	if (!waiter.Wait(30)) {
+		printf("FAIL %s: no answer within 30 s\n", label);
+		return false;
+	}
+	if (!waiter.result.ok
+		&& waiter.result.errorCode == kOperationUnknownErrorCode) {
+		printf("FAIL %s: operation unknown to wallet-core\n", label);
+		return false;
+	}
+	if (waiter.result.ok)
+		printf("ok   %s\n", label);
+	else {
+		printf("ok   %s fails here: error %lld: %s\n", label,
+			static_cast<long long>(waiter.result.errorCode),
+			waiter.result.errorHint.c_str());
+	}
+	return true;
+}
+
+
 int
 main(int argc, char** argv)
 {
@@ -145,6 +170,13 @@ main(int argc, char** argv)
 			static_cast<long long>(waiter.result.errorCode),
 			waiter.result.errorHint.c_str());
 	}
+
+	// asking for money, and paying what someone asked for
+	client.CheckPeerPullCredit("KUDOS:1", "global", "", signal);
+	success &= CallKnown("checkPeerPullCredit", waiter);
+	client.PreparePeerPullDebit(
+		"taler://pay-pull/invalid.example/NOTHING", signal);
+	success &= CallKnown("preparePeerPullDebit", waiter);
 
 	client.Disconnect();
 	printf("%d notifications\n", static_cast<int>(notifications));

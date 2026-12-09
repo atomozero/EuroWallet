@@ -204,9 +204,9 @@ TransactionTypeLabel(const std::string& type)
 	if (type == "peer-push-credit")
 		return B_TRANSLATE("Money received");
 	if (type == "peer-pull-debit")
-		return B_TRANSLATE("Payment request paid");
+		return B_TRANSLATE("Request paid");
 	if (type == "peer-pull-credit")
-		return B_TRANSLATE("Payment request");
+		return B_TRANSLATE("Money requested");
 	if (type == "recoup")
 		return B_TRANSLATE("Recovery");
 	if (type == "denom-loss")
@@ -231,6 +231,8 @@ TransactionStateLabel(const TransactionSummary& transaction)
 			return B_TRANSLATE("Waiting for the bank transfer");
 		if (transaction.type == "peer-push-debit" && minor == "ready")
 			return B_TRANSLATE("Waiting for the recipient");
+		if (transaction.type == "peer-pull-credit" && minor == "ready")
+			return B_TRANSLATE("Waiting for the payer");
 		return B_TRANSLATE("In progress");
 	}
 	if (major == "dialog")

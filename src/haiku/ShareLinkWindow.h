@@ -14,13 +14,20 @@
 class BButton;
 
 
-// Shows the taler://pay-push link of money that was just sent, for the
-// user to pass on to the recipient.
+enum share_link_kind {
+	kShareSentMoney,
+		// taler://pay-push: money sent, for the recipient to accept
+	kShareRequest
+		// taler://pay-pull: money asked for, for the payer to pay
+};
+
+
+// Shows a peer-to-peer link for the user to pass on.
 class ShareLinkWindow : public BWindow {
 public:
-								ShareLinkWindow(const char* amount,
-									const char* summary, const char* link,
-									time_t expiration);
+								ShareLinkWindow(share_link_kind kind,
+									const char* amount, const char* summary,
+									const char* link, time_t expiration);
 
 	virtual	void				MessageReceived(BMessage* message);
 

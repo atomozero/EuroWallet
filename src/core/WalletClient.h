@@ -143,6 +143,28 @@ public:
 									const std::string& transactionId,
 									ResultHandler handler);
 
+			// Asking someone for money: check -> {amountRaw, amountEffective,
+			// exchangeBaseUrl}, then initiate with that exchange ->
+			// {transactionId}; the taler://pay-pull link for the payer
+			// appears later as the transaction's talerUri. The scope is the
+			// balance's ("exchange" and its URL, or "global"): which
+			// exchange may receive the money.
+			void				CheckPeerPullCredit(const std::string& amount,
+									const std::string& scopeType,
+									const std::string& scopeUrl,
+									ResultHandler handler);
+			void				InitiatePeerPullCredit(const std::string& amount,
+									const std::string& summary, int64 expiration,
+									const std::string& exchangeBaseUrl,
+									ResultHandler handler);
+			// Paying what someone asked for: prepare -> {contractTerms,
+			// amountRaw, amountEffective, transactionId, exchangeBaseUrl}
+			void				PreparePeerPullDebit(const std::string& talerUri,
+									ResultHandler handler);
+			void				ConfirmPeerPullDebit(
+									const std::string& transactionId,
+									ResultHandler handler);
+
 			// Transfer to a bank account: which account types the exchanges
 			// can pay to -> {wireTypeDetails: [{paymentTargetType,
 			// talerBankHostnames}]}, then check (fees) and create.

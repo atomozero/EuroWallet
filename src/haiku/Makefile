@@ -21,6 +21,7 @@ SRCS = \
 	Formatting.cpp \
 	MainWindow.cpp \
 	OpenUriWindow.cpp \
+	QrCodeView.cpp \
 	ResultForwarder.cpp \
 	SendWindow.cpp \
 	ShareLinkWindow.cpp \
@@ -37,7 +38,8 @@ SRCS = \
 	$(CORE)/TalerUri.cpp \
 	$(CORE)/WalletClient.cpp \
 	$(CORE)/WalletModels.cpp \
-	$(CORE)/WalletSocketCodec.cpp
+	$(CORE)/WalletSocketCodec.cpp \
+	../thirdparty/qrcodegen/qrcodegen.cpp
 
 RDEFS = EuroWallet.rdef Icon.rdef
 
@@ -52,7 +54,7 @@ SYSTEM_INCLUDE_PATHS = \
 	$(shell findpaths -e B_FIND_PATH_HEADERS_DIRECTORY private/interface) \
 	$(shell findpaths -e B_FIND_PATH_HEADERS_DIRECTORY private/shared)
 
-LOCAL_INCLUDE_PATHS = $(CORE)
+LOCAL_INCLUDE_PATHS = $(CORE) ../thirdparty/qrcodegen
 
 OPTIMIZE := FULL
 

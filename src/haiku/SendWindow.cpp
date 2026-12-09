@@ -64,24 +64,29 @@ Unlimited(BLayoutItem* item)
 
 
 SendWindow::SendWindow(const BMessenger& target,
-	const std::vector<Balance>& balances)
+	const std::vector<Balance>& balances, send_window_mode mode)
 	:
-	BWindow(BRect(0, 0, 100, 100), B_TRANSLATE("Send money"),
+	BWindow(BRect(0, 0, 100, 100), mode == kRequestMoneyMode
+			? B_TRANSLATE("Request money") : B_TRANSLATE("Send money"),
 		B_TITLED_WINDOW, B_NOT_ZOOMABLE | B_NOT_RESIZABLE
 			| B_AUTO_UPDATE_SIZE_LIMITS | B_CLOSE_ON_ESCAPE),
 	fTarget(target),
+	fMode(mode),
 	fBalances(balances)
 {
-	BStringView* heading = new BStringView("heading",
-		B_TRANSLATE("Send money"));
+	BStringView* heading = new BStringView("heading", Title());
 	BFont font(be_bold_font);
 	font.SetSize(font.Size() * kHeadingFontScale);
 	heading->SetFont(&font);
 
-	BView* intro = CreateWrappedText(B_TRANSLATE("EuroWallet prepares a link "
-		"for the money. You pass it on to the recipient, who accepts it with "
-		"a GNU Taler wallet. If nobody accepts it in time, the money comes "
-		"back to you."), kTextWidth, false);
+	BView* intro = CreateWrappedText(fMode == kRequestMoneyMode
+		? B_TRANSLATE("EuroWallet prepares a link that asks for the money. "
+			"You pass it on to the payer, who pays it with a GNU Taler "
+			"wallet. If nobody pays it in time, the request expires.")
+		: B_TRANSLATE("EuroWallet prepares a link for the money. You pass it "
+			"on to the recipient, who accepts it with a GNU Taler wallet. If "
+			"nobody accepts it in time, the money comes back to you."),
+		kTextWidth, false);
 
 	fAmountControl = new BTextControl("amount", B_TRANSLATE("Amount:"), "",
 		NULL);
@@ -179,6 +184,8 @@ SendWindow::SendWindow(const BMessenger& target,
 			.Add(continueButton)
 		.End();
 
+	if (fMode == kRequestMoneyMode)
+		fAvailableView->Hide();
 	_UpdateAvailable();
 	SetDefaultButton(continueButton);
 	fAmountControl->MakeFocus(true);
@@ -204,12 +211,16 @@ SendWindow::MessageReceived(BMessage* message)
 			Amount amount;
 			if (!ParseAmountInput(fAmountControl->Text(), balance->currency,
 					amount)) {
-				_ShowError(B_TRANSLATE("Enter the amount to send, for "
-					"example 12,50."));
+				_ShowError(fMode == kRequestMoneyMode
+					? B_TRANSLATE("Enter the amount to ask for, for example "
+						"12,50.")
+					: B_TRANSLATE("Enter the amount to send, for example "
+						"12,50."));
 				fAmountControl->MakeFocus(true);
 				break;
 			}
-			if (Amount::Compare(amount, balance->available) > 0) {
+			if (fMode == kSendMoneyMode
+				&& Amount::Compare(amount, balance->available) > 0) {
 				_ShowError(B_TRANSLATE("The amount is more than the money "
 					"available."));
 				fAmountControl->MakeFocus(true);
@@ -218,8 +229,11 @@ SendWindow::MessageReceived(BMessage* message)
 			BString summary(fSummaryControl->Text());
 			summary.Trim();
 			if (summary.IsEmpty()) {
-				_ShowError(B_TRANSLATE("Enter a purpose: the recipient sees "
-					"it before accepting the money."));
+				_ShowError(fMode == kRequestMoneyMode
+					? B_TRANSLATE("Enter a purpose: the payer sees it before "
+						"paying.")
+					: B_TRANSLATE("Enter a purpose: the recipient sees it "
+						"before accepting the money."));
 				fSummaryControl->MakeFocus(true);
 				break;
 			}
@@ -229,10 +243,13 @@ SendWindow::MessageReceived(BMessage* message)
 			if (item != NULL && item->Message() != NULL)
 				days = item->Message()->GetInt32("days", days);
 
-			BMessage send(kMsgSendMoney);
+			BMessage send(fMode == kRequestMoneyMode
+				? kMsgRequestMoney : kMsgSendMoney);
 			send.AddString("amount", amount.ToString().c_str());
 			send.AddString("summary", summary);
 			send.AddInt32("days", days);
+			send.AddString("scopeType", balance->scopeType.c_str());
+			send.AddString("scopeUrl", balance->scopeUrl.c_str());
 			fTarget.SendMessage(&send);
 			Quit();
 			break;

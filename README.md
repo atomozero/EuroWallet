@@ -13,7 +13,7 @@ Wallet nativo **GNU Taler** per **Haiku** e **RenkuOS**, scritto con la Be API.
 |-------|-------|
 | Core portabile (`src/core`) | Compila senza warning con `-Wall -Wextra -Werror` su **Haiku R1/beta6** (gcc 15.3) e su Linux. 137 controlli unitari superati. Su Linux è pulito anche con ASan/UBSan e TSan. |
 | Trasporto socket verso `taler-wallet-cli advanced serve` | Provato su Haiku contro wallet-core **1.2.1** e contro i sorgenti recenti (**1.6.52-187**, commit `a821326`). Con le versioni 1.2.x si usa `preparePayForUri` al posto di `preparePayForUriV2`; con le recenti, che caricano l'ordine in background, EuroWallet attende che l'ordine sia arrivato prima di chiedere la conferma. |
-| Interfaccia Haiku (`src/haiku`) | Avvia da sé il servizio wallet se non è attivo. Compila e si avvia su Haiku R1/beta6 x86_64 (in QEMU). **Prelievo reale riuscito**: 25 KUDOS dalla banca demo, con condizioni dell'exchange e conferma fatte nelle finestre di EuroWallet. **Invio reale riuscito**: 5 KUDOS inviati con un link `taler://pay-push`, accettato da un secondo wallet. **Bonifico reale riuscito**: 10 KUDOS arrivati sul conto della banca demo. Pagamento, denaro ricevuto e annullamento sono stati provati solo con il server finto. |
+| Interfaccia Haiku (`src/haiku`) | Avvia da sé il servizio wallet se non è attivo. Compila e si avvia su Haiku R1/beta6 x86_64 (in QEMU). **Prelievo reale riuscito**: 25 KUDOS dalla banca demo, con condizioni dell'exchange e conferma fatte nelle finestre di EuroWallet. **Invio reale riuscito**: 5 KUDOS inviati con un link `taler://pay-push`, accettato da un secondo wallet. **Bonifico reale riuscito**: 10 KUDOS arrivati sul conto della banca demo. **Richiesta di denaro reale riuscita** nei due sensi: 3 KUDOS chiesti da EuroWallet e pagati da un secondo wallet, poi 2 KUDOS chiesti dal secondo wallet e pagati da EuroWallet. Pagamento, denaro ricevuto e annullamento sono stati provati solo con il server finto. |
 | Trasporto embedded (`libtalerwalletcore`) | Bozza non verificata e non compilata: serve il port di quickjs-tart. |
 
 ![EuroWallet su Haiku R1/beta6](docs/screenshots/eurowallet-0.1-haiku-r1beta6.png)
@@ -43,7 +43,12 @@ Funzioni dell'interfaccia:
 - **invio di denaro** a una persona: EuroWallet prepara un link
   `taler://pay-push/…` da mandarle (per esempio via e-mail o in chat); se
   nessuno lo accetta entro la scadenza scelta, il denaro torna indietro.
-  Il link resta copiabile dai dettagli della transazione;
+  Il link resta disponibile nei dettagli della transazione;
+- **richiesta di denaro**: EuroWallet prepara un link `taler://pay-pull/…`
+  da mandare a chi deve pagare; i link di richiesta ricevuti si aprono
+  come gli altri e, dopo la conferma, vengono pagati da questo portafoglio;
+- **codice QR** per i link di invio e di richiesta, da inquadrare con un
+  wallet GNU Taler sul telefono;
 - **bonifico sul conto**: l'exchange riconverte le monete e le trasferisce
   su un conto bancario. Per gli euro si inserisce l'IBAN (controllato con le
   cifre di verifica prima dell'invio); la banca demo di GNU Taler usa
@@ -118,6 +123,7 @@ make sockettest    # client + trasporto socket contro il server finto
 ```
 src/core/    core portabile in C++11 (nessuna dipendenza dalla Be API)
 src/haiku/   applicazione Haiku: App, finestre, risorse, Makefile
+src/thirdparty/qrcodegen/  generatore di codici QR di Project Nayuki (MIT)
 tests/       unit test, test di integrazione socket, server finto
 docs/        analisi e decisioni
 ```
@@ -129,6 +135,10 @@ Il codice segue le
 
 Tutto il codice di EuroWallet è **MIT** (come Haiku): vedi [LICENSE](LICENSE).
 Copyright 2026, Andrea Bernardi; EuroWallet contributors.
+
+Unico codice di terzi incluso: il generatore di codici QR di Project
+Nayuki (`src/thirdparty/qrcodegen`, licenza MIT, avviso di copyright nei
+file stessi).
 
 GNU Taler wallet-core e `libtalerwalletcore` (AGPL-3.0-or-later) **non**
 fanno parte di questo repository:

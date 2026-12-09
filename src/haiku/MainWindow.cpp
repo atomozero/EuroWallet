@@ -125,6 +125,10 @@ MainWindow::_BuildMenuBar()
 		new BMessage(kMsgShowSendWindow));
 	item->SetTarget(be_app);
 	walletMenu->AddItem(item);
+	item = new BMenuItem(B_TRANSLATE("Request money…"),
+		new BMessage(kMsgShowRequestWindow));
+	item->SetTarget(be_app);
+	walletMenu->AddItem(item);
 	item = new BMenuItem(B_TRANSLATE("Transfer to a bank account…"),
 		new BMessage(kMsgShowDepositWindow));
 	item->SetTarget(be_app);
@@ -178,6 +182,9 @@ MainWindow::_BuildHeader()
 	BButton* sendButton = new BButton("send", B_TRANSLATE("Send money…"),
 		new BMessage(kMsgShowSendWindow));
 	sendButton->SetTarget(be_app);
+	BButton* requestButton = new BButton("request",
+		B_TRANSLATE("Request money…"), new BMessage(kMsgShowRequestWindow));
+	requestButton->SetTarget(be_app);
 	BButton* depositButton = new BButton("deposit",
 		B_TRANSLATE("Transfer to bank…"),
 		new BMessage(kMsgShowDepositWindow));
@@ -196,6 +203,7 @@ MainWindow::_BuildHeader()
 			.AddGlue()
 			.AddGroup(B_HORIZONTAL, B_USE_SMALL_SPACING)
 				.Add(sendButton)
+				.Add(requestButton)
 				.Add(depositButton)
 				.Add(openButton)
 			.End()

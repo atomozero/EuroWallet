@@ -20,13 +20,21 @@ class BStringView;
 class BTextControl;
 
 
-// Asks how much to send and why. On Continue it sends kMsgSendMoney with
-// "amount" (wire form), "summary" and "days" (validity) to the target;
-// wallet-core then quotes the fees before anything is reserved.
+enum send_window_mode {
+	kSendMoneyMode,
+	kRequestMoneyMode
+};
+
+
+// Asks how much to send, or to ask for, and why. On Continue it sends
+// kMsgSendMoney or kMsgRequestMoney with "amount" (wire form), "summary"
+// and "days" (validity) to the target; wallet-core then quotes the fees
+// before anything is reserved.
 class SendWindow : public BWindow {
 public:
 								SendWindow(const BMessenger& target,
-									const std::vector<Balance>& balances);
+									const std::vector<Balance>& balances,
+									send_window_mode mode = kSendMoneyMode);
 
 	virtual	void				MessageReceived(BMessage* message);
 
@@ -37,6 +45,7 @@ private:
 
 private:
 			BMessenger			fTarget;
+			send_window_mode	fMode;
 			std::vector<Balance> fBalances;
 			BTextControl*		fAmountControl;
 			BMenuField*			fCurrencyField;

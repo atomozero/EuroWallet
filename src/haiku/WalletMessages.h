@@ -45,7 +45,15 @@ enum {
 	kMsgConfirmSend				= 'csnd',
 		// "amount", "summary" string, "expiration" int64
 	kMsgReloadSendLink			= 'rlsl',
-		// "transactionId", "attempt": waiting for the recipient's link
+		// "transactionId", "attempt", "asking" bool: waiting for the link
+		// of money sent or asked for
+	kMsgShowRequestWindow		= 'rqsw',
+	kMsgRequestMoney			= 'rqmn',
+		// "amount", "summary" string, "days" int32: from SendWindow
+	kMsgConfirmRequest			= 'crqm',
+		// "amount", "summary" string, "expiration" int64
+	kMsgConfirmPeerPullDebit	= 'cpld',
+		// "transactionId": pay what someone asked for
 	kMsgShowDepositWindow		= 'depw',
 	kMsgDepositMoney			= 'depm',
 		// "payto", "amount", "holder" string: from DepositWindow
@@ -94,7 +102,11 @@ enum wallet_request {
 	kRequestSendLink,
 	kRequestWireTypes,
 	kRequestCheckDeposit,
-	kRequestCreateDeposit
+	kRequestCreateDeposit,
+	kRequestCheckRequest,
+	kRequestInitiateRequest,
+	kRequestPreparePullDebit,
+	kRequestConfirmPullDebit
 };
 
 

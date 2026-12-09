@@ -163,8 +163,11 @@ def answer(conn, req):
                                      "minor": "create-purse"}
             else:
                 result["txState"] = {"major": "pending", "minor": "ready"}
-                result["talerUri"] = ("taler://pay-push/exchange.demo.taler"
-                                      ".net/7Q3R5XKZ0F7B1M2N4P6S8T0V2W4Y6A8C")
+                kind = ("pay-pull" if result["type"] == "peer-pull-credit"
+                        else "pay-push")
+                result["talerUri"] = ("taler://%s/exchange.demo.taler"
+                                      ".net/7Q3R5XKZ0F7B1M2N4P6S8T0V2W4Y6A8C"
+                                      % kind)
             reply(conn, {"type": "response", "id": rid, "operation": op,
                          "result": result})
             return
@@ -195,7 +198,40 @@ def answer(conn, req):
                   "exchangeBaseUrl": EXCHANGE,
                   "contractTerms": {"amount": "KUDOS:20",
                                     "summary": "Regalo di compleanno"}}
+    elif op == "preparePeerPullDebit":
+        result = {"transactionId": "txn:peer-pull-debit:NEW",
+                  "amountRaw": "KUDOS:8", "amountEffective": "KUDOS:8.02",
+                  "amount": "KUDOS:8", "exchangeBaseUrl": EXCHANGE,
+                  "contractTerms": {"amount": "KUDOS:8",
+                                    "summary": "Biglietti del concerto",
+                                    "purse_expiration":
+                                        {"t_s": NOW + 3 * 86400}}}
+    elif op in ("checkPeerPullCredit", "initiatePeerPullCredit") and not (
+            args.get("restrictScope") or args.get("exchangeBaseUrl")):
+        # like wallet-core 1.x: it does not choose the exchange itself
+        return error(conn, rid, op, 7048, "either exchangeBaseUrl or "
+                     "restrictScope must be specified")
+    elif op == "checkPeerPullCredit":
+        raw = args["amount"]
+        value = float(raw.split(":")[1])
+        result = {"exchangeBaseUrl": EXCHANGE, "amountRaw": raw,
+                  "amountEffective": "KUDOS:%g" % (value - 0.01),
+                  "numCoins": 1}
+    elif op == "initiatePeerPullCredit":
+        terms = args["partialContractTerms"]
+        tid = "txn:peer-pull-credit:ASK%d" % (len(SENT) + 1)
+        value = float(terms["amount"].split(":")[1])
+        t = tx(tid, "peer-pull-credit", 0, "pending", terms["amount"],
+               "KUDOS:%g" % (value - 0.01), actions=["abort"])
+        t["info"] = {"summary": terms["summary"],
+                     "expiration": terms.get("purse_expiration")}
+        SENT[tid] = t
+        PURSE_POLLS[0] = 2
+        # newer wallet-cores leave the link out: it comes with the purse
+        result = {"transactionId": tid}
+        notify = True
     elif op in ("confirmPay", "confirmWithdrawal", "confirmPeerPushCredit",
+                "confirmPeerPullDebit",
                 "setExchangeTosAccepted", "abortTransaction",
                 "deleteTransaction", "startRefundQueryForUri", "addExchange"):
         result = {"type": "done"} if op == "confirmPay" else {}

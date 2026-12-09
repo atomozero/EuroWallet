@@ -79,6 +79,11 @@ private:
 									const JsonValue& result);
 			void				_HandleSendLink(const BMessage* message,
 									const JsonValue& transaction);
+			void				_ShowRequestWindow();
+			void				_HandleCheckRequest(const BMessage* context,
+									const JsonValue& result);
+			void				_HandlePreparePullDebit(
+									const JsonValue& result);
 			void				_ShowDepositWindow();
 			void				_HandleWireTypes(const BMessage* context,
 									const JsonValue& result);

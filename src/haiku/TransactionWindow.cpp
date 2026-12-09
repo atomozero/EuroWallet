@@ -17,6 +17,7 @@
 #include "DetailsView.h"
 #include "Formatting.h"
 #include "Payto.h"
+#include "ShareLinkWindow.h"
 #include "TextClipboard.h"
 #include "WalletMessages.h"
 
@@ -26,7 +27,7 @@
 
 
 static const uint32 kMsgCopyId = 'cpid';
-static const uint32 kMsgCopyLink = 'cpln';
+static const uint32 kMsgShowLink = 'shln';
 static const uint32 kMsgAbortClicked = 'abcl';
 static const uint32 kMsgDeleteClicked = 'dlcl';
 static const float kAmountFontScale = 1.6f;
@@ -73,12 +74,15 @@ TransactionWindow::TransactionWindow(const TransactionSummary& transaction,
 		details->AddRow(B_TRANSLATE("Exchange:"),
 			HostOf(transaction.exchangeBaseUrl).String());
 	}
-	// money sent that nobody has accepted yet: the link can still be
+	// money sent or asked for that is still waiting: the link can still be
 	// passed on
-	bool linkPending = transaction.type == "peer-push-debit"
-		&& !transaction.talerUri.empty() && transaction.stateMajor == "pending";
+	bool sending = transaction.type == "peer-push-debit";
+	bool asking = transaction.type == "peer-pull-credit";
+	bool linkPending = (sending || asking) && !transaction.talerUri.empty()
+		&& transaction.stateMajor == "pending";
 	if (linkPending && transaction.expiration > 0) {
-		details->AddRow(B_TRANSLATE("Returns if not accepted by:"),
+		details->AddRow(asking ? B_TRANSLATE("Can be paid until:")
+				: B_TRANSLATE("Returns if not accepted by:"),
 			FormatDateTime(static_cast<time_t>(transaction.expiration))
 				.String());
 	}
@@ -126,8 +130,8 @@ TransactionWindow::TransactionWindow(const TransactionSummary& transaction,
 		.Add(copyButton)
 	.End();
 	if (linkPending) {
-		buttons->AddView(new BButton("copy link", B_TRANSLATE("Copy link"),
-			new BMessage(kMsgCopyLink)));
+		buttons->AddView(new BButton("show link", B_TRANSLATE("Show link…"),
+			new BMessage(kMsgShowLink)));
 	}
 	buttons->AddItem(BSpaceLayoutItem::CreateGlue());
 
@@ -155,8 +159,13 @@ TransactionWindow::MessageReceived(BMessage* message)
 		case kMsgCopyId:
 			CopyTextToClipboard(fTransaction.transactionId.c_str());
 			break;
-		case kMsgCopyLink:
-			CopyTextToClipboard(fTransaction.talerUri.c_str());
+		case kMsgShowLink:
+			(new ShareLinkWindow(fTransaction.type == "peer-pull-credit"
+					? kShareRequest : kShareSentMoney,
+				FormatAmount(fTransaction.amountRaw).String(),
+				fTransaction.description.c_str(),
+				fTransaction.talerUri.c_str(),
+				static_cast<time_t>(fTransaction.expiration)))->Show();
 			break;
 		case kMsgAbortClicked:
 			_SendAction(kMsgAbortTransaction);

@@ -240,6 +240,36 @@ App::MessageReceived(BMessage* message)
 				_Reply(kRequestSendLink, message));
 			break;
 
+		case kMsgShowRequestWindow:
+			_ShowRequestWindow();
+			break;
+
+		case kMsgRequestMoney:
+		{
+			_SetStatus(B_TRANSLATE("Calculating the fees…"));
+			BMessage context(*message);
+			fClient.CheckPeerPullCredit(message->GetString("amount", ""),
+				message->GetString("scopeType", ""),
+				message->GetString("scopeUrl", ""),
+				_Reply(kRequestCheckRequest, &context));
+			break;
+		}
+
+		case kMsgConfirmRequest:
+			_SetStatus(B_TRANSLATE("Preparing the link…"));
+			fClient.InitiatePeerPullCredit(message->GetString("amount", ""),
+				message->GetString("summary", ""),
+				message->GetInt64("expiration", 0),
+				message->GetString("exchange", ""),
+				_Reply(kRequestInitiateRequest, message));
+			break;
+
+		case kMsgConfirmPeerPullDebit:
+			_SetStatus(B_TRANSLATE("Paying…"));
+			fClient.ConfirmPeerPullDebit(message->GetString("transactionId", ""),
+				_Reply(kRequestConfirmPullDebit));
+			break;
+
 		case kMsgShowDepositWindow:
 			_ShowDepositWindow();
 			break;
@@ -510,6 +540,11 @@ App::_OpenUri(const BString& text)
 			fClient.PreparePeerPushCredit(normalized,
 				_Reply(kRequestPreparePushCredit));
 			break;
+		case TALER_URI_PAY_PULL:
+			_SetStatus(B_TRANSLATE("Loading the payment request…"));
+			fClient.PreparePeerPullDebit(normalized,
+				_Reply(kRequestPreparePullDebit));
+			break;
 		case TALER_URI_REFUND:
 			_SetStatus(B_TRANSLATE("Requesting the refund…"));
 			fClient.StartRefundQueryForUri(normalized, _Reply(kRequestRefund));
@@ -596,10 +631,26 @@ App::_HandleResult(BMessage* message)
 			case kRequestConfirmWithdrawal:
 				_ShowError(B_TRANSLATE("Withdrawal"), message);
 				break;
+			case kRequestSendLink:
+				if (message->GetBool("asking", false)) {
+					_ShowError(B_TRANSLATE("Request money"), message);
+					_Refresh();
+					break;
+				}
+				// fall through
 			case kRequestCheckSend:
 			case kRequestInitiateSend:
-			case kRequestSendLink:
 				_ShowError(B_TRANSLATE("Send money"), message);
+				_Refresh();
+				break;
+			case kRequestCheckRequest:
+			case kRequestInitiateRequest:
+				_ShowError(B_TRANSLATE("Request money"), message);
+				_Refresh();
+				break;
+			case kRequestPreparePullDebit:
+			case kRequestConfirmPullDebit:
+				_ShowError(B_TRANSLATE("Payment request"), message);
 				_Refresh();
 				break;
 			case kRequestWireTypes:
@@ -686,7 +737,12 @@ App::_HandleResult(BMessage* message)
 			_SetStatus("");
 			_HandleCheckSend(message, result);
 			break;
+		case kRequestCheckRequest:
+			_SetStatus("");
+			_HandleCheckRequest(message, result);
+			break;
 		case kRequestInitiateSend:
+		case kRequestInitiateRequest:
 		{
 			// the link exists once the exchange has the money: wait for it
 			BMessage reload(*message);
@@ -697,6 +753,7 @@ App::_HandleResult(BMessage* message)
 			reload.AddString("transactionId",
 				result.Get("transactionId").AsString().c_str());
 			reload.AddInt32("attempt", 0);
+			reload.AddBool("asking", request == kRequestInitiateRequest);
 			fClient.GetTransactionById(result.Get("transactionId").AsString(),
 				_Reply(kRequestSendLink, &reload));
 			_Refresh();
@@ -737,6 +794,15 @@ App::_HandleResult(BMessage* message)
 			break;
 		case kRequestConfirmPushCredit:
 			_SetStatus(B_TRANSLATE("The money is being received."));
+			_Refresh();
+			break;
+
+		case kRequestPreparePullDebit:
+			_SetStatus("");
+			_HandlePreparePullDebit(result);
+			break;
+		case kRequestConfirmPullDebit:
+			_SetStatus(B_TRANSLATE("Payment sent."));
 			_Refresh();
 			break;
 
@@ -1238,21 +1304,154 @@ App::_HandleSendLink(const BMessage* message, const JsonValue& transaction)
 	}
 
 	_SetStatus("");
+	bool asking = message->GetBool("asking", false);
 	if (summary.talerUri.empty()) {
-		_ShowInfo(B_TRANSLATE("Send money"),
-			B_TRANSLATE("The exchange did not prepare the link. The "
-				"transaction's status in the history tells what happened; "
-				"if it failed, the money comes back to this wallet."));
+		if (asking) {
+			_ShowInfo(B_TRANSLATE("Request money"),
+				B_TRANSLATE("The exchange did not prepare the link. The "
+					"transaction's status in the history tells what "
+					"happened."));
+		} else {
+			_ShowInfo(B_TRANSLATE("Send money"),
+				B_TRANSLATE("The exchange did not prepare the link. The "
+					"transaction's status in the history tells what happened; "
+					"if it failed, the money comes back to this wallet."));
+		}
 		_Refresh();
 		return;
 	}
 
 	time_t expiration = static_cast<time_t>(summary.expiration > 0
 		? summary.expiration : message->GetInt64("expiration", 0));
-	(new ShareLinkWindow(FormatAmount(summary.amountRaw).String(),
+	(new ShareLinkWindow(asking ? kShareRequest : kShareSentMoney,
+		FormatAmount(summary.amountRaw).String(),
 		summary.description.c_str(), summary.talerUri.c_str(),
 		expiration))->Show();
 	_Refresh();
+}
+
+
+// #pragma mark - asking for money
+
+
+void
+App::_ShowRequestWindow()
+{
+	if (!fReady) {
+		_ShowInfo(B_TRANSLATE("EuroWallet"),
+			B_TRANSLATE("EuroWallet is not connected to the wallet service. "
+				"Wait until it is connected, then try again."));
+		return;
+	}
+	// any currency the wallet has an exchange for, funded or not
+	if (fBalances.empty()) {
+		_ShowInfo(B_TRANSLATE("Request money"),
+			B_TRANSLATE("This wallet does not know an exchange yet. Withdraw "
+				"some money from your bank first: the exchange that issues it "
+				"is then used for requests too."));
+		return;
+	}
+	(new SendWindow(BMessenger(this), fBalances, kRequestMoneyMode))->Show();
+}
+
+
+void
+App::_HandleCheckRequest(const BMessage* context, const JsonValue& result)
+{
+	std::string raw = result.Get("amountRaw").AsString();
+	std::string effective = result.Get("amountEffective").AsString();
+	if (raw.empty())
+		raw = context->GetString("amount", "");
+	if (effective.empty())
+		effective = raw;
+
+	int64 expiration = static_cast<int64>(time(NULL))
+		+ context->GetInt32("days", 3) * kSecondsPerDay;
+
+	BMessage confirm(kMsgConfirmRequest);
+	confirm.AddString("amount", raw.c_str());
+	confirm.AddString("exchange",
+		result.Get("exchangeBaseUrl").AsString().c_str());
+	confirm.AddString("summary", context->GetString("summary", ""));
+	confirm.AddInt64("expiration", expiration);
+	BMessage cancel(kMsgFlowCancelled);
+
+	ConfirmWindow* window = new ConfirmWindow(B_TRANSLATE("Request money"),
+		B_TRANSLATE("Confirm the request"),
+		B_TRANSLATE("The exchange keeps the request open until it is paid or "
+			"it expires."),
+		BMessenger(this), confirm, cancel);
+	DetailsView* details = window->Details();
+	details->AddRow(B_TRANSLATE("Purpose:"), context->GetString("summary", ""));
+	details->AddRow(B_TRANSLATE("Can be paid until:"),
+		FormatDateTime(static_cast<time_t>(expiration)).String());
+	BString exchange = HostOf(result.Get("exchangeBaseUrl").AsString());
+	if (!exchange.IsEmpty())
+		details->AddRow(B_TRANSLATE("Exchange:"), exchange.String());
+	details->AddSeparator();
+	details->AddRow(B_TRANSLATE("The payer pays:"),
+		FormatAmountString(raw).String());
+	BString fees = FeesBetween(raw, effective);
+	if (!fees.IsEmpty())
+		details->AddRow(B_TRANSLATE("Fees:"), fees.String());
+	details->AddTotalRow(B_TRANSLATE("You receive:"),
+		FormatAmountString(effective).String());
+
+	BString button(B_TRANSLATE("Request %amount%"));
+	button.ReplaceFirst("%amount%", FormatAmountString(raw));
+	window->SetConfirmLabel(button.String());
+	window->SetNote(B_TRANSLATE("Next you get a link to pass on to the "
+		"payer."));
+	window->Go();
+}
+
+
+void
+App::_HandlePreparePullDebit(const JsonValue& result)
+{
+	std::string raw = result.Get("amountRaw").AsString();
+	std::string effective = result.Get("amountEffective").AsString();
+	if (raw.empty())
+		raw = result.Get("amount").AsString();
+	if (effective.empty())
+		effective = raw;
+	const JsonValue& terms = result.Get("contractTerms");
+	BString summary(terms.Get("summary").AsString().c_str());
+	BString transactionId(result.Get("transactionId").AsString().c_str());
+	int64 expiration = terms.Get("purse_expiration").Get("t_s").AsInt(0);
+
+	BMessage confirm(kMsgConfirmPeerPullDebit);
+	confirm.AddString("transactionId", transactionId);
+	BMessage cancel(kMsgCancelTransaction);
+	cancel.AddString("transactionId", transactionId);
+
+	ConfirmWindow* window = new ConfirmWindow(B_TRANSLATE("Payment request"),
+		B_TRANSLATE("Pay a request"),
+		B_TRANSLATE("Someone asks you for money. It is paid from this wallet "
+			"once you confirm."),
+		BMessenger(this), confirm, cancel);
+	DetailsView* details = window->Details();
+	if (!summary.IsEmpty())
+		details->AddRow(B_TRANSLATE("Purpose:"), summary.String());
+	if (expiration > 0) {
+		details->AddRow(B_TRANSLATE("Can be paid until:"),
+			FormatDateTime(static_cast<time_t>(expiration)).String());
+	}
+	details->AddRow(B_TRANSLATE("Exchange:"),
+		HostOf(result.Get("exchangeBaseUrl").AsString()).String());
+	details->AddSeparator();
+	details->AddRow(B_TRANSLATE("Requested:"),
+		FormatAmountString(raw).String());
+	BString fees = FeesBetween(effective, raw);
+	if (!fees.IsEmpty())
+		details->AddRow(B_TRANSLATE("Fees:"), fees.String());
+	details->AddTotalRow(B_TRANSLATE("Total:"),
+		FormatAmountString(effective).String());
+
+	BString button(B_TRANSLATE("Pay %amount%"));
+	button.ReplaceFirst("%amount%", FormatAmountString(effective));
+	window->SetConfirmLabel(button.String());
+	window->Go();
 }
 
 
