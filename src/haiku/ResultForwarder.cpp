@@ -34,6 +34,9 @@ ForwardResult(const BMessenger& target, const BMessage& context)
 		else {
 			message.AddInt64("code", result.errorCode);
 			message.AddString("hint", result.errorHint.c_str());
+			// a failed import that kept the wallet's old contents
+			if (result.error.Get("sourceDatabaseRetained").AsBool(false))
+				message.AddBool("sourceDatabaseRetained", true);
 		}
 		Deliver(target, message);
 	};

@@ -686,7 +686,8 @@ App::_Reply(int32 request, const BMessage* context)
 	// A context is often the result message of the previous step: drop its
 	// result fields, or GetBool("ok") and friends would read the old ones.
 	static const char* kResultFields[] = {
-		"request", "ok", "result", "code", "hint", "which"
+		"request", "ok", "result", "code", "hint", "which",
+		"sourceDatabaseRetained"
 	};
 	for (size_t i = 0; i < sizeof(kResultFields) / sizeof(kResultFields[0]); i++)
 		message.RemoveName(kResultFields[i]);
@@ -771,7 +772,6 @@ App::_HandleResult(BMessage* message)
 					break;
 				}
 				// fall through
-			case kRequestExchanges:
 			case kRequestAddExchangeUrl:
 			case kRequestExchangeTos:
 			case kRequestAcceptExchangeTos:
@@ -781,14 +781,21 @@ App::_HandleResult(BMessage* message)
 			case kRequestCheckRefund:
 				_ShowError(B_TRANSLATE("Refund"), message);
 				break;
+			case kRequestExchanges:
+				// refreshed after every change: an alert each time would
+				// never end; the window keeps the list it has
+				break;
 			case kRequestExportDb:
 				_ShowError(B_TRANSLATE("Back up the wallet"), message);
 				break;
 			case kRequestImportDb:
 				_ShowError(B_TRANSLATE("Restore the wallet"), message,
-					B_TRANSLATE("The wallet service could not restore the "
-						"backup. The balance and the history show what this "
-						"wallet holds now."));
+					message->GetBool("sourceDatabaseRetained", false)
+						? B_TRANSLATE("The wallet service could not restore "
+							"the backup. This wallet was not changed.")
+						: B_TRANSLATE("The wallet service could not restore "
+							"the backup. The balance and the history show "
+							"what this wallet holds now."));
 				_Refresh();
 				break;
 			case kRequestWireTypes:

@@ -1,4 +1,4 @@
-1	Italian	application/x-vnd.EuroWallet	2759169434
+1	Italian	application/x-vnd.EuroWallet	3521445627
 Show link…	TransactionWindow		Mostra link…
 IBAN:	DepositWindow		IBAN:
 Link:	ShareLinkWindow		Link:
@@ -205,8 +205,8 @@ Currency	ExchangesWindow		Valuta
 Starting the transfer…	App		Avvio del bonifico…
 Date:	TransactionWindow		Data:
 The server could not be reached. Check your internet connection and try again.	Formatting		Impossibile raggiungere il server. Controlla la connessione a Internet e riprova.
-You receive:	App		Ricevi:
 The link will be opened once the wallet service is connected.	App		Il link verrà aperto appena il servizio wallet sarà connesso.
+You receive:	App		Ricevi:
 Purpose:	ShareLinkWindow		Causale:
 About EuroWallet…	MainWindow		Informazioni su EuroWallet…
 Transaction	MainWindow		Transazione
@@ -221,6 +221,7 @@ Status	ExchangesWindow		Stato
 Out of date	ExchangesWindow		Non aggiornato
 Exchange:	App		Exchange:
 Close	ShareLinkWindow		Chiudi
+The wallet service could not restore the backup. This wallet was not changed.	App		Il servizio wallet non è riuscito a ripristinare il backup. Questo portafoglio non è stato modificato.
 The account receives:	App		Arrivano sul conto:
 Refresh	MainWindow		Aggiorna
 Cancelling the transaction…	App		Annullamento della transazione…
@@ -237,8 +238,8 @@ Exchanges	ExchangesWindow		Exchange
 The exchange makes the bank transfer; it can take a few days to reach the account.	App		Il bonifico lo esegue l'exchange; possono servire alcuni giorni perché arrivi sul conto.
 Suspended	ExchangesWindow		Sospesa
 In progress	Formatting		In corso
-Restoring the wallet…	App		Ripristino del portafoglio…
 Expired coins	Formatting		Monete scadute
+Restoring the wallet…	App		Ripristino del portafoglio…
 Accept %amount%	App		Accetta %amount%
 Connected to the wallet service (version %version%)	App		Connesso al servizio wallet (versione %version%)
 Failed	Formatting		Non riuscita

@@ -1,4 +1,4 @@
-1	English	application/x-vnd.EuroWallet	2759169434
+1	English	application/x-vnd.EuroWallet	3521445627
 Show link…	TransactionWindow		Show link…
 IBAN:	DepositWindow		IBAN:
 Link:	ShareLinkWindow		Link:
@@ -205,8 +205,8 @@ Currency	ExchangesWindow		Currency
 Starting the transfer…	App		Starting the transfer…
 Date:	TransactionWindow		Date:
 The server could not be reached. Check your internet connection and try again.	Formatting		The server could not be reached. Check your internet connection and try again.
-You receive:	App		You receive:
 The link will be opened once the wallet service is connected.	App		The link will be opened once the wallet service is connected.
+You receive:	App		You receive:
 Purpose:	ShareLinkWindow		Purpose:
 About EuroWallet…	MainWindow		About EuroWallet…
 Transaction	MainWindow		Transaction
@@ -221,6 +221,7 @@ Status	ExchangesWindow		Status
 Out of date	ExchangesWindow		Out of date
 Exchange:	App		Exchange:
 Close	ShareLinkWindow		Close
+The wallet service could not restore the backup. This wallet was not changed.	App		The wallet service could not restore the backup. This wallet was not changed.
 The account receives:	App		The account receives:
 Refresh	MainWindow		Refresh
 Cancelling the transaction…	App		Cancelling the transaction…
@@ -237,8 +238,8 @@ Exchanges	ExchangesWindow		Exchanges
 The exchange makes the bank transfer; it can take a few days to reach the account.	App		The exchange makes the bank transfer; it can take a few days to reach the account.
 Suspended	ExchangesWindow		Suspended
 In progress	Formatting		In progress
-Restoring the wallet…	App		Restoring the wallet…
 Expired coins	Formatting		Expired coins
+Restoring the wallet…	App		Restoring the wallet…
 Accept %amount%	App		Accept %amount%
 Connected to the wallet service (version %version%)	App		Connected to the wallet service (version %version%)
 Failed	Formatting		Failed

@@ -60,9 +60,13 @@ Funzioni dell'interfaccia:
   salva una copia del suo database (`.sqlite3`) dove si sceglie. Il file
   contiene le monete, quindi va custodito come il denaro;
   **ripristino** da un backup, dopo un avviso. Con wallet-core 1.6.52-187
-  il backup funziona, mentre l'importazione fallisce dentro wallet-core
-  (`FOREIGN KEY constraint failed`) anche da riga di comando e anche in
-  un wallet vuoto; il wallet resta com'era e EuroWallet lo dice;
+  il backup è valido (aperto come database del wallet mostra saldo e
+  storico al momento del backup), ma l'importazione fallisce dentro
+  wallet-core (`FOREIGN KEY constraint failed`), anche da riga di comando,
+  anche in un wallet vuoto e anche con un backup JSON: wallet-core lascia
+  il portafoglio com'era e EuroWallet lo dice. Finché non è corretto, per
+  ripristinare si avvia il servizio wallet su una copia del file di backup
+  (`taler-wallet-cli --wallet-db=<copia> advanced serve …`);
 - **codice QR** per i link di invio e di richiesta, da inquadrare con un
   wallet GNU Taler sul telefono;
 - **bonifico sul conto**: l'exchange riconverte le monete e le trasferisce
