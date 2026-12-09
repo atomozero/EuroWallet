@@ -1,6 +1,6 @@
 /*
  * Copyright 2026, Andrea Bernardi.
- * Copyright 2026, EuroWallet contributors. All rights reserved.
+ * Copyright 2026, SkeiWallet contributors. All rights reserved.
  * Distributed under the terms of the MIT License.
  */
 
@@ -272,7 +272,7 @@ ErrorExplanation(int64 code)
 {
 	switch (code) {
 		case kTransportErrorCode:
-			return B_TRANSLATE("EuroWallet lost the connection to the wallet "
+			return B_TRANSLATE("SkeiWallet lost the connection to the wallet "
 				"service.");
 		case kErrorNetworkError:
 		case kErrorUnexpectedRequestError:

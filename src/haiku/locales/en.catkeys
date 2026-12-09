@@ -1,4 +1,4 @@
-1	English	application/x-vnd.EuroWallet	1296379650
+1	English	application/x-vnd.SkeiWallet	1764138705
 Show link…	TransactionWindow		Show link…
 IBAN:	DepositWindow		IBAN:
 Link:	ShareLinkWindow		Link:
@@ -37,6 +37,7 @@ Amount:	TransactionWindow		Amount:
 Send this link to the person who should pay, for example by e-mail or in a chat. They pay it with a GNU Taler wallet and the money arrives in this wallet.	ShareLinkWindow		Send this link to the person who should pay, for example by e-mail or in a chat. They pay it with a GNU Taler wallet and the money arrives in this wallet.
 Pay a request	App		Pay a request
 Amount:	DepositWindow		Amount:
+Exchanges issue the coins in this wallet and change them back into money. SkeiWallet adds one by itself when you withdraw from a bank; here you can add one by its address, read its terms of service or remove it.	ExchangesWindow		Exchanges issue the coins in this wallet and change them back into money. SkeiWallet adds one by itself when you withdraw from a bank; here you can add one by its address, read its terms of service or remove it.
 Send this link to the recipient, for example by e-mail or in a chat. Whoever opens it first with a GNU Taler wallet receives the money, so share it only with them.	ShareLinkWindow		Send this link to the recipient, for example by e-mail or in a chat. Whoever opens it first with a GNU Taler wallet receives the money, so share it only with them.
 To account:	TransactionWindow		To account:
 Cancel	OpenUriWindow		Cancel
@@ -51,13 +52,11 @@ Charged:	TransactionWindow		Charged:
 Enter the amount to withdraw, for example 50.	WithdrawWindow		Enter the amount to withdraw, for example 50.
 Close	ExchangesWindow		Close
 Someone asks you for money. It is paid from this wallet once you confirm.	App		Someone asks you for money. It is paid from this wallet once you confirm.
-Exchanges issue the coins in this wallet and change them back into money. EuroWallet adds one by itself when you withdraw from a bank; here you can add one by its address, read its terms of service or remove it.	ExchangesWindow		Exchanges issue the coins in this wallet and change them back into money. EuroWallet adds one by itself when you withdraw from a bank; here you can add one by its address, read its terms of service or remove it.
 Merchant:	TransactionWindow		Merchant:
 The amount is more than the money available.	DepositWindow		The amount is more than the money available.
 The server sent an answer that could not be understood. Please try again later.	Formatting		The server sent an answer that could not be understood. Please try again later.
 Transaction ID:	TransactionWindow		Transaction ID:
 Cancel	WithdrawWindow		Cancel
-Your coins are kept by the GNU Taler wallet service, which EuroWallet could not reach.	MainWindow		Your coins are kept by the GNU Taler wallet service, which EuroWallet could not reach.
 Saving the backup…	App		Saving the backup…
 This order has already been taken by another wallet.	Formatting		This order has already been taken by another wallet.
 To withdraw by bank transfer, first add an exchange in Wallet ▸ Exchanges.	App		To withdraw by bank transfer, first add an exchange in Wallet ▸ Exchanges.
@@ -65,22 +64,19 @@ Reconnect	MainWindow		Reconnect
 Terms of service	App		Terms of service
 Bank transfer	BankTransferWindow		Bank transfer
 Enter a purpose: the payer sees it before paying.	SendWindow		Enter a purpose: the payer sees it before paying.
-EuroWallet prepares a link for the money. You pass it on to the recipient, who accepts it with a GNU Taler wallet. If nobody accepts it in time, the money comes back to you.	SendWindow		EuroWallet prepares a link for the money. You pass it on to the recipient, who accepts it with a GNU Taler wallet. If nobody accepts it in time, the money comes back to you.
 Not accepted yet	ExchangesWindow		Not accepted yet
 The merchant was asked about refunds.	App		The merchant was asked about refunds.
 Starting the wallet service…	App		Starting the wallet service…
 No transactions yet	MainWindow		No transactions yet
-EuroWallet	App		EuroWallet
 If nobody accepts it by %date%, the money comes back to this wallet. Until then you can find the link again in the transaction's details.	ShareLinkWindow		If nobody accepts it by %date%, the money comes back to this wallet. Until then you can find the link again in the transaction's details.
-Remove %exchange% from this wallet?\n\nEuroWallet adds it again when you withdraw from a bank that uses it.	ExchangesWindow		Remove %exchange% from this wallet?\n\nEuroWallet adds it again when you withdraw from a bank that uses it.
 Until the money arrives, these details are also in the transaction.	BankTransferWindow		Until the money arrives, these details are also in the transaction.
 Open Taler link from clipboard	MainWindow		Open Taler link from clipboard
 Paying…	App		Paying…
 Cancelled	Formatting		Cancelled
-EuroWallet keeps no money itself: the coins are held by the GNU Taler wallet service, taler-wallet-cli.	App		EuroWallet keeps no money itself: the coins are held by the GNU Taler wallet service, taler-wallet-cli.
 Not connected: this balance may be out of date.	MainWindow		Not connected: this balance may be out of date.
 The wallet service does not answer	App		The wallet service does not answer
 Unreachable	ExchangesWindow		Unreachable
+SkeiWallet lost the connection to the wallet service.	Formatting		SkeiWallet lost the connection to the wallet service.
 Exchanges	App		Exchanges
 Description:	TransactionWindow		Description:
 Withdrawal	App		Withdrawal
@@ -93,19 +89,18 @@ Transfer started.	App		Transfer started.
 Connection lost, reconnecting…	App		Connection lost, reconnecting…
 Wallet restored.	App		Wallet restored.
 Withdraw %amount%	App		Withdraw %amount%
+The GNU Taler wallet service keeps your coins; SkeiWallet starts it for you.	App		The GNU Taler wallet service keeps your coins; SkeiWallet starts it for you.
 Restore	App		Restore
-EuroWallet	System name		EuroWallet
 Returns if not accepted by:	App		Returns if not accepted by:
+SkeiWallet	App		SkeiWallet
 Payment	App		Payment
 Account:	DepositWindow		Account:
 Close	TransactionWindow		Close
 Loading the order…	App		Loading the order…
 Make a bank transfer from your account with these details. The coins arrive in this wallet once the exchange has received the money, usually within one or two working days.	BankTransferWindow		Make a bank transfer from your account with these details. The coins arrive in this wallet once the exchange has received the money, usually within one or two working days.
 Merchant:	App		Merchant:
-This kind of Taler link is not supported by this version of EuroWallet.	App		This kind of Taler link is not supported by this version of EuroWallet.
 Waiting for the recipient	Formatting		Waiting for the recipient
 Refund	App		Refund
-EuroWallet lost the connection to the wallet service.	Formatting		EuroWallet lost the connection to the wallet service.
 Fees:	App		Fees:
 Restore the wallet from %file%?\n\nThe coins and the history in this wallet are replaced by those in the backup. Money received since the backup was made is lost, unless it is also in the backup.	App		Restore the wallet from %file%?\n\nThe coins and the history in this wallet are replaced by those in the backup. Money received since the backup was made is lost, unless it is also in the backup.
 Choose the amount on your bank's website first, then open the link again.	App		Choose the amount on your bank's website first, then open the link again.
@@ -113,6 +108,7 @@ Bank:	DepositWindow		Bank:
 Distributed under the terms of the MIT License.	App		Distributed under the terms of the MIT License.
 Next you get the details for the bank transfer.	App		Next you get the details for the bank transfer.
 Remove and delete	App		Remove and delete
+Your coins are kept by the GNU Taler wallet service, which SkeiWallet could not reach.	MainWindow		Your coins are kept by the GNU Taler wallet service, which SkeiWallet could not reach.
 Accept	App		Accept
 Built-in wallet ready (version %version%)	App		Built-in wallet ready (version %version%)
 Send money	SendWindow		Send money
@@ -120,7 +116,6 @@ Send %amount%	App		Send %amount%
 The exchange %exchange% has no terms of service.	App		The exchange %exchange% has no terms of service.
 To add money, start a withdrawal on your bank's website and open the Taler link it gives you, or choose Wallet ▸ Withdraw by bank transfer.	MainWindow		To add money, start a withdrawal on your bank's website and open the Taler link it gives you, or choose Wallet ▸ Withdraw by bank transfer.
 Cancel	ConfirmWindow		Cancel
-The GNU Taler wallet service keeps your coins; EuroWallet starts it for you.	App		The GNU Taler wallet service keeps your coins; EuroWallet starts it for you.
 Requested:	App		Requested:
 Recovery	Formatting		Recovery
 Withdraw from your bank	App		Withdraw from your bank
@@ -185,7 +180,6 @@ Details are in the log file %path%.	App		Details are in the log file %path%.
 Account holder:	App		Account holder:
 Available	ExchangesWindow		Available
 Updated at %time%	MainWindow		Updated at %time%
-A wallet for GNU Taler, the payment system that keeps buyers private and makes sellers accountable.\n\nEuroWallet is the user interface: the coins are kept and signed by the GNU Taler wallet service running on this computer.\n\nEuroWallet is not the digital euro and is not affiliated with the European Central Bank.	App		A wallet for GNU Taler, the payment system that keeps buyers private and makes sellers accountable.\n\nEuroWallet is the user interface: the coins are kept and signed by the GNU Taler wallet service running on this computer.\n\nEuroWallet is not the digital euro and is not affiliated with the European Central Bank.
 Click Reconnect to try again.	App		Click Reconnect to try again.
 Date	MainWindow		Date
 Waiting for the payer	Formatting		Waiting for the payer
@@ -193,13 +187,13 @@ Check for a refund	TransactionWindow		Check for a refund
 Back up the wallet	App		Back up the wallet
 Reconnecting to the wallet service…	App		Reconnecting to the wallet service…
 Add	ExchangesWindow		Add
+SkeiWallet prepares a link that asks for the money. You pass it on to the payer, who pays it with a GNU Taler wallet. If nobody pays it in time, the request expires.	SendWindow		SkeiWallet prepares a link that asks for the money. You pass it on to the payer, who pays it with a GNU Taler wallet. If nobody pays it in time, the request expires.
 The money is paid from the coins in this wallet. The merchant does not learn who you are.	App		The money is paid from the coins in this wallet. The merchant does not learn who you are.
 %merchant% asks you to pay for this order. Please check the details before you confirm.	App		%merchant% asks you to pay for this order. Please check the details before you confirm.
 The wallet service is not installed	App		The wallet service is not installed
 Next you transfer the amount from your bank account to the exchange, which then issues the coins to this wallet.	App		Next you transfer the amount from your bank account to the exchange, which then issues the coins to this wallet.
 OK	App		OK
 Back up the wallet…	MainWindow		Back up the wallet…
-EuroWallet is not connected to the wallet service. Wait until it is connected, then try again.	App		EuroWallet is not connected to the wallet service. Wait until it is connected, then try again.
 Delete…	TransactionWindow		Delete…
 Confirm at your bank	Formatting		Confirm at your bank
 This wallet still holds %amount% issued by %exchange%.\n\nRemoving the exchange deletes these coins and its transactions from this wallet: the money is lost. Transfer it to a bank account first if you want to keep it.	App		This wallet still holds %amount% issued by %exchange%.\n\nRemoving the exchange deletes these coins and its transactions from this wallet: the money is lost. Transfer it to a bank account first if you want to keep it.
@@ -216,18 +210,21 @@ The connection to the wallet service was lost.	App		The connection to the wallet
 On a slow computer this can take a minute.	App		On a slow computer this can take a minute.
 The merchant	App		The merchant
 Calculating the fees…	App		Calculating the fees…
+SkeiWallet is not connected to the wallet service. Wait until it is connected, then try again.	App		SkeiWallet is not connected to the wallet service. Wait until it is connected, then try again.
 Details:	App		Details:
 Subject:	BankTransferWindow		Subject:
 Bank transfer	Formatting		Bank transfer
 You transfer money from your bank account to an exchange, which then issues the corresponding coins to this wallet. This works with any bank; if your bank offers GNU Taler, starting the withdrawal on its website is quicker.	WithdrawWindow		You transfer money from your bank account to an exchange, which then issues the corresponding coins to this wallet. This works with any bank; if your bank offers GNU Taler, starting the withdrawal on its website is quicker.
 Currency	ExchangesWindow		Currency
+This kind of Taler link is not supported by this version of SkeiWallet.	App		This kind of Taler link is not supported by this version of SkeiWallet.
 Starting the transfer…	App		Starting the transfer…
 Date:	TransactionWindow		Date:
 The server could not be reached. Check your internet connection and try again.	Formatting		The server could not be reached. Check your internet connection and try again.
 The link will be opened once the wallet service is connected.	App		The link will be opened once the wallet service is connected.
 You receive:	App		You receive:
 Purpose:	ShareLinkWindow		Purpose:
-About EuroWallet…	MainWindow		About EuroWallet…
+About SkeiWallet…	MainWindow		About SkeiWallet…
+A wallet for GNU Taler, the payment system that keeps buyers private and makes sellers accountable.\n\nSkeiWallet is the user interface: the coins are kept and signed by the GNU Taler wallet service running on this computer.\n\nSkeiWallet is not the digital euro and is not affiliated with the European Central Bank.	App		A wallet for GNU Taler, the payment system that keeps buyers private and makes sellers accountable.\n\nSkeiWallet is the user interface: the coins are kept and signed by the GNU Taler wallet service running on this computer.\n\nSkeiWallet is not the digital euro and is not affiliated with the European Central Bank.
 Transaction	MainWindow		Transaction
 Connecting to the wallet service…	MainWindow		Connecting to the wallet service…
 Bank transfer fee:	App		Bank transfer fee:
@@ -284,8 +281,10 @@ Confirm sending	App		Confirm sending
 Payment	Formatting		Payment
 To account:	App		To account:
 Enter the account name, as shown by the bank.	DepositWindow		Enter the account name, as shown by the bank.
+SkeiWallet keeps no money itself: the coins are held by the GNU Taler wallet service, taler-wallet-cli.	App		SkeiWallet keeps no money itself: the coins are held by the GNU Taler wallet service, taler-wallet-cli.
 Withdraw by bank transfer	WithdrawWindow		Withdraw by bank transfer
 Account:	BankTransferWindow		Account:
+Remove %exchange% from this wallet?\n\nSkeiWallet adds it again when you withdraw from a bank that uses it.	ExchangesWindow		Remove %exchange% from this wallet?\n\nSkeiWallet adds it again when you withdraw from a bank that uses it.
 Accepting the money…	App		Accepting the money…
 Someone sent you money. It is added to this wallet once you accept it.	App		Someone sent you money. It is added to this wallet once you accept it.
 Copy	BankTransferWindow		Copy
@@ -309,6 +308,7 @@ The exchange of this money cannot transfer it to a bank account.	App		The exchan
 Coin renewal	Formatting		Coin renewal
 Delete transaction	App		Delete transaction
 Terms of service…	ExchangesWindow		Terms of service…
+SkeiWallet prepares a link for the money. You pass it on to the recipient, who accepts it with a GNU Taler wallet. If nobody accepts it in time, the money comes back to you.	SendWindow		SkeiWallet prepares a link for the money. You pass it on to the recipient, who accepts it with a GNU Taler wallet. If nobody accepts it in time, the money comes back to you.
 Fees:	TransactionWindow		Fees:
 Recipient gets:	App		Recipient gets:
 Exchange	ExchangesWindow		Exchange
@@ -336,7 +336,6 @@ Asking the merchant about refunds…	App		Asking the merchant about refunds…
 Restore from a backup…	MainWindow		Restore from a backup…
 Send money	ShareLinkWindow		Send money
 1 week	SendWindow		1 week
-EuroWallet prepares a link that asks for the money. You pass it on to the payer, who pays it with a GNU Taler wallet. If nobody pays it in time, the request expires.	SendWindow		EuroWallet prepares a link that asks for the money. You pass it on to the payer, who pays it with a GNU Taler wallet. If nobody pays it in time, the request expires.
 The exchange may keep a small fee: the amount credited is shown in the transaction once it is complete.	App		The exchange may keep a small fee: the amount credited is shown in the transaction once it is complete.
 Purpose:	SendWindow		Purpose:
 Terms of service	TosWindow		Terms of service
@@ -344,5 +343,6 @@ Not connected to the wallet service	MainWindow		Not connected to the wallet serv
 Waiting for the bank transfer	Formatting		Waiting for the bank transfer
 Remove…	ExchangesWindow		Remove…
 Money received	App		Money received
+SkeiWallet	System name		SkeiWallet
 Status:	TransactionWindow		Status:
 The wallet service could not restore the backup. The balance and the history show what this wallet holds now.	App		The wallet service could not restore the backup. The balance and the history show what this wallet holds now.

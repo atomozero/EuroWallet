@@ -1,6 +1,6 @@
 /*
  * Copyright 2026, Andrea Bernardi.
- * Copyright 2026, EuroWallet contributors. All rights reserved.
+ * Copyright 2026, SkeiWallet contributors. All rights reserved.
  * Distributed under the terms of the MIT License.
  */
 
@@ -102,7 +102,7 @@ ExchangesWindow::ExchangesWindow(const BMessenger& target)
 	heading->SetFont(&font);
 
 	BView* intro = CreateWrappedText(B_TRANSLATE("Exchanges issue the coins "
-		"in this wallet and change them back into money. EuroWallet adds one "
+		"in this wallet and change them back into money. SkeiWallet adds one "
 		"by itself when you withdraw from a bank; here you can add one by "
 		"its address, read its terms of service or remove it."),
 		kTextWidth, false);
@@ -210,7 +210,7 @@ ExchangesWindow::MessageReceived(BMessage* message)
 			if (exchange == NULL)
 				break;
 			BString text(B_TRANSLATE("Remove %exchange% from this wallet?\n\n"
-				"EuroWallet adds it again when you withdraw from a bank that "
+				"SkeiWallet adds it again when you withdraw from a bank that "
 				"uses it."));
 			text.ReplaceFirst("%exchange%", HostOf(exchange->baseUrl));
 			BAlert* alert = new BAlert(B_TRANSLATE("Remove exchange"),

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # Copyright 2026, Andrea Bernardi.
-# Copyright 2026, EuroWallet contributors. All rights reserved.
+# Copyright 2026, SkeiWallet contributors. All rights reserved.
 # Distributed under the terms of the MIT License.
-"""Generates the EuroWallet application icon.
+"""Generates the SkeiWallet application icon.
 
 The icon is described here as shapes (paths, styles) and encoded as HVIF,
 Haiku's vector icon format, into src/haiku/Icon.rdef. A PNG preview is
@@ -205,7 +205,7 @@ def write_rdef(path, data):
     with open(path, "w") as f:
         f.write("/*\n"
                 " * Copyright 2026, Andrea Bernardi.\n"
-                " * Copyright 2026, EuroWallet contributors. "
+                " * Copyright 2026, SkeiWallet contributors. "
                 "All rights reserved.\n"
                 " * Distributed under the terms of the MIT License.\n"
                 " *\n"

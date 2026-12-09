@@ -1,6 +1,6 @@
 /*
  * Copyright 2026, Andrea Bernardi.
- * Copyright 2026, EuroWallet contributors. All rights reserved.
+ * Copyright 2026, SkeiWallet contributors. All rights reserved.
  * Distributed under the terms of the MIT License.
  */
 #ifndef WALLET_MESSAGES_H
@@ -10,7 +10,7 @@
 #include <SupportDefs.h>
 
 
-static const char* const kAppSignature = "application/x-vnd.EuroWallet";
+static const char* const kAppSignature = "application/x-vnd.SkeiWallet";
 
 
 enum {
@@ -95,7 +95,7 @@ enum {
 	kMsgTransactionsUpdated		= 'tupd',
 		// "result" string: getTransactionsV2 JSON result
 	kMsgSetStatus				= 'stat',
-		// "text" string: what EuroWallet is doing right now, or empty
+		// "text" string: what SkeiWallet is doing right now, or empty
 	kMsgSetConnection			= 'scon',
 		// "state" int32 (connection_state), "text" string; optional
 		// "noticeTitle", "noticeText", "noticeHint": what the window shows

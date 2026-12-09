@@ -1,11 +1,11 @@
 /*
  * Copyright 2026, Andrea Bernardi.
- * Copyright 2026, EuroWallet contributors. All rights reserved.
+ * Copyright 2026, SkeiWallet contributors. All rights reserved.
  * Distributed under the terms of the MIT License.
  */
 
 
-resource app_signature "application/x-vnd.EuroWallet";
+resource app_signature "application/x-vnd.SkeiWallet";
 
 resource app_flags B_SINGLE_LAUNCH;
 
@@ -17,8 +17,8 @@ resource app_version {
 	variety = B_APPV_DEVELOPMENT,
 	internal = 0,
 
-	short_info = "EuroWallet",
-	long_info = "EuroWallet 0.1 – GNU Taler wallet for Haiku and RenkuOS"
+	short_info = "SkeiWallet",
+	long_info = "SkeiWallet 0.1 – GNU Taler wallet for Haiku and RenkuOS"
 };
 
 // taler:// links: Haiku hands a URL with scheme X to the application that

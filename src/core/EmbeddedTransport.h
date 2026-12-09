@@ -1,6 +1,6 @@
 /*
  * Copyright 2026, Andrea Bernardi.
- * Copyright 2026, EuroWallet contributors. All rights reserved.
+ * Copyright 2026, SkeiWallet contributors. All rights reserved.
  * Distributed under the terms of the MIT License.
  */
 #ifndef EMBEDDED_TRANSPORT_H
@@ -23,7 +23,7 @@ struct TALER_WALLET_Instance;
 // keeping the coins in the SQLite database at databasePath: the default
 // one of taler-wallet-cli is ~/.talerwalletdb.sqlite3. No other
 // wallet-core may use that database at the same time.
-// This source file is MIT like the rest of EuroWallet. libtalerwalletcore
+// This source file is MIT like the rest of SkeiWallet. libtalerwalletcore
 // is AGPL-3.0-or-later and is not part of this repository: a binary built
 // with EW_WITH_EMBEDDED links it and must be distributed under the AGPL.
 class EmbeddedTransport : public WalletTransport {

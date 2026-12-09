@@ -1,6 +1,6 @@
 /*
  * Copyright 2026, Andrea Bernardi.
- * Copyright 2026, EuroWallet contributors. All rights reserved.
+ * Copyright 2026, SkeiWallet contributors. All rights reserved.
  * Distributed under the terms of the MIT License.
  */
 
@@ -81,7 +81,7 @@ MainWindow::MainWindow()
 	:
 	BWindow(BRect(100, 100, 100 + kWindowWidthEms * be_plain_font->Size(),
 			100 + kWindowHeightEms * be_plain_font->Size()),
-		B_TRANSLATE_SYSTEM_NAME("EuroWallet"), B_TITLED_WINDOW,
+		B_TRANSLATE_SYSTEM_NAME("SkeiWallet"), B_TITLED_WINDOW,
 		B_AUTO_UPDATE_SIZE_LIMITS | B_QUIT_ON_WINDOW_CLOSE),
 	fConnected(false),
 	fHaveBalances(false)
@@ -108,8 +108,8 @@ MainWindow::_BuildMenuBar()
 	BMenuBar* menuBar = new BMenuBar("menu bar");
 
 	// Program menu, named after the application (Haiku HIG)
-	BMenu* appMenu = new BMenu(B_TRANSLATE_SYSTEM_NAME("EuroWallet"));
-	BMenuItem* item = new BMenuItem(B_TRANSLATE("About EuroWallet…"),
+	BMenu* appMenu = new BMenu(B_TRANSLATE_SYSTEM_NAME("SkeiWallet"));
+	BMenuItem* item = new BMenuItem(B_TRANSLATE("About SkeiWallet…"),
 		new BMessage(B_ABOUT_REQUESTED));
 	item->SetTarget(be_app);
 	appMenu->AddItem(item);
@@ -513,7 +513,7 @@ MainWindow::_UpdateNotice()
 		fNoticeTitleView->SetText(B_TRANSLATE("Not connected to the wallet "
 			"service"));
 		fNoticeTextView->SetText(B_TRANSLATE("Your coins are kept by the GNU "
-			"Taler wallet service, which EuroWallet could not reach."));
+			"Taler wallet service, which SkeiWallet could not reach."));
 		fNoticeHintView->SetText(B_TRANSLATE("Click Reconnect to try "
 			"again."));
 	} else {

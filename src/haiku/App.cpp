@@ -1,6 +1,6 @@
 /*
  * Copyright 2026, Andrea Bernardi.
- * Copyright 2026, EuroWallet contributors. All rights reserved.
+ * Copyright 2026, SkeiWallet contributors. All rights reserved.
  * Distributed under the terms of the MIT License.
  */
 
@@ -178,13 +178,13 @@ App::QuitRequested()
 void
 App::AboutRequested()
 {
-	BAboutWindow* about = new BAboutWindow(B_TRANSLATE_SYSTEM_NAME("EuroWallet"),
+	BAboutWindow* about = new BAboutWindow(B_TRANSLATE_SYSTEM_NAME("SkeiWallet"),
 		kAppSignature);
 	about->AddDescription(B_TRANSLATE("A wallet for GNU Taler, the payment "
 		"system that keeps buyers private and makes sellers accountable.\n\n"
-		"EuroWallet is the user interface: the coins are kept and signed by "
+		"SkeiWallet is the user interface: the coins are kept and signed by "
 		"the GNU Taler wallet service running on this computer.\n\n"
-		"EuroWallet is not the digital euro and is not affiliated with the "
+		"SkeiWallet is not the digital euro and is not affiliated with the "
 		"European Central Bank."));
 	about->AddCopyright(2026, "Andrea Bernardi");
 	about->AddText(B_TRANSLATE("Distributed under the terms of the MIT "
@@ -539,7 +539,7 @@ App::_Connect(bool userRequest)
 	}
 
 #ifdef EW_WITH_EMBEDDED
-	// No wallet service answers: run wallet-core inside EuroWallet. A
+	// No wallet service answers: run wallet-core inside SkeiWallet. A
 	// service that is still starting would use the same database, so it
 	// is waited for instead.
 	if (!fSocketChosen && !fService.IsRunning()) {
@@ -563,7 +563,7 @@ App::_Connect(bool userRequest)
 			_SetConnection(kDisconnected,
 				B_TRANSLATE("The wallet service is not installed"),
 				B_TRANSLATE("The wallet service is not installed"),
-				B_TRANSLATE("EuroWallet keeps no money itself: the coins are "
+				B_TRANSLATE("SkeiWallet keeps no money itself: the coins are "
 					"held by the GNU Taler wallet service, taler-wallet-cli."),
 				B_TRANSLATE("Install taler-wallet-cli and Node.js (see the "
 					"README), then click Reconnect."));
@@ -599,7 +599,7 @@ App::_Connect(bool userRequest)
 			B_TRANSLATE("Starting the wallet service…"),
 			B_TRANSLATE("Starting the wallet service…"),
 			B_TRANSLATE("The GNU Taler wallet service keeps your coins; "
-				"EuroWallet starts it for you."),
+				"SkeiWallet starts it for you."),
 			B_TRANSLATE("On a slow computer this can take a minute."));
 	}
 	fConnectAttempts++;
@@ -738,7 +738,7 @@ App::_OpenUri(const BString& text)
 		default:
 			_ShowInfo(B_TRANSLATE("Not supported yet"),
 				B_TRANSLATE("This kind of Taler link is not supported by this "
-					"version of EuroWallet."));
+					"version of SkeiWallet."));
 			break;
 	}
 }
@@ -885,7 +885,7 @@ App::_HandleResult(BMessage* message)
 				_Refresh();
 				break;
 			default:
-				_ShowError(B_TRANSLATE("EuroWallet"), message);
+				_ShowError(B_TRANSLATE("SkeiWallet"), message);
 				break;
 		}
 		return;
@@ -1584,8 +1584,8 @@ App::_FundedBalances(std::vector<Balance>& _balances)
 {
 	_balances.clear();
 	if (!fReady) {
-		_ShowInfo(B_TRANSLATE("EuroWallet"),
-			B_TRANSLATE("EuroWallet is not connected to the wallet service. "
+		_ShowInfo(B_TRANSLATE("SkeiWallet"),
+			B_TRANSLATE("SkeiWallet is not connected to the wallet service. "
 				"Wait until it is connected, then try again."));
 		return false;
 	}
@@ -1594,7 +1594,7 @@ App::_FundedBalances(std::vector<Balance>& _balances)
 			_balances.push_back(fBalances[i]);
 	}
 	if (_balances.empty()) {
-		_ShowInfo(B_TRANSLATE("EuroWallet"),
+		_ShowInfo(B_TRANSLATE("SkeiWallet"),
 			B_TRANSLATE("There is no money in this wallet yet. Withdraw some "
 				"from your bank first."));
 		return false;
@@ -1729,8 +1729,8 @@ void
 App::_ShowRequestWindow()
 {
 	if (!fReady) {
-		_ShowInfo(B_TRANSLATE("EuroWallet"),
-			B_TRANSLATE("EuroWallet is not connected to the wallet service. "
+		_ShowInfo(B_TRANSLATE("SkeiWallet"),
+			B_TRANSLATE("SkeiWallet is not connected to the wallet service. "
 				"Wait until it is connected, then try again."));
 		return;
 	}
@@ -1955,8 +1955,8 @@ void
 App::_ShowBackUpPanel()
 {
 	if (!fReady) {
-		_ShowInfo(B_TRANSLATE("EuroWallet"),
-			B_TRANSLATE("EuroWallet is not connected to the wallet service. "
+		_ShowInfo(B_TRANSLATE("SkeiWallet"),
+			B_TRANSLATE("SkeiWallet is not connected to the wallet service. "
 				"Wait until it is connected, then try again."));
 		return;
 	}
@@ -1973,7 +1973,7 @@ App::_ShowBackUpPanel()
 	struct tm local;
 	strftime(date, sizeof(date), "%Y-%m-%d", localtime_r(&now, &local));
 	BString name;
-	name << "EuroWallet-" << date << kBackupExtension;
+	name << "SkeiWallet-" << date << kBackupExtension;
 	fBackUpPanel->SetSaveText(name.String());
 	fBackUpPanel->Show();
 }
@@ -1983,8 +1983,8 @@ void
 App::_ShowRestorePanel()
 {
 	if (!fReady) {
-		_ShowInfo(B_TRANSLATE("EuroWallet"),
-			B_TRANSLATE("EuroWallet is not connected to the wallet service. "
+		_ShowInfo(B_TRANSLATE("SkeiWallet"),
+			B_TRANSLATE("SkeiWallet is not connected to the wallet service. "
 				"Wait until it is connected, then try again."));
 		return;
 	}

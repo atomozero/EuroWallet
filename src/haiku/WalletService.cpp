@@ -1,6 +1,6 @@
 /*
  * Copyright 2026, Andrea Bernardi.
- * Copyright 2026, EuroWallet contributors. All rights reserved.
+ * Copyright 2026, SkeiWallet contributors. All rights reserved.
  * Distributed under the terms of the MIT License.
  */
 
@@ -47,12 +47,12 @@ WalletService::WalletService()
 {
 	BPath path;
 	if (find_directory(B_USER_SETTINGS_DIRECTORY, &path) == B_OK
-		&& path.Append("EuroWallet") == B_OK) {
+		&& path.Append("SkeiWallet") == B_OK) {
 		create_directory(path.Path(), 0755);
 		path.Append("wallet-service.log");
 		fLogPath = path.Path();
 	} else
-		fLogPath = "/tmp/EuroWallet-wallet-service.log";
+		fLogPath = "/tmp/SkeiWallet-wallet-service.log";
 }
 
 
@@ -110,7 +110,7 @@ WalletService::Start(const char* socketPath)
 	// A socket file left behind by a crashed service would make it fail.
 	unlink(socketPath);
 
-	// nohup: the service must outlive EuroWallet, which only talks to it.
+	// nohup: the service must outlive SkeiWallet, which only talks to it.
 	BString command("exec nohup ");
 	command << ShellQuoted(fExecutable.String())
 		<< " advanced serve --no-init --unix-path="

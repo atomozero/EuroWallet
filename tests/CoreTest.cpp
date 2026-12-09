@@ -1,6 +1,6 @@
 /*
  * Copyright 2026, Andrea Bernardi.
- * Copyright 2026, EuroWallet contributors. All rights reserved.
+ * Copyright 2026, SkeiWallet contributors. All rights reserved.
  * Distributed under the terms of the MIT License.
  */
 
@@ -251,13 +251,13 @@ TestClient()
 	std::string payId = payRequest.Get("id").AsString();
 	CHECK(balanceId != payId);
 
-	client.InitEmbeddedWallet("/boot/home/config/settings/EuroWallet/wallet.sqlite3",
+	client.InitEmbeddedWallet("/boot/home/config/settings/SkeiWallet/wallet.sqlite3",
 		false, WalletClient::ResultHandler());
 	JsonValue initRequest;
 	CHECK(JsonValue::Parse(transport->sent.back(), initRequest));
 	CHECK_EQUAL(initRequest.Get("operation").AsString(), "init");
 	CHECK_EQUAL(initRequest.Get("args").Get("persistentStoragePath").AsString(),
-		"/boot/home/config/settings/EuroWallet/wallet.sqlite3");
+		"/boot/home/config/settings/SkeiWallet/wallet.sqlite3");
 	CHECK(!initRequest.Get("args").Get("config").Get("features")
 		.Get("allowHttp").AsBool(true));
 

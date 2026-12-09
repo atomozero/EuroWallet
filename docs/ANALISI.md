@@ -1,6 +1,6 @@
 # Analisi: euro digitale, GNU Taler e un wallet per Haiku/RenkuOS
 
-*Dicembre 2026. Copyright 2026, Andrea Bernardi; EuroWallet contributors.*
+*Dicembre 2026. Copyright 2026, Andrea Bernardi; SkeiWallet contributors.*
 
 ## 1. Le due fonti di partenza
 
@@ -78,7 +78,7 @@ Quello che **si può** costruire oggi, ed è coerente con le proposte 1, 3 e 4,
 
 ```
 +--------------------------------------------------------------+
-|  EuroWallet (Be API, C++)          src/haiku/                |
+|  SkeiWallet (Be API, C++)          src/haiku/                |
 |  App · MainWindow · TosWindow · OpenUriWindow · BAlert        |
 +-----------------------------+--------------------------------+
                               | BMessage (ResultForwarder)
@@ -150,19 +150,19 @@ campi letti dall'interfaccia sono stati confrontati con i tipi di
 taler-typescript-core (`wallet-api-types.ts`, `types-taler-wallet*.ts`,
 commit a821326 del 03/12/2026).
 
-## 4. Licenze (deciso: il codice di EuroWallet resta MIT)
+## 4. Licenze (deciso: il codice di SkeiWallet resta MIT)
 
-- **Tutti i sorgenti di EuroWallet** sono e restano **MIT**, come Haiku.
+- **Tutti i sorgenti di SkeiWallet** sono e restano **MIT**, come Haiku.
   Questo vale per `src/core`, `src/haiku` e `tests`, compreso
   `EmbeddedTransport.cpp`.
 - `quickjs-tart` / `libtalerwalletcore` è **AGPL-3.0-or-later**.
   Wallet-core (taler-typescript-core) è GPL/AGPL. Non sono inclusi in
   questo repository.
 - **Build socket (predefinita):** wallet-core gira come processo separato
-  (`taler-wallet-cli`). Il binario di EuroWallet contiene solo codice MIT.
+  (`taler-wallet-cli`). Il binario di SkeiWallet contiene solo codice MIT.
 - **Build embedded (`EW_WITH_EMBEDDED`):** il binario che collega
   `libtalerwalletcore` è un'opera combinata e va distribuito come
-  AGPL-3.0-or-later, sorgenti completi inclusi. I sorgenti di EuroWallet
+  AGPL-3.0-or-later, sorgenti completi inclusi. I sorgenti di SkeiWallet
   restano comunque MIT: l'MIT è compatibile con l'AGPL e chiunque può
   riusarli sotto MIT.
 - Regola pratica: tenere sempre fuori da questo repository il codice
@@ -173,7 +173,7 @@ commit a821326 del 03/12/2026).
 
 1. Su Haiku/RenkuOS: installare `nodejs20`, compilare taler-wallet-cli
    e verificare che `taler-helper-sqlite3` funzioni. Poi compilare
-   EuroWallet e provarlo con i servizi demo (<https://demo.taler.net/>,
+   SkeiWallet e provarlo con i servizi demo (<https://demo.taler.net/>,
    valuta KUDOS). Lanciare anche `tests/SocketTest` contro il wallet-core
    reale.
 2. Leggere la pagina delle notifiche di wallet-core: oggi ogni notifica

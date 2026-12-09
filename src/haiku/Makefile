@@ -1,14 +1,14 @@
 ## Haiku Generic Makefile v2.6 ##
 # Copyright 2026, Andrea Bernardi.
-# Copyright 2026, EuroWallet contributors. All rights reserved.
+# Copyright 2026, SkeiWallet contributors. All rights reserved.
 # Distributed under the terms of the MIT License.
 #
 # Build on Haiku or RenkuOS:	make
 # Translation catalogs:		make catkeys && make catalogs && make bindcatalogs
 
-NAME = EuroWallet
+NAME = SkeiWallet
 TYPE = APP
-APP_MIME_SIG = application/x-vnd.EuroWallet
+APP_MIME_SIG = application/x-vnd.SkeiWallet
 
 CORE = ../core
 
@@ -46,7 +46,7 @@ SRCS = \
 	../thirdparty/qrcodegen/qrcodegen.cpp
 
 # Built-in wallet-core: "make QTART=<quickjs-tart source tree>", with
-# libtalerwalletcore.so built in its build/ directory. Without it EuroWallet
+# libtalerwalletcore.so built in its build/ directory. Without it SkeiWallet
 # uses the wallet service (taler-wallet-cli on Node.js). libtalerwalletcore
 # is AGPL-3.0-or-later: a binary linked with it is distributed under the
 # AGPL; it is looked up in lib/ next to the executable.
@@ -55,7 +55,7 @@ ifneq ($(QTART),)
 	SRCS += $(CORE)/EmbeddedTransport.cpp
 endif
 
-RDEFS = EuroWallet.rdef Icon.rdef
+RDEFS = SkeiWallet.rdef Icon.rdef
 
 LIBS = be columnlistview localestub network tracker $(STDCPPLIBS)
 

@@ -1,6 +1,6 @@
 /*
  * Copyright 2026, Andrea Bernardi.
- * Copyright 2026, EuroWallet contributors. All rights reserved.
+ * Copyright 2026, SkeiWallet contributors. All rights reserved.
  * Distributed under the terms of the MIT License.
  */
 
@@ -80,10 +80,10 @@ SendWindow::SendWindow(const BMessenger& target,
 	heading->SetFont(&font);
 
 	BView* intro = CreateWrappedText(fMode == kRequestMoneyMode
-		? B_TRANSLATE("EuroWallet prepares a link that asks for the money. "
+		? B_TRANSLATE("SkeiWallet prepares a link that asks for the money. "
 			"You pass it on to the payer, who pays it with a GNU Taler "
 			"wallet. If nobody pays it in time, the request expires.")
-		: B_TRANSLATE("EuroWallet prepares a link for the money. You pass it "
+		: B_TRANSLATE("SkeiWallet prepares a link for the money. You pass it "
 			"on to the recipient, who accepts it with a GNU Taler wallet. If "
 			"nobody accepts it in time, the money comes back to you."),
 		kTextWidth, false);

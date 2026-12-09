@@ -1,5 +1,5 @@
 # Copyright 2026, Andrea Bernardi.
-# Copyright 2026, EuroWallet contributors. All rights reserved.
+# Copyright 2026, SkeiWallet contributors. All rights reserved.
 # Distributed under the terms of the MIT License.
 #
 # Builds and runs the tests of the portable core. Works on Haiku, RenkuOS
@@ -13,7 +13,7 @@ CXX ?= g++
 CXXFLAGS ?= -std=c++11 -O1 -g -Wall -Wextra -Werror
 OBJDIR := objects
 CORE := ../src/core
-SOCKET ?= $(or $(TMPDIR),/tmp)/eurowallet-test-$(shell id -u).sock
+SOCKET ?= $(or $(TMPDIR),/tmp)/skeiwallet-test-$(shell id -u).sock
 
 ifeq ($(shell uname -s),Haiku)
 	LIBS := -lnetwork
