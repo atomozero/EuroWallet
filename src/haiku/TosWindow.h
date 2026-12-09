@@ -12,6 +12,9 @@
 #include <Window.h>
 
 
+class BTextView;
+
+
 // Shows the terms of service of an exchange. "Accept" sends the accept
 // message to the target; "Decline", Escape or closing the window send the
 // decline message, so that a pending withdrawal can be cancelled. Without
@@ -30,6 +33,9 @@ public:
 	virtual	bool				QuitRequested();
 
 private:
+	static	void				_SetTerms(BTextView* textView,
+									const char* terms);
+
 			BMessenger			fTarget;
 			BMessage			fAcceptMessage;
 			BMessage			fDeclineMessage;

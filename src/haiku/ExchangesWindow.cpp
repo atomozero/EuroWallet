@@ -7,6 +7,10 @@
 
 #include "ExchangesWindow.h"
 
+#include <math.h>
+
+#include <algorithm>
+
 #include <Alert.h>
 #include <Button.h>
 #include <Catalog.h>
@@ -72,6 +76,17 @@ TosStatusLabel(const std::string& status)
 }
 
 
+// Wide enough for the title and every value, in any language.
+static float
+ColumnWidth(const char* title, const char* const* values, int32 count)
+{
+	float width = be_bold_font->StringWidth(title);
+	for (int32 i = 0; i < count; i++)
+		width = std::max(width, be_plain_font->StringWidth(values[i]));
+	return ceilf(width + be_plain_font->Size() * 2);
+}
+
+
 ExchangesWindow::ExchangesWindow(const BMessenger& target)
 	:
 	BWindow(BRect(0, 0, 100, 100), B_TRANSLATE("Exchanges"), B_TITLED_WINDOW,
@@ -102,11 +117,25 @@ ExchangesWindow::ExchangesWindow(const BMessenger& target)
 		em * 6, em * 40, B_TRUNCATE_MIDDLE), kExchangeColumn);
 	fList->AddColumn(new BStringColumn(B_TRANSLATE("Currency"), em * 7,
 		em * 4, em * 12, B_TRUNCATE_END), kCurrencyColumn);
+	BString terms[] = { TosStatusLabel("accepted"),
+		TosStatusLabel("missing-tos"), TosStatusLabel("proposed") };
+	BString states[] = { UpdateStatusLabel("ready"),
+		UpdateStatusLabel("unavailable-update"),
+		UpdateStatusLabel("outdated-update"), UpdateStatusLabel("suspended"),
+		UpdateStatusLabel("") };
+	const char* termValues[] = { terms[0], terms[1], terms[2] };
+	const char* stateValues[] = { states[0], states[1], states[2], states[3],
+		states[4] };
+	float termsWidth = ColumnWidth(B_TRANSLATE("Terms of service"),
+		termValues, B_COUNT_OF(termValues));
+	float statusWidth = ColumnWidth(B_TRANSLATE("Status"), stateValues,
+		B_COUNT_OF(stateValues));
 	fList->AddColumn(new BStringColumn(B_TRANSLATE("Terms of service"),
-		em * 9, em * 5, em * 20, B_TRUNCATE_END), kTermsColumn);
-	fList->AddColumn(new BStringColumn(B_TRANSLATE("Status"), em * 9,
-		em * 5, em * 20, B_TRUNCATE_END), kStatusColumn);
-	fList->SetExplicitMinSize(BSize(em * 44, em * 10));
+		termsWidth, em * 5, termsWidth * 2, B_TRUNCATE_END), kTermsColumn);
+	fList->AddColumn(new BStringColumn(B_TRANSLATE("Status"), statusWidth,
+		em * 5, statusWidth * 2, B_TRUNCATE_END), kStatusColumn);
+	fList->SetExplicitMinSize(BSize(em * 25 + termsWidth + statusWidth,
+		em * 10));
 
 	fTosButton = new BButton("tos", B_TRANSLATE("Terms of service…"),
 		new BMessage(kMsgTosClicked));
@@ -123,6 +152,8 @@ ExchangesWindow::ExchangesWindow(const BMessenger& target)
 	fErrorView->SetHighColor(tint_color(ui_color(B_FAILURE_COLOR),
 		B_DARKEN_1_TINT));
 	fErrorView->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNSET));
+	// takes room only while it has something to say
+	fErrorView->Hide();
 
 	BButton* closeButton = new BButton("close", B_TRANSLATE("Close"),
 		new BMessage(B_QUIT_REQUESTED));
@@ -206,7 +237,7 @@ ExchangesWindow::MessageReceived(BMessage* message)
 			break;
 
 		case kMsgUrlChanged:
-			fErrorView->SetText("");
+			_SetError(NULL);
 			break;
 
 		default:
@@ -288,7 +319,7 @@ ExchangesWindow::_Add()
 		url.Prepend("https://");
 	if ((!url.StartsWith("https://") && !url.StartsWith("http://"))
 		|| url.Length() <= 8 || url.FindFirst(' ') >= 0) {
-		fErrorView->SetText(B_TRANSLATE("Enter the exchange's web address, "
+		_SetError(B_TRANSLATE("Enter the exchange's web address, "
 			"for example https://exchange.demo.taler.net/."));
 		fUrlControl->MakeFocus(true);
 		return;
@@ -312,4 +343,18 @@ ExchangesWindow::_SendForSelected(uint32 what)
 	BMessage message(what);
 	message.AddString("exchange", exchange->baseUrl.c_str());
 	fTarget.SendMessage(&message);
+}
+
+
+void
+ExchangesWindow::_SetError(const char* text)
+{
+	if (text == NULL || text[0] == '\0') {
+		if (!fErrorView->IsHidden())
+			fErrorView->Hide();
+		return;
+	}
+	fErrorView->SetText(text);
+	if (fErrorView->IsHidden())
+		fErrorView->Show();
 }

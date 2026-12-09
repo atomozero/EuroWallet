@@ -15,6 +15,7 @@
 
 #include "Amount.h"
 #include "JsonValue.h"
+#include "MarkdownText.h"
 #include "Payto.h"
 #include "TalerUri.h"
 #include "WalletClient.h"
@@ -423,6 +424,75 @@ TestPayto()
 }
 
 
+static void
+TestMarkdown()
+{
+	const char* terms =
+		"# Terms of Service\n"
+		"\n"
+		"Welcome! Taler Systems SA (\"we\") provides a payment\n"
+		"service through our **Internet** presence.\n"
+		"\n"
+		"## Highlights:\n"
+		"\n"
+		"-   You are responsible for keeping the data\n"
+		"    under your control.\n"
+		"-   We may charge `fees`.\n"
+		"    -   Nested item.\n"
+		"\n"
+		"---\n"
+		"\n"
+		"Write to <legal@taler-systems.com> or see\n"
+		"[the site](https://taler.net/) and \\*stars\\*.\n"
+		"\n"
+		"Second\n"
+		"======\n"
+		"1. first\n"
+		"2) second\n";
+
+	CHECK(LooksLikeMarkdown(terms));
+	CHECK(!LooksLikeMarkdown("Plain terms\n#hashtag is no heading\n"));
+
+	std::vector<TextHeading> headings;
+	std::string text = MarkdownToText(terms, headings);
+	CHECK_EQUAL(text,
+		"Terms of Service\n"
+		"\n"
+		"Welcome! Taler Systems SA (\"we\") provides a payment service "
+		"through our Internet presence.\n"
+		"\n"
+		"Highlights:\n"
+		"\n"
+		"\xE2\x80\xA2 You are responsible for keeping the data under your "
+		"control.\n"
+		"\xE2\x80\xA2 We may charge fees.\n"
+		"    \xE2\x80\xA2 Nested item.\n"
+		"\n"
+		"Write to legal@taler-systems.com or see the site "
+		"(https://taler.net/) and *stars*.\n"
+		"\n"
+		"Second\n"
+		"\n"
+		"1. first\n"
+		"2. second");
+	CHECK(headings.size() == 3);
+	if (headings.size() == 3) {
+		CHECK(headings[0].offset == 0 && headings[0].length == 16
+			&& headings[0].level == 1);
+		CHECK_EQUAL(text.substr(headings[1].offset, headings[1].length),
+			"Highlights:");
+		CHECK(headings[1].level == 2);
+		CHECK_EQUAL(text.substr(headings[2].offset, headings[2].length),
+			"Second");
+		CHECK(headings[2].level == 1);
+	}
+
+	headings.clear();
+	CHECK_EQUAL(MarkdownToText("", headings), "");
+	CHECK(headings.empty());
+}
+
+
 int
 main()
 {
@@ -433,6 +503,7 @@ main()
 	TestClient();
 	TestModels();
 	TestPayto();
+	TestMarkdown();
 
 	printf("%d checks, %d failures\n", static_cast<int>(sChecks),
 		static_cast<int>(sFailures));

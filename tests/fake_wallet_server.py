@@ -128,13 +128,23 @@ CLAIM_POLLS = [0]
 PURSE_POLLS = [0]
 SENT = {}
 
-TERMS = ("Terms of service of the demo exchange\n\n"
-         "1. This exchange is operated for demonstration purposes only. "
-         "KUDOS have no monetary value.\n\n"
-         "2. Coins are issued against a transfer from your bank account and "
-         "can be spent at participating merchants.\n\n"
-         "3. The exchange does not learn what you buy; merchants do not "
-         "learn who you are.\n")
+# hard-wrapped Markdown, as the demo exchange serves even for text/plain
+TERMS = """# Terms of Service
+
+Last update: 3.10.2024
+
+Welcome! This exchange is operated for **demonstration** purposes
+only. KUDOS have no monetary value.
+
+## Highlights:
+
+-   Coins are issued against a transfer from your bank account and
+    can be spent at participating merchants.
+-   The exchange does not learn what you buy; merchants do not learn
+    who you are.
+
+Questions: <legal@example.com>.
+"""
 
 
 def answer(conn, req):
@@ -148,7 +158,12 @@ def answer(conn, req):
             "scopeInfo": {"type": "exchange", "currency": "KUDOS",
                           "url": EXCHANGE},
             "available": "KUDOS:142.25", "pendingIncoming": "KUDOS:99.8",
-            "pendingOutgoing": "KUDOS:0", "flags": []}],
+            "pendingOutgoing": "KUDOS:0", "flags": []}, {
+            # an exchange added without withdrawing from it
+            "scopeInfo": {"type": "exchange", "currency": "TESTKUDOS",
+                          "url": "https://exchange.test.taler.net/"},
+            "available": "TESTKUDOS:0", "pendingIncoming": "TESTKUDOS:0",
+            "pendingOutgoing": "TESTKUDOS:0", "flags": []}],
             "haveProdBalance": False}
         # a notification before the response, as wallet-core may do
         reply(conn, {"type": "notification",

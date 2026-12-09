@@ -352,12 +352,21 @@ MainWindow::_UpdateBalances(const char* json)
 		return;
 	}
 
-	// The first currency is shown large; further currencies and money
-	// on its way in or out go to the line below.
-	fBalanceView->SetText(FormatAmount(balances[0].available).String());
+	// The first currency with money is shown large; further currencies
+	// with money and money on its way in or out go to the line below.
+	// An exchange added without withdrawing from it has a balance of
+	// zero, which is left out.
+	size_t main = 0;
+	while (main < balances.size() && balances[main].available.IsZero())
+		main++;
+	if (main == balances.size())
+		main = 0;
+	fBalanceView->SetText(FormatAmount(balances[main].available).String());
 
 	BString note;
-	for (size_t i = 1; i < balances.size(); i++) {
+	for (size_t i = 0; i < balances.size(); i++) {
+		if (i == main || balances[i].available.IsZero())
+			continue;
 		if (!note.IsEmpty())
 			note << "  ·  ";
 		note << FormatAmount(balances[i].available);

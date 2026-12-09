@@ -34,6 +34,7 @@ SRCS = \
 	WrappedText.cpp \
 	$(CORE)/Amount.cpp \
 	$(CORE)/JsonValue.cpp \
+	$(CORE)/MarkdownText.cpp \
 	$(CORE)/Payto.cpp \
 	$(CORE)/SocketTransport.cpp \
 	$(CORE)/TalerUri.cpp \

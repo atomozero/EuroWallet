@@ -14,6 +14,7 @@
 #include <StringView.h>
 #include <TextView.h>
 
+#include "MarkdownText.h"
 #include "WrappedText.h"
 
 
@@ -25,6 +26,8 @@ static const uint32 kMsgAcceptClicked = 'acpt';
 static const float kHeadingFontScale = 1.4f;
 static const float kTermsWidthEms = 40.0f;
 static const float kTermsHeightEms = 20.0f;
+static const float kTitleFontScale = 1.25f;
+static const float kSectionFontScale = 1.1f;
 
 
 TosWindow::TosWindow(const char* intro, const char* terms,
@@ -49,8 +52,8 @@ TosWindow::TosWindow(const char* intro, const char* terms,
 	BView* introView = CreateWrappedText(intro, kTermsWidthEms, false);
 
 	BTextView* textView = new BTextView("terms");
-	textView->SetText(terms);
 	textView->MakeEditable(false);
+	_SetTerms(textView, terms);
 	textView->SetWordWrap(true);
 	textView->SetInsets(be_plain_font->Size(), be_plain_font->Size() / 2,
 		be_plain_font->Size(), be_plain_font->Size() / 2);
@@ -101,6 +104,29 @@ TosWindow::MessageReceived(BMessage* message)
 		default:
 			BWindow::MessageReceived(message);
 			break;
+	}
+}
+
+
+void
+TosWindow::_SetTerms(BTextView* textView, const char* terms)
+{
+	if (!LooksLikeMarkdown(terms)) {
+		textView->SetText(terms);
+		return;
+	}
+
+	// read as text, with the headings in bold
+	std::vector<TextHeading> headings;
+	std::string text = MarkdownToText(terms, headings);
+	textView->SetStylable(true);
+	textView->SetText(text.c_str());
+	for (size_t i = 0; i < headings.size(); i++) {
+		BFont font(be_bold_font);
+		font.SetSize(be_plain_font->Size() * (headings[i].level == 1
+			? kTitleFontScale : kSectionFontScale));
+		textView->SetFontAndColor(headings[i].offset,
+			headings[i].offset + headings[i].length, &font, B_FONT_ALL);
 	}
 }
 

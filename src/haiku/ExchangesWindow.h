@@ -31,6 +31,7 @@ public:
 	virtual	void				MessageReceived(BMessage* message);
 
 private:
+			void				_SetError(const char* text);
 			void				_SetExchanges(const BMessage* message);
 			const ExchangeSummary* _Selected() const;
 			void				_UpdateButtons();
