@@ -49,9 +49,10 @@ test: $(OBJDIR)/CoreTest
 	./$(OBJDIR)/CoreTest
 
 sockettest: $(OBJDIR)/SocketTest
-	python3 fake_wallet_server.py $(SOCKET) & \
+	rm -f $(SOCKET); python3 fake_wallet_server.py $(SOCKET) & server=$$!; \
 	for i in 1 2 3 4 5 6 7 8 9 10; do [ -S $(SOCKET) ] && break; sleep 0.2; done; \
-	./$(OBJDIR)/SocketTest $(SOCKET); status=$$?; wait; exit $$status
+	./$(OBJDIR)/SocketTest $(SOCKET); status=$$?; \
+	kill $$server; wait $$server 2>/dev/null; exit $$status
 
 clean:
 	rm -rf $(OBJDIR)
