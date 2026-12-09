@@ -14,7 +14,7 @@ Wallet nativo **GNU Taler** per **Haiku** e **RenkuOS**, scritto con la Be API.
 | Core portabile (`src/core`) | Compila senza warning con `-Wall -Wextra -Werror` su **Haiku R1/beta6** (gcc 15.3) e su Linux. 176 controlli unitari superati. Su Linux è pulito anche con ASan/UBSan e TSan. |
 | Trasporto socket verso `taler-wallet-cli advanced serve` | Provato su Haiku contro wallet-core **1.2.1** e contro i sorgenti recenti (**1.6.52-187**, commit `a821326`). Con le versioni 1.2.x si usa `preparePayForUri` al posto di `preparePayForUriV2`; con le recenti, che caricano l'ordine in background, EuroWallet attende che l'ordine sia arrivato prima di chiedere la conferma. |
 | Interfaccia Haiku (`src/haiku`) | Avvia da sé il servizio wallet se non è attivo. Compila e si avvia su Haiku R1/beta6 x86_64 (in QEMU). **Prelievo reale riuscito**: 25 KUDOS dalla banca demo, con condizioni dell'exchange e conferma fatte nelle finestre di EuroWallet. **Invio reale riuscito**: 5 KUDOS inviati con un link `taler://pay-push`, accettato da un secondo wallet. **Bonifico reale riuscito**: 10 KUDOS arrivati sul conto della banca demo. **Richiesta di denaro reale riuscita** nei due sensi: 3 KUDOS chiesti da EuroWallet e pagati da un secondo wallet, poi 2 KUDOS chiesti dal secondo wallet e pagati da EuroWallet. **Gestione degli exchange provata con un wallet reale**: aggiunta di `exchange.test.taler.net`, lettura e accettazione delle sue condizioni, rimozione; per l'exchange che ha ancora monete, EuroWallet avvisa che il denaro andrebbe perso. Pagamento, denaro ricevuto e annullamento sono stati provati solo con il server finto. |
-| Trasporto embedded (`libtalerwalletcore`) | Bozza non verificata e non compilata: serve il port di quickjs-tart. |
+| wallet-core integrato (`libtalerwalletcore`, senza Node.js) | Facoltativo (`make QTART=…`). Provato su Haiku R1/beta6 x86_64 con quickjs-tart e wallet-core **1.6.52-187**: apre lo stesso database della CLI e ha fatto un **prelievo reale con bonifico** (1 KUDOS) dalle finestre di EuroWallet, senza servizio Node. Richiede quattro piccole modifiche a quickjs-tart per Haiku (vedi sotto). |
 
 ![EuroWallet su Haiku R1/beta6](docs/screenshots/eurowallet-0.1-haiku-r1beta6.png)
 
@@ -128,6 +128,47 @@ usato così com'è:
 nohup taler-wallet-cli --wallet-db=$HOME/altro.sqlite3 advanced serve --no-init &
 ```
 
+### wallet-core integrato, senza Node.js (facoltativo)
+
+EuroWallet può eseguire wallet-core al proprio interno con
+`libtalerwalletcore` di [quickjs-tart](https://git.taler.net/quickjs-tart.git),
+il motore delle app GNU Taler per Android e iOS: niente Node.js, niente
+CLI, niente Python. Su Haiku quickjs-tart va compilato (meson, ninja,
+cmake) con quattro modifiche:
+
+- in `meson.build` la libreria `dl` deve essere facoltativa;
+- in `quickjs/quickjs-libc.c`, `#include <sys/fcntl.h>` va escluso con
+  `#if !defined(__HAIKU__)`;
+- in `quickjs/quickjs.c` e `qtart.c` Haiku va aggiunto ai sistemi che usano
+  `<malloc.h>` e `malloc_usable_size`;
+- in `quickjs/quickjs-http.c` va aggiunto
+  `/boot/system/data/ssl/CARootCertificates.pem` ai certificati cercati,
+  altrimenti tutte le connessioni HTTPS falliscono.
+
+Il bundle JavaScript incluso in quickjs-tart può essere vecchio: va
+ricompilato dagli stessi sorgenti di taler-typescript-core usati per la
+CLI (`pnpm --filter "@gnu-taler/taler-wallet-embedded..." run build`) e
+copiato al suo posto prima di compilare la libreria.
+
+```sh
+cd src/haiku
+make QTART=/percorso/di/quickjs-tart    # con build/libtalerwalletcore.so
+mkdir -p objects.*/lib
+cp /percorso/di/quickjs-tart/build/libtalerwalletcore.so \
+   /percorso/di/quickjs-tart/build/subprojects/c-ares/libc_ares.so* objects.*/lib/
+```
+
+Con questa build EuroWallet usa ancora un servizio che risponde sul
+socket; se non ce n'è nessuno, avvia wallet-core al proprio interno sul
+database predefinito della CLI (`~/.talerwalletdb.sqlite3`, oppure quello
+indicato da `TALER_WALLET_DB`), così le monete sono le stesse. In questo
+modo wallet-core lavora solo mentre EuroWallet è aperto: un prelievo in
+attesa del bonifico si completa alla riapertura. Un servizio avviato a
+mano non deve usare lo stesso database insieme a EuroWallet.
+
+Il binario così ottenuto contiene codice AGPL e va distribuito come AGPL
+(vedi Licenza).
+
 Per le prove si usano i servizi demo <https://demo.taler.net/> con la valuta
 di test KUDOS: prelevare dalla banca demo, poi pagare nel negozio demo.
 
@@ -172,7 +213,7 @@ GNU Taler wallet-core e `libtalerwalletcore` (AGPL-3.0-or-later) **non**
 fanno parte di questo repository:
 
 - la build predefinita (socket) li usa come processo separato;
-- solo un binario compilato con `EW_WITH_EMBEDDED`, che li collega, va
-  distribuito come AGPL.
+- solo un binario compilato con `QTART` (`EW_WITH_EMBEDDED`), che collega
+  `libtalerwalletcore`, va distribuito come AGPL.
 
 I dettagli sono in docs/ANALISI.md §4.

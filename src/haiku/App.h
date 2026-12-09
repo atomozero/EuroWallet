@@ -114,15 +114,20 @@ private:
 			MainWindow*			fWindow;
 			WalletClient		fClient;
 			BString				fSocketPath;
+			bool				fSocketChosen;
+				// TALER_WALLET_CONNECTION names the service to use
+			BString				fDatabasePath;
+				// of the built-in wallet-core
+			bool				fEmbedded;
 			bool				fReady;
 			bool				fRefreshScheduled;
 			BStringList			fPendingUris;
 
 			std::vector<Balance> fBalances;
+				// from the last refresh
 			BMessenger			fExchangesWindow;
 			BFilePanel*			fBackUpPanel;
 			BFilePanel*			fRestorePanel;
-				// from the last refresh
 
 			WalletService		fService;
 			int32				fServiceStarts;

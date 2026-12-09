@@ -15,6 +15,7 @@
 #include <Catalog.h>
 #include <Clipboard.h>
 #include <FilePanel.h>
+#include <FindDirectory.h>
 #include <Invoker.h>
 #include <LocaleRoster.h>
 #include <MessageRunner.h>
@@ -27,6 +28,9 @@
 #include "ConfirmWindow.h"
 #include "ConnectionView.h"
 #include "DetailsView.h"
+#ifdef EW_WITH_EMBEDDED
+#include "EmbeddedTransport.h"
+#endif
 #include "Formatting.h"
 #include "JsonValue.h"
 #include "MainWindow.h"
@@ -93,6 +97,8 @@ App::App()
 	:
 	BApplication(kAppSignature),
 	fWindow(NULL),
+	fSocketChosen(false),
+	fEmbedded(false),
 	fReady(false),
 	fRefreshScheduled(false),
 	fBackUpPanel(NULL),
@@ -103,10 +109,23 @@ App::App()
 {
 	// Same variable as taler-wallet-cli --wallet-connection.
 	const char* socketPath = getenv("TALER_WALLET_CONNECTION");
-	if (socketPath != NULL && socketPath[0] != '\0')
+	fSocketChosen = socketPath != NULL && socketPath[0] != '\0';
+	if (fSocketChosen)
 		fSocketPath = socketPath;
 	else
 		fSocketPath = SocketTransport::DefaultSocketPath().c_str();
+
+	// The database taler-wallet-cli uses by default, so that the built-in
+	// wallet-core and the wallet service keep the same coins.
+	const char* databasePath = getenv("TALER_WALLET_DB");
+	if (databasePath != NULL && databasePath[0] != '\0')
+		fDatabasePath = databasePath;
+	else {
+		BPath home;
+		if (find_directory(B_USER_DIRECTORY, &home) == B_OK)
+			home.Append(".talerwalletdb.sqlite3");
+		fDatabasePath = home.Path();
+	}
 }
 
 
@@ -514,9 +533,29 @@ App::_Connect(bool userRequest)
 
 	std::string error;
 	if (fClient.Connect(new SocketTransport(fSocketPath.String()), error)) {
+		fEmbedded = false;
 		fClient.InitWallet(false, _Reply(kRequestInit));
 		return;
 	}
+
+#ifdef EW_WITH_EMBEDDED
+	// No wallet service answers: run wallet-core inside EuroWallet. A
+	// service that is still starting would use the same database, so it
+	// is waited for instead.
+	if (!fSocketChosen && !fService.IsRunning()) {
+		if (fClient.Connect(new EmbeddedTransport(fDatabasePath.String()),
+				error)) {
+			fEmbedded = true;
+			fClient.InitWallet(false, _Reply(kRequestInit));
+			return;
+		}
+		_SetConnection(kDisconnected,
+			B_TRANSLATE("The built-in wallet could not start"),
+			B_TRANSLATE("The built-in wallet could not start"),
+			B_TRANSLATE("Click Reconnect to try again."), error.c_str());
+		return;
+	}
+#endif
 
 	// Nothing answers: start the service, unless it is already starting.
 	if (!fService.IsRunning()) {
@@ -584,7 +623,9 @@ App::_HandleInit(const JsonValue& result)
 {
 	fReady = true;
 	fConnectAttempts = 0;
-	BString text(B_TRANSLATE("Connected to the wallet service (version %version%)"));
+	BString text(fEmbedded
+		? B_TRANSLATE("Built-in wallet ready (version %version%)")
+		: B_TRANSLATE("Connected to the wallet service (version %version%)"));
 	text.ReplaceFirst("%version%",
 		result.Get("versionInfo").Get("implementationSemver").AsString().c_str());
 	_SetConnection(kConnected, text.String());

@@ -11,19 +11,25 @@
 
 #include <pthread.h>
 
+#include <string>
+
 #include "WalletTransport.h"
 
 
 struct TALER_WALLET_Instance;
 
 
-// Runs wallet-core in-process through libtalerwalletcore (quickjs-tart).
+// Runs wallet-core in-process through libtalerwalletcore (quickjs-tart),
+// keeping the coins in the SQLite database at databasePath: the default
+// one of taler-wallet-cli is ~/.talerwalletdb.sqlite3. No other
+// wallet-core may use that database at the same time.
 // This source file is MIT like the rest of EuroWallet. libtalerwalletcore
 // is AGPL-3.0-or-later and is not part of this repository: a binary built
 // with EW_WITH_EMBEDDED links it and must be distributed under the AGPL.
 class EmbeddedTransport : public WalletTransport {
 public:
-								EmbeddedTransport();
+								EmbeddedTransport(
+									const std::string& databasePath);
 	virtual						~EmbeddedTransport();
 
 	virtual	bool				Start(TransportSink* sink, std::string& _error);
@@ -34,6 +40,7 @@ private:
 	static	void				_MessageHook(void* cookie, const char* message);
 
 private:
+			std::string			fDatabasePath;
 			TALER_WALLET_Instance* fInstance;
 			TransportSink*		fSink;
 

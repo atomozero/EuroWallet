@@ -1,4 +1,4 @@
-1	Italian	application/x-vnd.EuroWallet	4187260121
+1	Italian	application/x-vnd.EuroWallet	1296379650
 Show link…	TransactionWindow		Mostra link…
 IBAN:	DepositWindow		IBAN:
 Link:	ShareLinkWindow		Link:
@@ -114,6 +114,7 @@ Distributed under the terms of the MIT License.	App		Distribuito secondo i termi
 Next you get the details for the bank transfer.	App		Subito dopo ricevi i dati per il bonifico.
 Remove and delete	App		Rimuovi ed elimina
 Accept	App		Accetta
+Built-in wallet ready (version %version%)	App		Wallet integrato pronto (versione %version%)
 Send money	SendWindow		Invia denaro
 Send %amount%	App		Invia %amount%
 The exchange %exchange% has no terms of service.	App		L'exchange %exchange% non ha condizioni di servizio.
@@ -277,6 +278,7 @@ Enter the exchange's web address, for example https://exchange.demo.taler.net/.	
 Link copied	ShareLinkWindow		Link copiato
 This withdrawal has already been confirmed.	App		Questo prelievo è già stato confermato.
 Refund requested.	App		Rimborso richiesto.
+The built-in wallet could not start	App		Il wallet integrato non è riuscito ad avviarsi
 Continue…	WithdrawWindow		Continua…
 Confirm sending	App		Conferma l'invio
 Payment	Formatting		Pagamento
@@ -340,7 +342,7 @@ Purpose:	SendWindow		Causale:
 Terms of service	TosWindow		Condizioni di servizio
 Not connected to the wallet service	MainWindow		Non connesso al servizio wallet
 Waiting for the bank transfer	Formatting		In attesa del bonifico
-Money received	App		Denaro ricevuto
 Remove…	ExchangesWindow		Rimuovi…
+Money received	App		Denaro ricevuto
 Status:	TransactionWindow		Stato:
 The wallet service could not restore the backup. The balance and the history show what this wallet holds now.	App		Il servizio wallet non è riuscito a ripristinare il backup. Il saldo e lo storico mostrano cosa contiene ora questo portafoglio.

@@ -20,12 +20,13 @@ extern "C" {
 }
 
 
+static const char* kInitRequestId = "ew-transport-init";
 static const char* kShutdownRequestId = "ew-transport-shutdown";
 static const time_t kShutdownTimeout = 10;
 
 
 static void
-LogHook(void* cookie, enum TALER_WALLET_LogLevel level, const char* tag,
+LogHook(void* /*cookie*/, enum TALER_WALLET_LogLevel level, const char* tag,
 	const char* message)
 {
 	if (level < TALER_WALLET_LOG_WARN)
@@ -35,8 +36,9 @@ LogHook(void* cookie, enum TALER_WALLET_LogLevel level, const char* tag,
 }
 
 
-EmbeddedTransport::EmbeddedTransport()
+EmbeddedTransport::EmbeddedTransport(const std::string& databasePath)
 	:
+	fDatabasePath(databasePath),
 	fInstance(NULL),
 	fSink(NULL),
 	fStopping(false),
@@ -63,12 +65,23 @@ EmbeddedTransport::_MessageHook(void* cookie, const char* message)
 	std::string text(message != NULL ? message : "");
 
 	JsonValue parsed;
-	if (JsonValue::Parse(text, parsed)
-		&& parsed.Get("id").AsString() == kShutdownRequestId) {
-		PosixLocker locker(&transport->fLock);
-		transport->fShutdownAcknowledged = true;
-		pthread_cond_broadcast(&transport->fCondition);
-		return;
+	if (JsonValue::Parse(text, parsed)) {
+		std::string id = parsed.Get("id").AsString();
+		if (id == kShutdownRequestId) {
+			PosixLocker locker(&transport->fLock);
+			transport->fShutdownAcknowledged = true;
+			pthread_cond_broadcast(&transport->fCondition);
+			return;
+		}
+		if (id == kInitRequestId) {
+			// the client sends its own initWallet afterwards; only a
+			// failure is worth a note
+			if (parsed.Get("type").AsString() != "response") {
+				fprintf(stderr, "[EmbeddedTransport] init failed: %s\n",
+					text.c_str());
+			}
+			return;
+		}
 	}
 
 	{
@@ -96,6 +109,24 @@ EmbeddedTransport::Start(TransportSink* sink, std::string& _error)
 
 	if (TALER_WALLET_run(fInstance) != 0) {
 		_error = "TALER_WALLET_run() failed";
+		TALER_WALLET_destroy(fInstance);
+		fInstance = NULL;
+		return false;
+	}
+
+	// The embedded wallet-core answers nothing before "init", which names
+	// the database; requests sent meanwhile wait for it.
+	JsonValue arguments = JsonValue::MakeObject();
+	arguments.Set("persistentStoragePath", JsonValue::MakeString(fDatabasePath));
+	// warnings and errors only; the log hook prints them
+	arguments.Set("logLevel", JsonValue::MakeString("warn"));
+	JsonValue request = JsonValue::MakeObject();
+	request.Set("id", JsonValue::MakeString(kInitRequestId));
+	request.Set("operation", JsonValue::MakeString("init"));
+	request.Set("args", arguments);
+	if (TALER_WALLET_send_request(fInstance, request.Serialize().c_str())
+			!= 0) {
+		_error = "the embedded wallet-core did not accept init";
 		TALER_WALLET_destroy(fInstance);
 		fInstance = NULL;
 		return false;

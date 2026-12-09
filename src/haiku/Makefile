@@ -45,11 +45,25 @@ SRCS = \
 	$(CORE)/WalletSocketCodec.cpp \
 	../thirdparty/qrcodegen/qrcodegen.cpp
 
+# Built-in wallet-core: "make QTART=<quickjs-tart source tree>", with
+# libtalerwalletcore.so built in its build/ directory. Without it EuroWallet
+# uses the wallet service (taler-wallet-cli on Node.js). libtalerwalletcore
+# is AGPL-3.0-or-later: a binary linked with it is distributed under the
+# AGPL; it is looked up in lib/ next to the executable.
+QTART ?=
+ifneq ($(QTART),)
+	SRCS += $(CORE)/EmbeddedTransport.cpp
+endif
+
 RDEFS = EuroWallet.rdef Icon.rdef
 
 LIBS = be columnlistview localestub network tracker $(STDCPPLIBS)
 
 LIBPATHS =
+ifneq ($(QTART),)
+	LIBS += talerwalletcore
+	LIBPATHS += $(QTART)/build
+endif
 
 # Private headers of haiku_devel: AutoLocker.h (header-only, "shared"),
 # AboutWindow.h and ColumnListView.h ("interface", the latter linked from
@@ -59,6 +73,9 @@ SYSTEM_INCLUDE_PATHS = \
 	$(shell findpaths -e B_FIND_PATH_HEADERS_DIRECTORY private/shared)
 
 LOCAL_INCLUDE_PATHS = $(CORE) ../thirdparty/qrcodegen
+ifneq ($(QTART),)
+	LOCAL_INCLUDE_PATHS += $(QTART)
+endif
 
 OPTIMIZE := FULL
 
@@ -68,6 +85,9 @@ OPTIMIZE := FULL
 LOCALES = en it
 
 DEFINES =
+ifneq ($(QTART),)
+	DEFINES += EW_WITH_EMBEDDED
+endif
 
 WARNINGS = ALL
 
