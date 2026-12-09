@@ -357,6 +357,23 @@ WalletClient::DeleteExchange(const std::string& exchangeBaseUrl, bool purge,
 
 
 void
+WalletClient::ExportDbToFile(const std::string& directory,
+	const std::string& stem, ResultHandler handler)
+{
+	JsonValue arguments = ArgumentsWith("directory", directory);
+	arguments.Set("stem", StringValue(stem));
+	Request("exportDbToFile", arguments, handler);
+}
+
+
+void
+WalletClient::ImportDbFromFile(const std::string& path, ResultHandler handler)
+{
+	Request("importDbFromFile", ArgumentsWith("path", path), handler);
+}
+
+
+void
 WalletClient::GetExchangeTos(const std::string& exchangeBaseUrl,
 	const std::string& language, ResultHandler handler)
 {

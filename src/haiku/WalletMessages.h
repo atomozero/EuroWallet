@@ -69,6 +69,14 @@ enum {
 		// "exchange"; with "purge" true the coins go too
 	kMsgPurgeConfirmed			= 'expk',
 		// "exchange", "which": answer to the warning about the coins
+	kMsgBackUpWallet			= 'bkup',
+	kMsgBackUpPathChosen		= 'bkch',
+		// from the save panel: "directory" ref, "name" string
+	kMsgRestoreWallet			= 'rstr',
+	kMsgRestorePathChosen		= 'rsch',
+		// from the open panel: "refs"
+	kMsgRestoreConfirmed		= 'rsok',
+		// "path", "which": answer to the warning
 	kMsgFlowCancelled			= 'fcnl',
 		// a confirmation that had nothing to undo was declined
 		// "transactionId", "status", "attempt" int32: the order is still
@@ -124,7 +132,9 @@ enum wallet_request {
 	kRequestAddExchangeUrl,
 	kRequestExchangeTos,
 	kRequestAcceptExchangeTos,
-	kRequestDeleteExchange
+	kRequestDeleteExchange,
+	kRequestExportDb,
+	kRequestImportDb
 };
 
 

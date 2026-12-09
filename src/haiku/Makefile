@@ -44,7 +44,7 @@ SRCS = \
 
 RDEFS = EuroWallet.rdef Icon.rdef
 
-LIBS = be columnlistview localestub network $(STDCPPLIBS)
+LIBS = be columnlistview localestub network tracker $(STDCPPLIBS)
 
 LIBPATHS =
 

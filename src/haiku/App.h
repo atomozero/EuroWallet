@@ -19,6 +19,7 @@
 #include "WalletService.h"
 
 
+class BFilePanel;
 class MainWindow;
 
 
@@ -50,7 +51,8 @@ private:
 									const char* noticeText = NULL,
 									const char* noticeHint = NULL);
 			void				_ShowError(const char* title,
-									const BMessage* result);
+									const BMessage* result,
+									const char* explanation = NULL);
 			void				_ShowInfo(const char* title, const char* text);
 
 			// sends a wallet-core request whose answer comes back as
@@ -86,6 +88,9 @@ private:
 									const JsonValue& result);
 			void				_HandlePreparePullDebit(
 									const JsonValue& result);
+			void				_ShowBackUpPanel();
+			void				_ShowRestorePanel();
+			void				_AskRestore(const char* path);
 			void				_ShowExchangesWindow();
 			void				_RefreshExchanges();
 			void				_HandleExchangeTos(const BMessage* context,
@@ -108,6 +113,8 @@ private:
 
 			std::vector<Balance> fBalances;
 			BMessenger			fExchangesWindow;
+			BFilePanel*			fBackUpPanel;
+			BFilePanel*			fRestorePanel;
 				// from the last refresh
 
 			WalletService		fService;

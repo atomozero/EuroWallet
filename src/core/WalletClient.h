@@ -116,6 +116,14 @@ public:
 			void				DeleteExchange(
 									const std::string& exchangeBaseUrl,
 									bool purge, ResultHandler handler);
+			// Backup: wallet-core writes a copy of its database to
+			// <directory>/<stem>.sqlite3 -> {path}; importing a backup
+			// replaces the wallet's contents with it.
+			void				ExportDbToFile(const std::string& directory,
+									const std::string& stem,
+									ResultHandler handler);
+			void				ImportDbFromFile(const std::string& path,
+									ResultHandler handler);
 			void				GetExchangeTos(const std::string& exchangeBaseUrl,
 									const std::string& language,
 									ResultHandler handler);

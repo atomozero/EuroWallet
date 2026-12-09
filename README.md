@@ -52,6 +52,13 @@ Funzioni dell'interfaccia:
   indirizzo, lettura e accettazione delle condizioni, rimozione. Se un
   exchange ha ancora monete in questo portafoglio, EuroWallet mostra
   l'importo che andrebbe perso e chiede una seconda conferma;
+- **backup** (Portafoglio ▸ Backup del portafoglio…): il servizio wallet
+  salva una copia del suo database (`.sqlite3`) dove si sceglie. Il file
+  contiene le monete, quindi va custodito come il denaro;
+  **ripristino** da un backup, dopo un avviso. Con wallet-core 1.6.52-187
+  il backup funziona, mentre l'importazione fallisce dentro wallet-core
+  (`FOREIGN KEY constraint failed`) anche da riga di comando e anche in
+  un wallet vuoto; il wallet resta com'era e EuroWallet lo dice;
 - **codice QR** per i link di invio e di richiesta, da inquadrare con un
   wallet GNU Taler sul telefono;
 - **bonifico sul conto**: l'exchange riconverte le monete e le trasferisce

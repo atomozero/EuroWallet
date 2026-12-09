@@ -316,6 +316,16 @@ def answer(conn, req):
         result = {"transactionId": "txn:deposit:NEW", "depositGroupId": "D",
                   "txState": {"major": "pending", "minor": "deposit"}}
         notify = True
+    elif op == "exportDbToFile":
+        path = "%s/%s.sqlite3" % (args["directory"], args["stem"])
+        open(path, "w").write("fake wallet backup\n")
+        result = {"path": path}
+    elif op == "importDbFromFile":
+        if not args["path"].endswith((".sqlite3", ".json")):
+            return error(conn, rid, op, 7002, "DB file import only supports "
+                         ".json and .sqlite3 files")
+        result = {}
+        notify = True
     elif op == "shutdown":
         result = {}
     else:

@@ -14,9 +14,11 @@
 #include <AutoLocker.h>
 #include <Catalog.h>
 #include <Clipboard.h>
+#include <FilePanel.h>
 #include <Invoker.h>
 #include <LocaleRoster.h>
 #include <MessageRunner.h>
+#include <Path.h>
 
 #include <time.h>
 
@@ -55,6 +57,8 @@ static const int32 kPayDetailsMaxAttempts = 120;
 	// newer wallet-cores answer preparePayForUriV2 before they have the
 	// order; under slow (emulated) crypto that can take a minute
 static const bigtime_t kSendLinkRetryDelay = 1000000;
+static const char* const kBackupExtension = ".sqlite3";
+	// what exportDbToFile writes and importDbFromFile reads
 static const int32 kSendLinkMaxAttempts = 180;
 	// the exchange creates the purse; slow under emulation
 static const int64 kSecondsPerDay = 24 * 60 * 60;
@@ -89,6 +93,8 @@ App::App()
 	fWindow(NULL),
 	fReady(false),
 	fRefreshScheduled(false),
+	fBackUpPanel(NULL),
+	fRestorePanel(NULL),
 	fServiceStarts(0),
 	fConnectAttempts(0),
 	fRetryScheduled(false)
@@ -105,6 +111,8 @@ App::App()
 App::~App()
 {
 	fClient.Disconnect();
+	delete fBackUpPanel;
+	delete fRestorePanel;
 }
 
 
@@ -331,6 +339,48 @@ App::MessageReceived(BMessage* message)
 				_Reply(kRequestDeleteExchange, &context));
 			break;
 		}
+
+		case kMsgBackUpWallet:
+			_ShowBackUpPanel();
+			break;
+
+		case kMsgBackUpPathChosen:
+		{
+			entry_ref directoryRef;
+			BString name;
+			if (message->FindRef("directory", &directoryRef) != B_OK
+				|| message->FindString("name", &name) != B_OK) {
+				break;
+			}
+			BPath directory(&directoryRef);
+			// wallet-core adds the extension itself
+			if (name.EndsWith(kBackupExtension))
+				name.Truncate(name.Length() - strlen(kBackupExtension));
+			_SetStatus(B_TRANSLATE("Saving the backup…"));
+			fClient.ExportDbToFile(directory.Path(), name.String(),
+				_Reply(kRequestExportDb));
+			break;
+		}
+
+		case kMsgRestoreWallet:
+			_ShowRestorePanel();
+			break;
+
+		case kMsgRestorePathChosen:
+		{
+			entry_ref ref;
+			if (message->FindRef("refs", &ref) == B_OK)
+				_AskRestore(BPath(&ref).Path());
+			break;
+		}
+
+		case kMsgRestoreConfirmed:
+			if (message->GetInt32("which", 0) != 1)
+				break;
+			_SetStatus(B_TRANSLATE("Restoring the wallet…"));
+			fClient.ImportDbFromFile(message->GetString("path", ""),
+				_Reply(kRequestImportDb));
+			break;
 
 		case kMsgPurgeConfirmed:
 			if (message->GetInt32("which", 0) == 1) {
@@ -722,6 +772,16 @@ App::_HandleResult(BMessage* message)
 				_ShowError(B_TRANSLATE("Exchanges"), message);
 				_RefreshExchanges();
 				break;
+			case kRequestExportDb:
+				_ShowError(B_TRANSLATE("Back up the wallet"), message);
+				break;
+			case kRequestImportDb:
+				_ShowError(B_TRANSLATE("Restore the wallet"), message,
+					B_TRANSLATE("The wallet service could not restore the "
+						"backup. The balance and the history show what this "
+						"wallet holds now."));
+				_Refresh();
+				break;
 			case kRequestWireTypes:
 			case kRequestCheckDeposit:
 			case kRequestCreateDeposit:
@@ -882,6 +942,23 @@ App::_HandleResult(BMessage* message)
 		case kRequestAddExchange:
 			_SetStatus(B_TRANSLATE("Exchange added."));
 			_RefreshExchanges();
+			break;
+
+		case kRequestExportDb:
+		{
+			_SetStatus("");
+			BString text(B_TRANSLATE("The backup was saved as %path%.\n\n"
+				"It contains the coins of this wallet: whoever has the file "
+				"can spend them, so keep it in a safe place. Money spent "
+				"after the backup cannot be spent again by restoring it."));
+			text.ReplaceFirst("%path%",
+				result.Get("path").AsString().c_str());
+			_ShowInfo(B_TRANSLATE("Back up the wallet"), text.String());
+			break;
+		}
+		case kRequestImportDb:
+			_SetStatus(B_TRANSLATE("Wallet restored."));
+			_Refresh();
 			break;
 
 		case kRequestExchanges:
@@ -1240,10 +1317,12 @@ App::_SetConnection(int32 state, const char* text, const char* noticeTitle,
 
 
 void
-App::_ShowError(const char* title, const BMessage* result)
+App::_ShowError(const char* title, const BMessage* result,
+	const char* explanation)
 {
 	int64 code = result->GetInt64("code", 0);
-	BString text = ErrorExplanation(code);
+	BString text = explanation != NULL
+		? BString(explanation) : ErrorExplanation(code);
 
 	// the technical part, for support requests
 	BString hint(result->GetString("hint", ""));
@@ -1649,6 +1728,77 @@ App::_PreferredLanguage() const
 		languageCode = languages.GetString("language", "");
 	languageCode.Truncate(2);
 	return languageCode;
+}
+
+
+// #pragma mark - backup
+
+
+void
+App::_ShowBackUpPanel()
+{
+	if (!fReady) {
+		_ShowInfo(B_TRANSLATE("EuroWallet"),
+			B_TRANSLATE("EuroWallet is not connected to the wallet service. "
+				"Wait until it is connected, then try again."));
+		return;
+	}
+	if (fBackUpPanel == NULL) {
+		BMessenger target(this);
+		BMessage message(kMsgBackUpPathChosen);
+		fBackUpPanel = new BFilePanel(B_SAVE_PANEL, &target, NULL, 0, false,
+			&message);
+		fBackUpPanel->Window()->SetTitle(B_TRANSLATE("Back up the wallet"));
+	}
+
+	char date[16];
+	time_t now = time(NULL);
+	struct tm local;
+	strftime(date, sizeof(date), "%Y-%m-%d", localtime_r(&now, &local));
+	BString name;
+	name << "EuroWallet-" << date << kBackupExtension;
+	fBackUpPanel->SetSaveText(name.String());
+	fBackUpPanel->Show();
+}
+
+
+void
+App::_ShowRestorePanel()
+{
+	if (!fReady) {
+		_ShowInfo(B_TRANSLATE("EuroWallet"),
+			B_TRANSLATE("EuroWallet is not connected to the wallet service. "
+				"Wait until it is connected, then try again."));
+		return;
+	}
+	if (fRestorePanel == NULL) {
+		BMessenger target(this);
+		BMessage message(kMsgRestorePathChosen);
+		fRestorePanel = new BFilePanel(B_OPEN_PANEL, &target, NULL,
+			B_FILE_NODE, false, &message);
+		fRestorePanel->Window()->SetTitle(
+			B_TRANSLATE("Restore the wallet"));
+	}
+	fRestorePanel->Show();
+}
+
+
+void
+App::_AskRestore(const char* path)
+{
+	BString text(B_TRANSLATE("Restore the wallet from %file%?\n\n"
+		"The coins and the history in this wallet are replaced by those in "
+		"the backup. Money received since the backup was made is lost, "
+		"unless it is also in the backup."));
+	text.ReplaceFirst("%file%", BPath(path).Leaf());
+	BAlert* alert = new BAlert(B_TRANSLATE("Restore the wallet"),
+		text.String(), B_TRANSLATE("Cancel"), B_TRANSLATE("Restore"), NULL,
+		B_WIDTH_AS_USUAL, B_WARNING_ALERT);
+	alert->SetShortcut(0, B_ESCAPE);
+	alert->SetDefaultButton(alert->ButtonAt(0));
+	BMessage* reply = new BMessage(kMsgRestoreConfirmed);
+	reply->AddString("path", path);
+	alert->Go(new BInvoker(reply, this));
 }
 
 
