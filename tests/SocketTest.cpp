@@ -182,6 +182,9 @@ main(int argc, char** argv)
 	success &= CallKnown("startRefundQuery", waiter);
 	client.ListExchanges(signal);
 	success &= Call("listExchanges", waiter, true);
+	client.GetWithdrawalDetailsForAmount("https://exchange.invalid/",
+		"KUDOS:1", signal);
+	success &= CallKnown("getWithdrawalDetailsForAmount", waiter);
 
 	client.Disconnect();
 	printf("%d notifications\n", static_cast<int>(notifications));

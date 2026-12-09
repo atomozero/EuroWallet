@@ -443,6 +443,27 @@ WalletClient::PrepareBankIntegratedWithdrawal(const std::string& talerWithdrawUr
 
 
 void
+WalletClient::GetWithdrawalDetailsForAmount(
+	const std::string& exchangeBaseUrl, const std::string& amount,
+	ResultHandler handler)
+{
+	JsonValue arguments = ArgumentsWith("exchangeBaseUrl", exchangeBaseUrl);
+	arguments.Set("amount", StringValue(amount));
+	Request("getWithdrawalDetailsForAmount", arguments, handler);
+}
+
+
+void
+WalletClient::AcceptManualWithdrawal(const std::string& exchangeBaseUrl,
+	const std::string& amount, ResultHandler handler)
+{
+	JsonValue arguments = ArgumentsWith("exchangeBaseUrl", exchangeBaseUrl);
+	arguments.Set("amount", StringValue(amount));
+	Request("acceptManualWithdrawal", arguments, handler);
+}
+
+
+void
 WalletClient::ConfirmWithdrawal(const std::string& transactionId,
 	const std::string& exchangeBaseUrl, const std::string& amount,
 	ResultHandler handler)

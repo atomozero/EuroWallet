@@ -425,6 +425,73 @@ TestPayto()
 
 
 static void
+TestBankTransfer()
+{
+	CHECK_EQUAL(PercentDecode("Sandcastle+Exchange%20Inc%3A%zz"),
+		"Sandcastle Exchange Inc:%zz");
+	const char* uri = "payto://x-taler-bank/sandcastle/exchange"
+		"?receiver-name=Sandcastle%20Exchange%20Inc&amount=KUDOS%3A5"
+		"&message=Taler%20ABGEQ0CN";
+	CHECK_EQUAL(PaytoParameter(uri, "message"), "Taler ABGEQ0CN");
+	CHECK_EQUAL(PaytoParameter(uri, "amount"), "KUDOS:5");
+	CHECK_EQUAL(PaytoParameter(uri, "receiver"), "");
+	CHECK_EQUAL(PaytoParameter("payto://iban/X", "message"), "");
+	CHECK_EQUAL(PaytoAccount(uri), "exchange");
+	CHECK_EQUAL(PaytoAccount("payto://iban/BICXXXXX/DE89370400440532013000"
+		"?receiver-name=A"), "DE89370400440532013000");
+
+	// wallet-core 1.6: the subject is in the transfer options
+	JsonValue transaction;
+	CHECK(JsonValue::Parse("{\"transactionId\":\"txn:withdrawal:M\","
+		" \"type\":\"withdrawal\","
+		" \"txState\":{\"major\":\"pending\","
+		"  \"minor\":\"exchange-wait-reserve\"},"
+		" \"amountRaw\":\"KUDOS:5\",\"amountEffective\":\"KUDOS:5\","
+		" \"withdrawalDetails\":{\"type\":\"manual-transfer\","
+		"  \"reservePub\":\"ABGEQ0CN\","
+		"  \"exchangePaytoUris\":[\"payto://x-taler-bank/sandcastle/exchange"
+		"?receiver-name=Old&message=Taler%20ABGEQ0CN\"],"
+		"  \"exchangeCreditAccountDetails\":["
+		"   {\"status\":\"error\",\"paytoUri\":\"payto://iban/BAD\"},"
+		"   {\"status\":\"ok\",\"priority\":0,"
+		"    \"paytoUri\":\"payto://x-taler-bank/sandcastle/exchange"
+		"?receiver-name=Sandcastle+Exchange+Inc\","
+		"    \"transferAmount\":\"KUDOS:5\","
+		"    \"transferOptions\":[{\"type\":\"payto\","
+		"     \"paytoUri\":\"payto://x-taler-bank/sandcastle/exchange"
+		"?receiver-name=Sandcastle%20Exchange%20Inc&amount=KUDOS%3A5"
+		"&message=Taler%20ABGEQ0CN\",\"qrCodes\":[]}]}]}}", transaction));
+	TransactionSummary summary;
+	CHECK(ParseTransaction(transaction, summary));
+	CHECK_EQUAL(PaytoAccount(summary.transfer.payto), "exchange");
+	CHECK_EQUAL(summary.transfer.receiverName, "Sandcastle Exchange Inc");
+	CHECK_EQUAL(summary.transfer.subject, "Taler ABGEQ0CN");
+	CHECK_EQUAL(summary.transfer.amount, "KUDOS:5");
+
+	// wallet-core 1.2: only exchangePaytoUris
+	CHECK(JsonValue::Parse("{\"transactionId\":\"txn:withdrawal:N\","
+		" \"type\":\"withdrawal\",\"amountRaw\":\"EUR:20\","
+		" \"withdrawalDetails\":{\"type\":\"manual-transfer\","
+		"  \"reservePub\":\"RESERVE\","
+		"  \"exchangePaytoUris\":[\"payto://iban/DE89370400440532013000"
+		"?receiver-name=Exchange%20AG\"]}}", transaction));
+	CHECK(ParseTransaction(transaction, summary));
+	CHECK_EQUAL(PaytoAccount(summary.transfer.payto),
+		"DE89370400440532013000");
+	CHECK_EQUAL(summary.transfer.receiverName, "Exchange AG");
+	CHECK_EQUAL(summary.transfer.subject, "RESERVE");
+	CHECK_EQUAL(summary.transfer.amount, "EUR:20");
+
+	// a withdrawal started at the bank needs no transfer from the user
+	CHECK(JsonValue::Parse("{\"transactionId\":\"txn:withdrawal:B\","
+		" \"type\":\"withdrawal\",\"withdrawalDetails\":"
+		" {\"type\":\"taler-bank-integration-api\"}}", transaction));
+	CHECK(ParseTransaction(transaction, summary));
+	CHECK(summary.transfer.payto.empty());
+}
+
+
+static void
 TestMarkdown()
 {
 	const char* terms =
@@ -503,6 +570,7 @@ main()
 	TestClient();
 	TestModels();
 	TestPayto();
+	TestBankTransfer();
 	TestMarkdown();
 
 	printf("%d checks, %d failures\n", static_cast<int>(sChecks),

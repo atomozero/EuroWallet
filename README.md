@@ -11,7 +11,7 @@ Wallet nativo **GNU Taler** per **Haiku** e **RenkuOS**, scritto con la Be API.
 
 | Parte | Stato |
 |-------|-------|
-| Core portabile (`src/core`) | Compila senza warning con `-Wall -Wextra -Werror` su **Haiku R1/beta6** (gcc 15.3) e su Linux. 154 controlli unitari superati. Su Linux è pulito anche con ASan/UBSan e TSan. |
+| Core portabile (`src/core`) | Compila senza warning con `-Wall -Wextra -Werror` su **Haiku R1/beta6** (gcc 15.3) e su Linux. 176 controlli unitari superati. Su Linux è pulito anche con ASan/UBSan e TSan. |
 | Trasporto socket verso `taler-wallet-cli advanced serve` | Provato su Haiku contro wallet-core **1.2.1** e contro i sorgenti recenti (**1.6.52-187**, commit `a821326`). Con le versioni 1.2.x si usa `preparePayForUri` al posto di `preparePayForUriV2`; con le recenti, che caricano l'ordine in background, EuroWallet attende che l'ordine sia arrivato prima di chiedere la conferma. |
 | Interfaccia Haiku (`src/haiku`) | Avvia da sé il servizio wallet se non è attivo. Compila e si avvia su Haiku R1/beta6 x86_64 (in QEMU). **Prelievo reale riuscito**: 25 KUDOS dalla banca demo, con condizioni dell'exchange e conferma fatte nelle finestre di EuroWallet. **Invio reale riuscito**: 5 KUDOS inviati con un link `taler://pay-push`, accettato da un secondo wallet. **Bonifico reale riuscito**: 10 KUDOS arrivati sul conto della banca demo. **Richiesta di denaro reale riuscita** nei due sensi: 3 KUDOS chiesti da EuroWallet e pagati da un secondo wallet, poi 2 KUDOS chiesti dal secondo wallet e pagati da EuroWallet. **Gestione degli exchange provata con un wallet reale**: aggiunta di `exchange.test.taler.net`, lettura e accettazione delle sue condizioni, rimozione; per l'exchange che ha ancora monete, EuroWallet avvisa che il denaro andrebbe perso. Pagamento, denaro ricevuto e annullamento sono stati provati solo con il server finto. |
 | Trasporto embedded (`libtalerwalletcore`) | Bozza non verificata e non compilata: serve il port di quickjs-tart. |
@@ -74,6 +74,14 @@ Funzioni dell'interfaccia:
   cifre di verifica prima dell'invio); la banca demo di GNU Taler usa
   invece conti con un nome (`x-taler-bank`), e EuroWallet chiede quel tipo
   di conto quando l'exchange accetta solo quello.
+- **prelievo con un bonifico** (Portafoglio ▸ Preleva con un bonifico…),
+  per le banche che non offrono GNU Taler: si sceglie l'exchange e
+  l'importo, EuroWallet mostra le commissioni e poi i dati del bonifico
+  (beneficiario, conto, importo, causale), ognuno con un pulsante per
+  copiarlo. Le monete arrivano quando l'exchange riceve il denaro; fino ad
+  allora i dati restano nei dettagli della transazione. Provato con
+  wallet-core 1.6.52-187 e la banca demo: bonifico di 5 KUDOS, monete
+  arrivate in un paio di minuti.
 
 ## Compilare ed eseguire su Haiku / RenkuOS
 

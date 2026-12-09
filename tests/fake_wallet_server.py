@@ -331,6 +331,36 @@ def answer(conn, req):
         result = {"transactionId": "txn:deposit:NEW", "depositGroupId": "D",
                   "txState": {"major": "pending", "minor": "deposit"}}
         notify = True
+    elif op == "getWithdrawalDetailsForAmount":
+        value = float(args["amount"].split(":")[1])
+        result = {"exchangeBaseUrl": args["exchangeBaseUrl"],
+                  "amountRaw": args["amount"],
+                  "amountEffective": "KUDOS:%g" % round(value - 0.06, 2),
+                  "numCoins": 6, "withdrawalAccountsList": [],
+                  "kycRequired": False}
+    elif op == "acceptManualWithdrawal":
+        reserve = "ABGEQ0CNRCYH37MW2QAF625T7E7D9MAW4H186B256R1J88E1XMAG"
+        account = ("payto://iban/DE89370400440532013000?receiver-name="
+                   "Demo%20Exchange%20AG")
+        value = float(args["amount"].split(":")[1])
+        t = tx("txn:withdrawal:M1", "withdrawal", 0, "pending",
+               args["amount"], "KUDOS:%g" % round(value - 0.06, 2),
+               minor="exchange-wait-reserve", actions=["abort", "suspend"])
+        t["withdrawalDetails"] = {
+            "type": "manual-transfer", "reservePub": reserve,
+            "exchangePaytoUris": [account + "&message=Taler%20" + reserve],
+            "exchangeCreditAccountDetails": [{
+                "status": "ok", "paytoUri": account,
+                "transferAmount": args["amount"], "transferOptions": [{
+                    "type": "payto", "qrCodes": [],
+                    "paytoUri": account + "&amount=" + args["amount"].replace(
+                        ":", "%3A") + "&message=Taler%20" + reserve}]}]}
+        TRANSACTIONS[:] = [x for x in TRANSACTIONS
+                           if x["transactionId"] != "txn:withdrawal:M1"]
+        TRANSACTIONS.insert(0, t)
+        result = {"transactionId": t["transactionId"], "reservePub": reserve,
+                  "withdrawalAccountsList": []}
+        notify = True
     elif op == "startRefundQuery":
         # the bookshop refunds the shipping of the second order once
         if (args["transactionId"] == "txn:payment:P2" and not any(

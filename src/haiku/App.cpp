@@ -23,6 +23,7 @@
 #include <time.h>
 
 #include "Amount.h"
+#include "BankTransferWindow.h"
 #include "ConfirmWindow.h"
 #include "ConnectionView.h"
 #include "DetailsView.h"
@@ -40,6 +41,7 @@
 #include "TalerUri.h"
 #include "TosWindow.h"
 #include "WalletMessages.h"
+#include "WithdrawWindow.h"
 
 
 #undef B_TRANSLATION_CONTEXT
@@ -302,6 +304,35 @@ App::MessageReceived(BMessage* message)
 
 		case kMsgFlowCancelled:
 			_SetStatus("");
+			break;
+
+		case kMsgShowWithdrawWindow:
+			if (fReady) {
+				fClient.ListExchanges(_Reply(kRequestWithdrawExchanges));
+			}
+			break;
+
+		case kMsgWithdrawManually:
+		{
+			// first the exchange's terms of service, as for a withdrawal
+			// started at the bank
+			BMessage context;
+			context.AddBool("manual", true);
+			context.AddString("exchange", message->GetString("exchange", ""));
+			context.AddString("amount", message->GetString("amount", ""));
+			_SetStatus(B_TRANSLATE("Asking the exchange…"));
+			fClient.GetExchangeTos(message->GetString("exchange", ""),
+				_PreferredLanguage().String(),
+				_Reply(kRequestWithdrawalTos, &context));
+			break;
+		}
+
+		case kMsgConfirmManualWithdrawal:
+			_SetStatus(B_TRANSLATE("Starting the withdrawal…"));
+			fClient.AcceptManualWithdrawal(
+				message->GetString("exchange", ""),
+				message->GetString("amount", ""),
+				_Reply(kRequestAcceptManual));
 			break;
 
 		case kMsgShowExchangesWindow:
@@ -741,7 +772,14 @@ App::_HandleResult(BMessage* message)
 			case kRequestWithdrawalTos:
 			case kRequestAcceptTos:
 			case kRequestConfirmWithdrawal:
+			case kRequestWithdrawExchanges:
+			case kRequestManualDetails:
+			case kRequestBankTransfer:
 				_ShowError(B_TRANSLATE("Withdrawal"), message);
+				break;
+			case kRequestAcceptManual:
+				_ShowError(B_TRANSLATE("Withdrawal"), message);
+				_Refresh();
 				break;
 			case kRequestSendLink:
 				if (message->GetBool("asking", false)) {
@@ -924,8 +962,35 @@ App::_HandleResult(BMessage* message)
 			_HandleWithdrawalTos(message, result);
 			break;
 		case kRequestAcceptTos:
-			_AskConfirmWithdrawal(message);
+			if (message->GetBool("manual", false))
+				_CheckManualWithdrawal(message);
+			else
+				_AskConfirmWithdrawal(message);
 			break;
+		case kRequestWithdrawExchanges:
+			_HandleWithdrawExchanges(result);
+			break;
+		case kRequestManualDetails:
+			_SetStatus("");
+			_AskConfirmManualWithdrawal(message, result);
+			break;
+		case kRequestAcceptManual:
+			_SetStatus(B_TRANSLATE("Withdrawal started."));
+			_Refresh();
+			// the transaction has the details of the transfer to make
+			fClient.GetTransactionById(
+				result.Get("transactionId").AsString(),
+				_Reply(kRequestBankTransfer));
+			break;
+		case kRequestBankTransfer:
+		{
+			TransactionSummary transaction;
+			if (ParseTransaction(result, transaction)
+				&& !transaction.transfer.payto.empty()) {
+				(new BankTransferWindow(transaction))->Show();
+			}
+			break;
+		}
 		case kRequestConfirmWithdrawal:
 			// what is left to do (confirming at the bank) is shown in the
 			// transaction's status
@@ -1151,16 +1216,26 @@ App::_HandlePrepareWithdrawal(const JsonValue& result)
 void
 App::_HandleWithdrawalTos(BMessage* message, const JsonValue& result)
 {
+	bool manual = message->GetBool("manual", false);
 	std::string tosStatus = result.Get("tosStatus").AsString();
 	if (tosStatus == "accepted" || tosStatus == "missing-tos") {
-		_AskConfirmWithdrawal(message);
+		if (manual)
+			_CheckManualWithdrawal(message);
+		else
+			_AskConfirmWithdrawal(message);
 		return;
 	}
 
+	_SetStatus("");
 	BMessage accept(*message);
 	accept.what = kMsgAcceptTos;
-	BMessage decline(kMsgCancelTransaction);
-	decline.AddString("transactionId", message->GetString("transactionId", ""));
+	// a withdrawal started at the bank exists already and is cancelled;
+	// a manual one does not exist yet
+	BMessage decline(manual ? kMsgFlowCancelled : kMsgCancelTransaction);
+	if (!manual) {
+		decline.AddString("transactionId",
+			message->GetString("transactionId", ""));
+	}
 	BString intro(B_TRANSLATE("This is the first time you use the exchange "
 		"%exchange%. Please read and accept its terms of service to continue "
 		"the withdrawal."));
@@ -1208,6 +1283,86 @@ App::_AskConfirmWithdrawal(const BMessage* context)
 	window->SetConfirmLabel(button.String());
 	window->SetNote(B_TRANSLATE("The exchange may keep a small fee: the "
 		"amount credited is shown in the transaction once it is complete."));
+	window->Go();
+}
+
+
+void
+App::_HandleWithdrawExchanges(const JsonValue& result)
+{
+	std::vector<ExchangeSummary> exchanges;
+	ParseExchanges(result, exchanges);
+	// an exchange that was never reached has no currency yet
+	std::vector<ExchangeSummary> usable;
+	for (size_t i = 0; i < exchanges.size(); i++) {
+		if (!exchanges[i].currency.empty())
+			usable.push_back(exchanges[i]);
+	}
+	if (usable.empty()) {
+		_ShowInfo(B_TRANSLATE("Withdrawal"),
+			B_TRANSLATE("To withdraw by bank transfer, first add an exchange "
+				"in Wallet ▸ Exchanges."));
+		return;
+	}
+	(new WithdrawWindow(BMessenger(this), usable))->Show();
+}
+
+
+void
+App::_CheckManualWithdrawal(const BMessage* context)
+{
+	BMessage request;
+	request.AddBool("manual", true);
+	request.AddString("exchange", context->GetString("exchange", ""));
+	request.AddString("amount", context->GetString("amount", ""));
+	_SetStatus(B_TRANSLATE("Asking the exchange…"));
+	fClient.GetWithdrawalDetailsForAmount(context->GetString("exchange", ""),
+		context->GetString("amount", ""),
+		_Reply(kRequestManualDetails, &request));
+}
+
+
+void
+App::_AskConfirmManualWithdrawal(const BMessage* context,
+	const JsonValue& result)
+{
+	std::string exchange = context->GetString("exchange", "");
+	std::string raw = result.Get("amountRaw").AsString();
+	std::string effective = result.Get("amountEffective").AsString();
+	if (raw.empty())
+		raw = context->GetString("amount", "");
+	if (effective.empty())
+		effective = raw;
+
+	BMessage confirm(kMsgConfirmManualWithdrawal);
+	confirm.AddString("exchange", exchange.c_str());
+	confirm.AddString("amount", raw.c_str());
+	BMessage cancel(kMsgFlowCancelled);
+
+	ConfirmWindow* window = new ConfirmWindow(
+		B_TRANSLATE("Withdraw by bank transfer"),
+		B_TRANSLATE("Confirm the withdrawal"),
+		B_TRANSLATE("Next you transfer the amount from your bank account to "
+			"the exchange, which then issues the coins to this wallet."),
+		BMessenger(this), confirm, cancel);
+	DetailsView* details = window->Details();
+	details->AddRow(B_TRANSLATE("Exchange:"), HostOf(exchange).String());
+	details->AddSeparator();
+	details->AddRow(B_TRANSLATE("You transfer:"),
+		FormatAmountString(raw).String());
+	BString fees = FeesBetween(raw, effective);
+	if (!fees.IsEmpty())
+		details->AddRow(B_TRANSLATE("Fees:"), fees.String());
+	details->AddTotalRow(B_TRANSLATE("You receive:"),
+		FormatAmountString(effective).String());
+
+	BString button(B_TRANSLATE("Withdraw %amount%"));
+	button.ReplaceFirst("%amount%", FormatAmountString(raw));
+	window->SetConfirmLabel(button.String());
+	window->SetNote(result.Get("kycRequired").AsBool(false)
+		? B_TRANSLATE("The exchange will ask you to verify your identity "
+			"before it issues the coins.")
+		: B_TRANSLATE("Next you get the details for the bank transfer."));
 	window->Go();
 }
 

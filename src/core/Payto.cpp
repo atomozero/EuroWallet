@@ -89,6 +89,71 @@ PercentEncode(const std::string& text)
 }
 
 
+static int
+HexValue(char character)
+{
+	if (character >= '0' && character <= '9')
+		return character - '0';
+	if (character >= 'a' && character <= 'f')
+		return character - 'a' + 10;
+	if (character >= 'A' && character <= 'F')
+		return character - 'A' + 10;
+	return -1;
+}
+
+
+std::string
+PercentDecode(const std::string& text)
+{
+	std::string decoded;
+	for (size_t i = 0; i < text.size(); i++) {
+		if (text[i] == '+')
+			decoded += ' ';
+		else if (text[i] == '%' && i + 2 < text.size()
+			&& HexValue(text[i + 1]) >= 0 && HexValue(text[i + 2]) >= 0) {
+			decoded += static_cast<char>(HexValue(text[i + 1]) * 16
+				+ HexValue(text[i + 2]));
+			i += 2;
+		} else
+			decoded += text[i];
+	}
+	return decoded;
+}
+
+
+std::string
+PaytoParameter(const std::string& payto, const std::string& name)
+{
+	size_t start = payto.find('?');
+	while (start != std::string::npos) {
+		start++;
+		size_t end = payto.find('&', start);
+		std::string pair = payto.substr(start,
+			end == std::string::npos ? std::string::npos : end - start);
+		size_t equals = pair.find('=');
+		if (equals != std::string::npos && pair.substr(0, equals) == name)
+			return PercentDecode(pair.substr(equals + 1));
+		start = end;
+	}
+	return "";
+}
+
+
+std::string
+PaytoAccount(const std::string& payto)
+{
+	std::string target = payto.substr(0, payto.find('?'));
+	if (target.compare(0, sizeof("payto://iban/") - 1, kIbanPrefix) == 0
+		|| target.compare(0, sizeof("payto://x-taler-bank/") - 1,
+			kTalerBankPrefix) == 0) {
+		// the last path segment: the IBAN after an optional BIC, or the
+		// account after the bank's host
+		return target.substr(target.rfind('/') + 1);
+	}
+	return target;
+}
+
+
 std::string
 IbanPayto(const std::string& iban, const std::string& receiverName)
 {

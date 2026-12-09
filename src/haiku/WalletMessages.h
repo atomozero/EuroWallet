@@ -77,6 +77,11 @@ enum {
 		// from the open panel: "refs"
 	kMsgRestoreConfirmed		= 'rsok',
 		// "path", "which": answer to the warning
+	kMsgShowWithdrawWindow		= 'wdsw',
+	kMsgWithdrawManually		= 'wdmn',
+		// "exchange", "amount": from WithdrawWindow
+	kMsgConfirmManualWithdrawal	= 'cmwd',
+		// "exchange", "amount"
 	kMsgCheckRefund				= 'ckrf',
 		// "transactionId" of a payment
 	kMsgFlowCancelled			= 'fcnl',
@@ -137,7 +142,11 @@ enum wallet_request {
 	kRequestDeleteExchange,
 	kRequestExportDb,
 	kRequestImportDb,
-	kRequestCheckRefund
+	kRequestCheckRefund,
+	kRequestWithdrawExchanges,
+	kRequestManualDetails,
+	kRequestAcceptManual,
+	kRequestBankTransfer
 };
 
 

@@ -28,6 +28,19 @@ std::string FormatIban(const std::string& iban);
 // Percent-encodes everything except unreserved characters (RFC 3986).
 std::string PercentEncode(const std::string& text);
 
+// Undoes PercentEncode(); "+" stands for a space, as in the query of a
+// URI. Malformed escapes are kept as they are.
+std::string PercentDecode(const std::string& text);
+
+// The decoded value of a parameter in the query of a payto URI, such as
+// "receiver-name", "amount" or "message"; empty if it is not there.
+std::string PaytoParameter(const std::string& payto, const std::string& name);
+
+// The account part of a payto URI as it is entered in a bank's form: the
+// IBAN without spaces, or the account name for a Taler bank; the URI
+// without its query otherwise.
+std::string PaytoAccount(const std::string& payto);
+
 // "payto://iban/<IBAN>?receiver-name=<name>"
 std::string IbanPayto(const std::string& iban, const std::string& receiverName);
 

@@ -68,6 +68,13 @@ private:
 			void				_HandleWithdrawalTos(BMessage* message,
 									const JsonValue& result);
 			void				_AskConfirmWithdrawal(const BMessage* context);
+			void				_HandleWithdrawExchanges(
+									const JsonValue& result);
+			void				_CheckManualWithdrawal(
+									const BMessage* context);
+			void				_AskConfirmManualWithdrawal(
+									const BMessage* context,
+									const JsonValue& result);
 			void				_HandlePreparePushCredit(const JsonValue& result);
 
 			// The user declined: abort the transaction if it is still

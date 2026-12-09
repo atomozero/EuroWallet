@@ -14,6 +14,7 @@ CORE = ../core
 
 SRCS = \
 	App.cpp \
+	BankTransferWindow.cpp \
 	ConfirmWindow.cpp \
 	ConnectionView.cpp \
 	DepositWindow.cpp \
@@ -31,6 +32,7 @@ SRCS = \
 	TransactionColumns.cpp \
 	TransactionWindow.cpp \
 	WalletService.cpp \
+	WithdrawWindow.cpp \
 	WrappedText.cpp \
 	$(CORE)/Amount.cpp \
 	$(CORE)/JsonValue.cpp \

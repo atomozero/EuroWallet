@@ -129,6 +129,10 @@ MainWindow::_BuildMenuBar()
 		new BMessage(kMsgShowRequestWindow));
 	item->SetTarget(be_app);
 	walletMenu->AddItem(item);
+	item = new BMenuItem(B_TRANSLATE("Withdraw by bank transfer…"),
+		new BMessage(kMsgShowWithdrawWindow));
+	item->SetTarget(be_app);
+	walletMenu->AddItem(item);
 	item = new BMenuItem(B_TRANSLATE("Transfer to a bank account…"),
 		new BMessage(kMsgShowDepositWindow));
 	item->SetTarget(be_app);
@@ -496,7 +500,8 @@ MainWindow::_UpdateNotice()
 	if (fConnected) {
 		fNoticeTitleView->SetText(B_TRANSLATE("No transactions yet"));
 		fNoticeTextView->SetText(B_TRANSLATE("To add money, start a withdrawal "
-			"on your bank's website and open the Taler link it gives you."));
+			"on your bank's website and open the Taler link it gives you, or "
+			"choose Wallet ▸ Withdraw by bank transfer."));
 		fNoticeHintView->SetText(B_TRANSLATE("Payments, refunds and money "
 			"received will be listed here."));
 	} else if (!fNoticeTitle.IsEmpty()) {

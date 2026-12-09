@@ -70,6 +70,60 @@ ParseBalances(const JsonValue& result, std::vector<Balance>& _balances)
 }
 
 
+// A withdrawal that waits for the user's bank transfer: wallet-core lists
+// the exchange's accounts, and since 1.4 the transfer options with the
+// subject already in the URI. Older versions have exchangePaytoUris.
+static BankTransfer
+ParseBankTransfer(const JsonValue& details, const Amount& amountRaw)
+{
+	BankTransfer transfer;
+	if (details.Get("type").AsString() != "manual-transfer")
+		return transfer;
+
+	const JsonValue* best = NULL;
+	const JsonValue& accounts = details.Get("exchangeCreditAccountDetails");
+	for (size_t i = 0; i < accounts.Size(); i++) {
+		const JsonValue& account = accounts.At(i);
+		if (account.Get("status").AsString() != "ok")
+			continue;
+		if (best == NULL || account.Get("priority").AsInt(0)
+				> best->Get("priority").AsInt(0)) {
+			best = &account;
+		}
+	}
+
+	if (best != NULL) {
+		transfer.payto = best->Get("paytoUri").AsString();
+		transfer.amount = best->Get("transferAmount").AsString();
+		const JsonValue& options = best->Get("transferOptions");
+		for (size_t i = 0; i < options.Size(); i++) {
+			if (options.At(i).Get("type").AsString() == "payto") {
+				transfer.payto = options.At(i).Get("paytoUri").AsString();
+				break;
+			}
+		}
+	}
+	if (transfer.payto.empty() || PaytoParameter(transfer.payto,
+			"message").empty()) {
+		std::string uri = details.Get("exchangePaytoUris").At(0).AsString();
+		if (!uri.empty())
+			transfer.payto = uri;
+	}
+	if (transfer.payto.empty())
+		return transfer;
+
+	transfer.receiverName = PaytoParameter(transfer.payto, "receiver-name");
+	transfer.subject = PaytoParameter(transfer.payto, "message");
+	if (transfer.subject.empty())
+		transfer.subject = details.Get("reservePub").AsString();
+	if (transfer.amount.empty())
+		transfer.amount = PaytoParameter(transfer.payto, "amount");
+	if (transfer.amount.empty() && !amountRaw.IsZero())
+		transfer.amount = amountRaw.ToString();
+	return transfer;
+}
+
+
 bool
 ParseTransaction(const JsonValue& transaction, TransactionSummary& _summary)
 {
@@ -102,6 +156,8 @@ ParseTransaction(const JsonValue& transaction, TransactionSummary& _summary)
 	summary.talerUri = transaction.Get("talerUri").AsString();
 	summary.targetPayto = transaction.Get("targetPaytoUri").AsString();
 	summary.expiration = info.Get("expiration").Get("t_s").AsInt(0);
+	summary.transfer = ParseBankTransfer(transaction.Get("withdrawalDetails"),
+		summary.amountRaw);
 	if (!summary.description.empty()) {
 		summary.summary = summary.description;
 		if (!summary.merchant.empty())

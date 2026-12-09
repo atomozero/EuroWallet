@@ -258,8 +258,12 @@ TransactionNeedsAttention(const TransactionSummary& transaction)
 {
 	const std::string& major = transaction.stateMajor;
 	const std::string& minor = transaction.stateMinor;
+	// the user has to act: confirm, prove who they are, or make the bank
+	// transfer of a manual withdrawal
 	return major == "dialog" || IsIdentityCheck(minor)
-		|| minor == "bank-confirm-transfer";
+		|| minor == "bank-confirm-transfer"
+		|| (minor == "exchange-wait-reserve"
+			&& !transaction.transfer.payto.empty());
 }
 
 

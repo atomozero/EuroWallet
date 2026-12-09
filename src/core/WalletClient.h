@@ -148,6 +148,18 @@ public:
 									const std::string& amount,
 									ResultHandler handler);
 
+			// Withdrawal by a bank transfer the user makes: the fees for an
+			// amount, then the withdrawal itself, which waits for the
+			// transfer (see BankTransfer).
+			void				GetWithdrawalDetailsForAmount(
+									const std::string& exchangeBaseUrl,
+									const std::string& amount,
+									ResultHandler handler);
+			void				AcceptManualWithdrawal(
+									const std::string& exchangeBaseUrl,
+									const std::string& amount,
+									ResultHandler handler);
+
 			// Sending money to someone: check -> {type: "ok", amountEffective,
 			// maxExpirationDate, ...} or {type: "insufficient-balance"},
 			// then initiate -> {transactionId}; the taler://pay-push link

@@ -14,6 +14,7 @@
 #include <SpaceLayoutItem.h>
 #include <StringView.h>
 
+#include "BankTransferWindow.h"
 #include "DetailsView.h"
 #include "Formatting.h"
 #include "Payto.h"
@@ -28,6 +29,7 @@
 
 static const uint32 kMsgCopyId = 'cpid';
 static const uint32 kMsgShowLink = 'shln';
+static const uint32 kMsgShowTransfer = 'shtr';
 static const uint32 kMsgCheckRefundClicked = 'ckrc';
 static const uint32 kMsgAbortClicked = 'abcl';
 static const uint32 kMsgDeleteClicked = 'dlcl';
@@ -134,6 +136,13 @@ TransactionWindow::TransactionWindow(const TransactionSummary& transaction,
 		buttons->AddView(new BButton("show link", B_TRANSLATE("Show link…"),
 			new BMessage(kMsgShowLink)));
 	}
+	// a withdrawal waiting for the user's bank transfer
+	if (!transaction.transfer.payto.empty()
+		&& transaction.stateMajor == "pending") {
+		buttons->AddView(new BButton("show transfer",
+			B_TRANSLATE("Bank transfer details…"),
+			new BMessage(kMsgShowTransfer)));
+	}
 	// merchants can refund a completed payment later
 	if (transaction.type == "payment" && transaction.stateMajor == "done") {
 		buttons->AddView(new BButton("check refund",
@@ -173,6 +182,9 @@ TransactionWindow::MessageReceived(BMessage* message)
 				fTransaction.description.c_str(),
 				fTransaction.talerUri.c_str(),
 				static_cast<time_t>(fTransaction.expiration)))->Show();
+			break;
+		case kMsgShowTransfer:
+			(new BankTransferWindow(fTransaction))->Show();
 			break;
 		case kMsgCheckRefundClicked:
 			_SendAction(kMsgCheckRefund);

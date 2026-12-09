@@ -32,6 +32,19 @@ struct Balance {
 };
 
 
+// What to put in the bank transfer that funds a withdrawal from an
+// exchange: the coins are issued once the exchange receives it.
+struct BankTransfer {
+			std::string			payto;
+				// the exchange's account; empty if no transfer is expected
+			std::string			receiverName;
+			std::string			subject;
+				// must be used as it is: it names this wallet's reserve
+			std::string			amount;
+				// AmountString, in the currency of the account
+};
+
+
 struct TransactionSummary {
 								TransactionSummary();
 
@@ -63,6 +76,8 @@ struct TransactionSummary {
 			int64				expiration;
 				// money sent to someone: when it comes back if unclaimed;
 				// 0 if unknown
+			BankTransfer		transfer;
+				// withdrawal by bank transfer
 
 			bool				HasAction(const std::string& action) const;
 };
