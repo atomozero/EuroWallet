@@ -404,19 +404,53 @@ WalletClient::ConfirmWithdrawal(const std::string& transactionId,
 void
 WalletClient::CheckPeerPushDebit(const std::string& amount, ResultHandler handler)
 {
-	Request("checkPeerPushDebitV2", ArgumentsWith("amount", amount), handler);
+	// wallet-cores before 0.14 know only the first version
+	_RequestWithFallback("checkPeerPushDebitV2", "checkPeerPushDebit",
+		ArgumentsWith("amount", amount), handler);
 }
 
 
 void
 WalletClient::InitiatePeerPushDebit(const std::string& amount,
-	const std::string& summary, ResultHandler handler)
+	const std::string& summary, int64 expiration, ResultHandler handler)
 {
 	JsonValue terms = ArgumentsWith("amount", amount);
 	terms.Set("summary", StringValue(summary));
+	JsonValue timestamp = JsonValue::MakeObject();
+	timestamp.Set("t_s", JsonValue::MakeNumber(expiration));
+	terms.Set("purse_expiration", timestamp);
 	JsonValue arguments = JsonValue::MakeObject();
 	arguments.Set("partialContractTerms", terms);
 	Request("initiatePeerPushDebit", arguments, handler);
+}
+
+
+void
+WalletClient::GetDepositWireTypes(const std::string& currency,
+	ResultHandler handler)
+{
+	Request("getDepositWireTypes", ArgumentsWith("currency", currency),
+		handler);
+}
+
+
+void
+WalletClient::CheckDeposit(const std::string& paytoUri,
+	const std::string& amount, ResultHandler handler)
+{
+	JsonValue arguments = ArgumentsWith("depositPaytoUri", paytoUri);
+	arguments.Set("amount", StringValue(amount));
+	Request("checkDeposit", arguments, handler);
+}
+
+
+void
+WalletClient::CreateDepositGroup(const std::string& paytoUri,
+	const std::string& amount, ResultHandler handler)
+{
+	JsonValue arguments = ArgumentsWith("depositPaytoUri", paytoUri);
+	arguments.Set("amount", StringValue(amount));
+	Request("createDepositGroup", arguments, handler);
 }
 
 

@@ -15,6 +15,7 @@
 
 #include "Amount.h"
 #include "JsonValue.h"
+#include "Payto.h"
 #include "TalerUri.h"
 #include "WalletClient.h"
 #include "WalletModels.h"
@@ -358,6 +359,53 @@ TestModels()
 	CHECK(!transactions[0].HasAction("abort"));
 	CHECK(transactions[1].description.empty());
 	CHECK_EQUAL(transactions[1].exchangeBaseUrl, "https://exchange.example/");
+
+	CHECK(JsonValue::Parse("{\"transactions\":["
+		"{\"transactionId\":\"txn:peer-push-debit:P\","
+		" \"type\":\"peer-push-debit\",\"txState\":{\"major\":\"pending\"},"
+		" \"amountRaw\":\"EUR:5\",\"amountEffective\":\"EUR:5.1\","
+		" \"info\":{\"summary\":\"Pizza\",\"expiration\":{\"t_s\":1765900000}},"
+		" \"talerUri\":\"taler://pay-push/ex.example/ABC\"},"
+		"{\"transactionId\":\"txn:deposit:D\",\"type\":\"deposit\","
+		" \"txState\":{\"major\":\"done\"},"
+		" \"amountRaw\":\"EUR:20\",\"amountEffective\":\"EUR:20.2\","
+		" \"targetPaytoUri\":\"payto://iban/DE89370400440532013000"
+		"?receiver-name=Mario\"}"
+		"]}", result));
+	transactions.clear();
+	CHECK(ParseTransactions(result, transactions));
+	CHECK(transactions.size() == 2);
+	CHECK_EQUAL(transactions[0].talerUri, "taler://pay-push/ex.example/ABC");
+	CHECK(transactions[0].expiration == 1765900000);
+	CHECK(!transactions[0].incoming);
+	CHECK_EQUAL(transactions[1].summary, "DE89 3704 0044 0532 0130 00");
+}
+
+
+static void
+TestPayto()
+{
+	CHECK_EQUAL(NormalizeIban(" de89 3704 0044\t0532 0130 00 "),
+		"DE89370400440532013000");
+	CHECK(IsValidIban("DE89370400440532013000"));
+	CHECK(IsValidIban("IT60X0542811101000000123456"));
+	CHECK(!IsValidIban("IT60X0542811101000000123457"));
+	CHECK(!IsValidIban("DE8937040044"));
+	CHECK(!IsValidIban("de89370400440532013000"));
+	CHECK(!IsValidIban("DE89-370400440532013000"));
+	CHECK_EQUAL(FormatIban("IT60X0542811101000000123456"),
+		"IT60 X054 2811 1010 0000 0123 456");
+	CHECK_EQUAL(PercentEncode("Rossi & Figli"), "Rossi%20%26%20Figli");
+	CHECK_EQUAL(IbanPayto("DE89370400440532013000", "Anna M\xC3\xBCller"),
+		"payto://iban/DE89370400440532013000?receiver-name=Anna%20M%C3%BCller");
+	CHECK_EQUAL(TalerBankPayto("bank.demo.taler.net", "ewtest", "Test"),
+		"payto://x-taler-bank/bank.demo.taler.net/ewtest?receiver-name=Test");
+	CHECK_EQUAL(PaytoDisplayName("payto://iban/BICXXXXX/DE89370400440532013000"),
+		"DE89 3704 0044 0532 0130 00");
+	CHECK_EQUAL(PaytoDisplayName(
+		"payto://x-taler-bank/bank.demo.taler.net/ewtest?receiver-name=T"),
+		"ewtest (bank.demo.taler.net)");
+	CHECK_EQUAL(PaytoDisplayName("payto://other/x"), "payto://other/x");
 }
 
 
@@ -370,6 +418,7 @@ main()
 	TestCodec();
 	TestClient();
 	TestModels();
+	TestPayto();
 
 	printf("%d checks, %d failures\n", static_cast<int>(sChecks),
 		static_cast<int>(sFailures));

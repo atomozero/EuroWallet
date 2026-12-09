@@ -18,6 +18,8 @@
 #include <LocaleRoster.h>
 #include <MessageRunner.h>
 
+#include <time.h>
+
 #include "Amount.h"
 #include "ConfirmWindow.h"
 #include "ConnectionView.h"
@@ -25,7 +27,11 @@
 #include "Formatting.h"
 #include "JsonValue.h"
 #include "MainWindow.h"
+#include "DepositWindow.h"
 #include "OpenUriWindow.h"
+#include "Payto.h"
+#include "SendWindow.h"
+#include "ShareLinkWindow.h"
 #include "ResultForwarder.h"
 #include "SocketTransport.h"
 #include "TalerUri.h"
@@ -45,6 +51,12 @@ static const int32 kDeleteButton = 1;
 	// the delete alert is built as (Cancel, Delete)
 static const bigtime_t kPayDetailsRetryDelay = 1000000;
 static const int32 kPayDetailsMaxAttempts = 120;
+	// newer wallet-cores answer preparePayForUriV2 before they have the
+	// order; under slow (emulated) crypto that can take a minute
+static const bigtime_t kSendLinkRetryDelay = 1000000;
+static const int32 kSendLinkMaxAttempts = 180;
+	// the exchange creates the purse; slow under emulation
+static const int64 kSecondsPerDay = 24 * 60 * 60;
 static const bigtime_t kConnectRetryDelay = 1000000;
 static const bigtime_t kReconnectDelay = 3000000;
 static const int32 kMaxConnectAttempts = 180;
@@ -52,12 +64,10 @@ static const int32 kMaxConnectAttempts = 180;
 static const int32 kMaxServiceStarts = 3;
 	// per Reconnect click, so that a crashing service is not restarted
 	// forever
-	// newer wallet-cores answer preparePayForUriV2 before they have the
-	// order; under slow (emulated) crypto that can take a minute
 
 
-// Fees as the difference of two amounts, or an empty string if they cannot
-// be computed (missing amount, different currencies).
+// Fees as the difference of two amounts, or an empty string if there are
+// none or they cannot be computed (missing amount, different currencies).
 static BString
 FeesBetween(const std::string& larger, const std::string& smaller)
 {
@@ -65,7 +75,7 @@ FeesBetween(const std::string& larger, const std::string& smaller)
 	Amount second;
 	Amount fees;
 	if (!Amount::Parse(larger, first) || !Amount::Parse(smaller, second)
-		|| !Amount::Subtract(first, second, fees)) {
+		|| !Amount::Subtract(first, second, fees) || fees.IsZero()) {
 		return BString();
 	}
 	return FormatAmount(fees);
@@ -202,6 +212,57 @@ App::MessageReceived(BMessage* message)
 
 		case kMsgPasteUri:
 			_PasteUri();
+			break;
+
+		case kMsgShowSendWindow:
+			_ShowSendWindow();
+			break;
+
+		case kMsgSendMoney:
+		{
+			_SetStatus(B_TRANSLATE("Calculating the fees…"));
+			BMessage context(*message);
+			fClient.CheckPeerPushDebit(message->GetString("amount", ""),
+				_Reply(kRequestCheckSend, &context));
+			break;
+		}
+
+		case kMsgConfirmSend:
+			_SetStatus(B_TRANSLATE("Preparing the link…"));
+			fClient.InitiatePeerPushDebit(message->GetString("amount", ""),
+				message->GetString("summary", ""),
+				message->GetInt64("expiration", 0),
+				_Reply(kRequestInitiateSend, message));
+			break;
+
+		case kMsgReloadSendLink:
+			fClient.GetTransactionById(message->GetString("transactionId", ""),
+				_Reply(kRequestSendLink, message));
+			break;
+
+		case kMsgShowDepositWindow:
+			_ShowDepositWindow();
+			break;
+
+		case kMsgDepositMoney:
+		{
+			_SetStatus(B_TRANSLATE("Calculating the fees…"));
+			BMessage context(*message);
+			fClient.CheckDeposit(message->GetString("payto", ""),
+				message->GetString("amount", ""),
+				_Reply(kRequestCheckDeposit, &context));
+			break;
+		}
+
+		case kMsgConfirmDeposit:
+			_SetStatus(B_TRANSLATE("Starting the transfer…"));
+			fClient.CreateDepositGroup(message->GetString("payto", ""),
+				message->GetString("amount", ""),
+				_Reply(kRequestCreateDeposit));
+			break;
+
+		case kMsgFlowCancelled:
+			_SetStatus("");
 			break;
 
 		case kMsgOpenUri:
@@ -535,6 +596,19 @@ App::_HandleResult(BMessage* message)
 			case kRequestConfirmWithdrawal:
 				_ShowError(B_TRANSLATE("Withdrawal"), message);
 				break;
+			case kRequestCheckSend:
+			case kRequestInitiateSend:
+			case kRequestSendLink:
+				_ShowError(B_TRANSLATE("Send money"), message);
+				_Refresh();
+				break;
+			case kRequestWireTypes:
+			case kRequestCheckDeposit:
+			case kRequestCreateDeposit:
+				_ShowError(B_TRANSLATE("Transfer to a bank account"),
+					message);
+				_Refresh();
+				break;
 			default:
 				_ShowError(B_TRANSLATE("EuroWallet"), message);
 				break;
@@ -553,6 +627,8 @@ App::_HandleResult(BMessage* message)
 		case kRequestBalances:
 		case kRequestTransactions:
 		{
+			if (request == kRequestBalances)
+				ParseBalances(result, fBalances);
 			BMessage update(request == kRequestBalances
 				? kMsgBalancesUpdated : kMsgTransactionsUpdated);
 			update.AddString("result", message->GetString("result", "{}"));
@@ -604,6 +680,43 @@ App::_HandleResult(BMessage* message)
 		case kRequestPrepareWithdrawal:
 			_SetStatus("");
 			_HandlePrepareWithdrawal(result);
+			break;
+
+		case kRequestCheckSend:
+			_SetStatus("");
+			_HandleCheckSend(message, result);
+			break;
+		case kRequestInitiateSend:
+		{
+			// the link exists once the exchange has the money: wait for it
+			BMessage reload(*message);
+			reload.what = kMsgReloadSendLink;
+			reload.RemoveName("request");
+			reload.RemoveName("ok");
+			reload.RemoveName("result");
+			reload.AddString("transactionId",
+				result.Get("transactionId").AsString().c_str());
+			reload.AddInt32("attempt", 0);
+			fClient.GetTransactionById(result.Get("transactionId").AsString(),
+				_Reply(kRequestSendLink, &reload));
+			_Refresh();
+			break;
+		}
+		case kRequestSendLink:
+			_HandleSendLink(message, result);
+			break;
+
+		case kRequestWireTypes:
+			_SetStatus("");
+			_HandleWireTypes(message, result);
+			break;
+		case kRequestCheckDeposit:
+			_SetStatus("");
+			_HandleCheckDeposit(message, result);
+			break;
+		case kRequestCreateDeposit:
+			_SetStatus(B_TRANSLATE("Transfer started."));
+			_Refresh();
 			break;
 		case kRequestWithdrawalTos:
 			_HandleWithdrawalTos(message, result);
@@ -1003,4 +1116,252 @@ main()
 	App app;
 	app.Run();
 	return 0;
+}
+
+
+// #pragma mark - sending money
+
+
+bool
+App::_FundedBalances(std::vector<Balance>& _balances)
+{
+	_balances.clear();
+	if (!fReady) {
+		_ShowInfo(B_TRANSLATE("EuroWallet"),
+			B_TRANSLATE("EuroWallet is not connected to the wallet service. "
+				"Wait until it is connected, then try again."));
+		return false;
+	}
+	for (size_t i = 0; i < fBalances.size(); i++) {
+		if (!fBalances[i].available.IsZero())
+			_balances.push_back(fBalances[i]);
+	}
+	if (_balances.empty()) {
+		_ShowInfo(B_TRANSLATE("EuroWallet"),
+			B_TRANSLATE("There is no money in this wallet yet. Withdraw some "
+				"from your bank first."));
+		return false;
+	}
+	return true;
+}
+
+
+void
+App::_ShowSendWindow()
+{
+	std::vector<Balance> balances;
+	if (_FundedBalances(balances))
+		(new SendWindow(BMessenger(this), balances))->Show();
+}
+
+
+void
+App::_HandleCheckSend(const BMessage* context, const JsonValue& result)
+{
+	BString amount(context->GetString("amount", ""));
+	if (result.Get("type").AsString() == "insufficient-balance") {
+		BString text(B_TRANSLATE("Sending %amount% needs more money than "
+			"this wallet can spend at the moment, fees included."));
+		text.ReplaceFirst("%amount%", FormatAmountString(amount.String()));
+		_ShowInfo(B_TRANSLATE("Send money"), text.String());
+		return;
+	}
+
+	std::string raw = result.Get("amountRaw").AsString();
+	std::string effective = result.Get("amountEffective").AsString();
+	if (raw.empty())
+		raw = amount.String();
+	if (effective.empty())
+		effective = raw;
+
+	// the user's choice, within what the exchange allows
+	int64 expiration = static_cast<int64>(time(NULL))
+		+ context->GetInt32("days", 3) * kSecondsPerDay;
+	int64 maxExpiration = result.Get("maxExpirationDate").Get("t_s").AsInt(0);
+	if (maxExpiration > 0 && expiration > maxExpiration)
+		expiration = maxExpiration;
+
+	BMessage confirm(kMsgConfirmSend);
+	confirm.AddString("amount", raw.c_str());
+	confirm.AddString("summary", context->GetString("summary", ""));
+	confirm.AddInt64("expiration", expiration);
+	BMessage cancel(kMsgFlowCancelled);
+
+	ConfirmWindow* window = new ConfirmWindow(B_TRANSLATE("Send money"),
+		B_TRANSLATE("Confirm sending"),
+		B_TRANSLATE("The money leaves this wallet now and waits at the "
+			"exchange until the recipient accepts it."),
+		BMessenger(this), confirm, cancel);
+	DetailsView* details = window->Details();
+	details->AddRow(B_TRANSLATE("Purpose:"), context->GetString("summary", ""));
+	details->AddRow(B_TRANSLATE("Returns if not accepted by:"),
+		FormatDateTime(static_cast<time_t>(expiration)).String());
+	BString exchange = HostOf(result.Get("exchangeBaseUrl").AsString());
+	if (!exchange.IsEmpty())
+		details->AddRow(B_TRANSLATE("Exchange:"), exchange.String());
+	details->AddSeparator();
+	details->AddRow(B_TRANSLATE("Recipient gets:"),
+		FormatAmountString(raw).String());
+	BString fees = FeesBetween(effective, raw);
+	if (!fees.IsEmpty())
+		details->AddRow(B_TRANSLATE("Fees:"), fees.String());
+	details->AddTotalRow(B_TRANSLATE("Total:"),
+		FormatAmountString(effective).String());
+
+	BString button(B_TRANSLATE("Send %amount%"));
+	button.ReplaceFirst("%amount%", FormatAmountString(raw));
+	window->SetConfirmLabel(button.String());
+	window->SetNote(B_TRANSLATE("Next you get a link to pass on to the "
+		"recipient."));
+	window->Go();
+}
+
+
+void
+App::_HandleSendLink(const BMessage* message, const JsonValue& transaction)
+{
+	TransactionSummary summary;
+	ParseTransaction(transaction, summary);
+
+	int32 attempt = message->GetInt32("attempt", 0);
+	if (summary.talerUri.empty() && summary.stateMajor == "pending"
+		&& attempt < kSendLinkMaxAttempts) {
+		BMessage reload(*message);
+		reload.what = kMsgReloadSendLink;
+		reload.RemoveName("request");
+		reload.RemoveName("ok");
+		reload.RemoveName("result");
+		reload.ReplaceInt32("attempt", attempt + 1);
+		BMessageRunner::StartSending(BMessenger(this), &reload,
+			kSendLinkRetryDelay, 1);
+		return;
+	}
+
+	_SetStatus("");
+	if (summary.talerUri.empty()) {
+		_ShowInfo(B_TRANSLATE("Send money"),
+			B_TRANSLATE("The exchange did not prepare the link. The "
+				"transaction's status in the history tells what happened; "
+				"if it failed, the money comes back to this wallet."));
+		_Refresh();
+		return;
+	}
+
+	time_t expiration = static_cast<time_t>(summary.expiration > 0
+		? summary.expiration : message->GetInt64("expiration", 0));
+	(new ShareLinkWindow(FormatAmount(summary.amountRaw).String(),
+		summary.description.c_str(), summary.talerUri.c_str(),
+		expiration))->Show();
+	_Refresh();
+}
+
+
+// #pragma mark - transfer to a bank account
+
+
+void
+App::_ShowDepositWindow()
+{
+	std::vector<Balance> balances;
+	if (!_FundedBalances(balances))
+		return;
+
+	// the exchanges of this currency say which accounts they can pay to
+	BMessage context;
+	context.AddString("currency", balances[0].currency.c_str());
+	_SetStatus(B_TRANSLATE("Asking the exchange…"));
+	fClient.GetDepositWireTypes(balances[0].currency,
+		_Reply(kRequestWireTypes, &context));
+}
+
+
+void
+App::_HandleWireTypes(const BMessage* context, const JsonValue& result)
+{
+	std::string currency = context->GetString("currency", "");
+	const Balance* balance = NULL;
+	for (size_t i = 0; i < fBalances.size(); i++) {
+		if (fBalances[i].currency == currency
+			&& !fBalances[i].available.IsZero()) {
+			balance = &fBalances[i];
+			break;
+		}
+	}
+	if (balance == NULL)
+		return;
+
+	bool iban = false;
+	std::vector<std::string> bankHosts;
+	const JsonValue& details = result.Get("wireTypeDetails");
+	for (size_t i = 0; i < details.Size(); i++) {
+		const JsonValue& type = details.At(i);
+		std::string target = type.Get("paymentTargetType").AsString();
+		if (target == "iban")
+			iban = true;
+		else if (target == "x-taler-bank") {
+			const JsonValue& hosts = type.Get("talerBankHostnames");
+			for (size_t j = 0; j < hosts.Size(); j++)
+				bankHosts.push_back(hosts.At(j).AsString());
+		}
+	}
+
+	if (iban)
+		bankHosts.clear();
+	else if (bankHosts.empty()) {
+		_ShowInfo(B_TRANSLATE("Transfer to a bank account"),
+			B_TRANSLATE("The exchange of this money cannot transfer it to a "
+				"bank account."));
+		return;
+	}
+	(new DepositWindow(BMessenger(this), *balance, bankHosts))->Show();
+}
+
+
+void
+App::_HandleCheckDeposit(const BMessage* context, const JsonValue& result)
+{
+	std::string amount = context->GetString("amount", "");
+	std::string total = result.Get("totalDepositCost").AsString();
+	std::string received = result.Get("effectiveDepositAmount").AsString();
+	if (total.empty())
+		total = amount;
+	std::string payto = context->GetString("payto", "");
+
+	BMessage confirm(*context);
+	confirm.what = kMsgConfirmDeposit;
+	confirm.RemoveName("request");
+	confirm.RemoveName("ok");
+	confirm.RemoveName("result");
+	BMessage cancel(kMsgFlowCancelled);
+
+	ConfirmWindow* window = new ConfirmWindow(
+		B_TRANSLATE("Transfer to a bank account"),
+		B_TRANSLATE("Confirm the transfer"),
+		B_TRANSLATE("Please check the account carefully: a transfer cannot "
+			"be called back once the exchange has made it."),
+		BMessenger(this), confirm, cancel);
+	DetailsView* details = window->Details();
+	details->AddRow(B_TRANSLATE("Account holder:"),
+		context->GetString("holder", ""));
+	details->AddRow(B_TRANSLATE("To account:"),
+		PaytoDisplayName(payto).c_str());
+	details->AddSeparator();
+	details->AddRow(B_TRANSLATE("Amount:"),
+		FormatAmountString(amount).String());
+	if (!received.empty() && received != amount) {
+		details->AddRow(B_TRANSLATE("The account receives:"),
+			FormatAmountString(received).String());
+	}
+	BString fees = FeesBetween(total, received.empty() ? amount : received);
+	if (!fees.IsEmpty())
+		details->AddRow(B_TRANSLATE("Fees:"), fees.String());
+	details->AddTotalRow(B_TRANSLATE("Total:"),
+		FormatAmountString(total).String());
+
+	BString button(B_TRANSLATE("Transfer %amount%"));
+	button.ReplaceFirst("%amount%", FormatAmountString(amount));
+	window->SetConfirmLabel(button.String());
+	window->SetNote(B_TRANSLATE("The exchange makes the bank transfer; it "
+		"can take a few days to reach the account."));
+	window->Go();
 }

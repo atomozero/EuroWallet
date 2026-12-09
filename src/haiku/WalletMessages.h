@@ -39,6 +39,19 @@ enum {
 		// "transactionId"
 	kMsgDeleteConfirmed			= 'dlok',
 	kMsgReloadPayDetails		= 'rlpd',
+	kMsgShowSendWindow			= 'sndw',
+	kMsgSendMoney				= 'sndm',
+		// "amount", "summary" string, "days" int32: from SendWindow
+	kMsgConfirmSend				= 'csnd',
+		// "amount", "summary" string, "expiration" int64
+	kMsgReloadSendLink			= 'rlsl',
+		// "transactionId", "attempt": waiting for the recipient's link
+	kMsgShowDepositWindow		= 'depw',
+	kMsgDepositMoney			= 'depm',
+		// "payto", "amount", "holder" string: from DepositWindow
+	kMsgConfirmDeposit			= 'cdep',
+	kMsgFlowCancelled			= 'fcnl',
+		// a confirmation that had nothing to undo was declined
 		// "transactionId", "status", "attempt" int32: the order is still
 		// being fetched from the merchant
 
@@ -75,7 +88,13 @@ enum wallet_request {
 	kRequestAddExchange,
 	kRequestCancelLookup,
 	kRequestCancel,
-	kRequestDelete
+	kRequestDelete,
+	kRequestCheckSend,
+	kRequestInitiateSend,
+	kRequestSendLink,
+	kRequestWireTypes,
+	kRequestCheckDeposit,
+	kRequestCreateDeposit
 };
 
 

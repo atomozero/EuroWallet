@@ -26,6 +26,11 @@ BString FormatSignedAmount(const Amount& amount, bool incoming);
 // Formats a wallet-core AmountString, or returns it unchanged if invalid.
 BString FormatAmountString(const std::string& text);
 BString FormatAmountField(const JsonValue& value);
+// Reads an amount typed by the user in the locale's notation ("1.234,50"
+// in Italian); false unless it is a positive number with at most eight
+// decimals.
+bool ParseAmountInput(const char* text, const std::string& currency,
+	Amount& _amount);
 
 BString FormatDateTime(time_t time);
 

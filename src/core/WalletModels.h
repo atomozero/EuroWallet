@@ -55,6 +55,14 @@ struct TransactionSummary {
 			std::string			exchangeBaseUrl;
 			std::vector<std::string> actions;
 				// txActions: "abort", "delete", "suspend", "resume", ...
+			std::string			talerUri;
+				// money sent to someone: the link for the recipient, once
+				// the exchange has it
+			std::string			targetPayto;
+				// transfer to a bank account: the account
+			int64				expiration;
+				// money sent to someone: when it comes back if unclaimed;
+				// 0 if unknown
 
 			bool				HasAction(const std::string& action) const;
 };

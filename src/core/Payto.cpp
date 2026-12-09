@@ -1,0 +1,128 @@
+/*
+ * Copyright 2026, Andrea Bernardi.
+ * Copyright 2026, EuroWallet contributors. All rights reserved.
+ * Distributed under the terms of the MIT License.
+ */
+
+
+#include "Payto.h"
+
+#include <ctype.h>
+#include <stdio.h>
+
+
+static const char* const kIbanPrefix = "payto://iban/";
+static const char* const kTalerBankPrefix = "payto://x-taler-bank/";
+
+
+std::string
+NormalizeIban(const std::string& text)
+{
+	std::string iban;
+	for (size_t i = 0; i < text.size(); i++) {
+		unsigned char c = text[i];
+		if (isspace(c))
+			continue;
+		iban += static_cast<char>(toupper(c));
+	}
+	return iban;
+}
+
+
+bool
+IsValidIban(const std::string& iban)
+{
+	if (iban.size() < 15 || iban.size() > 34)
+		return false;
+	if (!isupper(static_cast<unsigned char>(iban[0]))
+		|| !isupper(static_cast<unsigned char>(iban[1]))
+		|| !isdigit(static_cast<unsigned char>(iban[2]))
+		|| !isdigit(static_cast<unsigned char>(iban[3])))
+		return false;
+
+	// Move the first four characters to the end, letters become 10..35,
+	// and the whole number must be 1 modulo 97.
+	std::string rearranged = iban.substr(4) + iban.substr(0, 4);
+	unsigned int remainder = 0;
+	for (size_t i = 0; i < rearranged.size(); i++) {
+		unsigned char c = rearranged[i];
+		if (isdigit(c))
+			remainder = (remainder * 10 + (c - '0')) % 97;
+		else if (isupper(c)) {
+			unsigned int value = c - 'A' + 10;
+			remainder = (remainder * 100 + value) % 97;
+		} else
+			return false;
+	}
+	return remainder == 1;
+}
+
+
+std::string
+FormatIban(const std::string& iban)
+{
+	std::string formatted;
+	for (size_t i = 0; i < iban.size(); i++) {
+		if (i > 0 && i % 4 == 0)
+			formatted += ' ';
+		formatted += iban[i];
+	}
+	return formatted;
+}
+
+
+std::string
+PercentEncode(const std::string& text)
+{
+	std::string encoded;
+	for (size_t i = 0; i < text.size(); i++) {
+		unsigned char c = text[i];
+		if (isalnum(c) || c == '-' || c == '.' || c == '_' || c == '~')
+			encoded += static_cast<char>(c);
+		else {
+			char escape[4];
+			snprintf(escape, sizeof(escape), "%%%02X", c);
+			encoded += escape;
+		}
+	}
+	return encoded;
+}
+
+
+std::string
+IbanPayto(const std::string& iban, const std::string& receiverName)
+{
+	return kIbanPrefix + iban + "?receiver-name=" + PercentEncode(receiverName);
+}
+
+
+std::string
+TalerBankPayto(const std::string& host, const std::string& account,
+	const std::string& receiverName)
+{
+	return kTalerBankPrefix + host + "/" + PercentEncode(account)
+		+ "?receiver-name=" + PercentEncode(receiverName);
+}
+
+
+std::string
+PaytoDisplayName(const std::string& payto)
+{
+	std::string target = payto.substr(0, payto.find('?'));
+	if (target.compare(0, sizeof("payto://iban/") - 1, kIbanPrefix) == 0) {
+		// payto://iban/[BIC/]IBAN
+		std::string rest = target.substr(sizeof("payto://iban/") - 1);
+		size_t slash = rest.rfind('/');
+		if (slash != std::string::npos)
+			rest = rest.substr(slash + 1);
+		return FormatIban(rest);
+	}
+	if (target.compare(0, sizeof("payto://x-taler-bank/") - 1,
+			kTalerBankPrefix) == 0) {
+		std::string rest = target.substr(sizeof("payto://x-taler-bank/") - 1);
+		size_t slash = rest.find('/');
+		if (slash != std::string::npos)
+			return rest.substr(slash + 1) + " (" + rest.substr(0, slash) + ")";
+	}
+	return payto;
+}

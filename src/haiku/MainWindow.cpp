@@ -121,6 +121,15 @@ MainWindow::_BuildMenuBar()
 	menuBar->AddItem(appMenu);
 
 	BMenu* walletMenu = new BMenu(B_TRANSLATE("Wallet"));
+	item = new BMenuItem(B_TRANSLATE("Send money…"),
+		new BMessage(kMsgShowSendWindow));
+	item->SetTarget(be_app);
+	walletMenu->AddItem(item);
+	item = new BMenuItem(B_TRANSLATE("Transfer to a bank account…"),
+		new BMessage(kMsgShowDepositWindow));
+	item->SetTarget(be_app);
+	walletMenu->AddItem(item);
+	walletMenu->AddSeparatorItem();
 	item = new BMenuItem(B_TRANSLATE("Open Taler link…"),
 		new BMessage(kMsgShowOpenUriWindow), 'O');
 	item->SetTarget(be_app);
@@ -166,9 +175,13 @@ MainWindow::_BuildHeader()
 	BButton* openButton = new BButton("open", B_TRANSLATE("Open Taler link…"),
 		new BMessage(kMsgShowOpenUriWindow));
 	openButton->SetTarget(be_app);
-	BButton* pasteButton = new BButton("paste",
-		B_TRANSLATE("Open link from clipboard"), new BMessage(kMsgPasteUri));
-	pasteButton->SetTarget(be_app);
+	BButton* sendButton = new BButton("send", B_TRANSLATE("Send money…"),
+		new BMessage(kMsgShowSendWindow));
+	sendButton->SetTarget(be_app);
+	BButton* depositButton = new BButton("deposit",
+		B_TRANSLATE("Transfer to bank…"),
+		new BMessage(kMsgShowDepositWindow));
+	depositButton->SetTarget(be_app);
 
 	BGroupView* header = new BGroupView(B_HORIZONTAL);
 	BLayoutBuilder::Group<>(header)
@@ -182,7 +195,8 @@ MainWindow::_BuildHeader()
 		.AddGroup(B_VERTICAL)
 			.AddGlue()
 			.AddGroup(B_HORIZONTAL, B_USE_SMALL_SPACING)
-				.Add(pasteButton)
+				.Add(sendButton)
+				.Add(depositButton)
 				.Add(openButton)
 			.End()
 		.End();

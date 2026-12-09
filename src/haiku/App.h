@@ -10,7 +10,10 @@
 #include <Application.h>
 #include <StringList.h>
 
+#include <vector>
+
 #include "WalletClient.h"
+#include "WalletModels.h"
 #include "WalletService.h"
 
 
@@ -69,6 +72,19 @@ private:
 			void				_HandleCancelLookup(const JsonValue& transaction);
 			void				_AskDeleteTransaction(const char* transactionId);
 
+			// sending money and transfers to a bank account
+			bool				_FundedBalances(std::vector<Balance>& _balances);
+			void				_ShowSendWindow();
+			void				_HandleCheckSend(const BMessage* context,
+									const JsonValue& result);
+			void				_HandleSendLink(const BMessage* message,
+									const JsonValue& transaction);
+			void				_ShowDepositWindow();
+			void				_HandleWireTypes(const BMessage* context,
+									const JsonValue& result);
+			void				_HandleCheckDeposit(const BMessage* context,
+									const JsonValue& result);
+
 private:
 			MainWindow*			fWindow;
 			WalletClient		fClient;
@@ -76,6 +92,9 @@ private:
 			bool				fReady;
 			bool				fRefreshScheduled;
 			BStringList			fPendingUris;
+
+			std::vector<Balance> fBalances;
+				// from the last refresh
 
 			WalletService		fService;
 			int32				fServiceStarts;

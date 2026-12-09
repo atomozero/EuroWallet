@@ -126,16 +126,33 @@ public:
 									const std::string& amount,
 									ResultHandler handler);
 
-			// Peer-to-peer payments.
+			// Sending money to someone: check -> {type: "ok", amountEffective,
+			// maxExpirationDate, ...} or {type: "insufficient-balance"},
+			// then initiate -> {transactionId}; the taler://pay-push link
+			// for the recipient appears later as the transaction's talerUri.
 			void				CheckPeerPushDebit(const std::string& amount,
 									ResultHandler handler);
+			// expiration: seconds since the epoch; unclaimed money comes
+			// back to the wallet after it
 			void				InitiatePeerPushDebit(const std::string& amount,
-									const std::string& summary,
+									const std::string& summary, int64 expiration,
 									ResultHandler handler);
 			void				PreparePeerPushCredit(const std::string& talerUri,
 									ResultHandler handler);
 			void				ConfirmPeerPushCredit(
 									const std::string& transactionId,
+									ResultHandler handler);
+
+			// Transfer to a bank account: which account types the exchanges
+			// can pay to -> {wireTypeDetails: [{paymentTargetType,
+			// talerBankHostnames}]}, then check (fees) and create.
+			void				GetDepositWireTypes(const std::string& currency,
+									ResultHandler handler);
+			void				CheckDeposit(const std::string& paytoUri,
+									const std::string& amount,
+									ResultHandler handler);
+			void				CreateDepositGroup(const std::string& paytoUri,
+									const std::string& amount,
 									ResultHandler handler);
 
 			void				StartRefundQueryForUri(

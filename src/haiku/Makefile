@@ -16,11 +16,15 @@ SRCS = \
 	App.cpp \
 	ConfirmWindow.cpp \
 	ConnectionView.cpp \
+	DepositWindow.cpp \
 	DetailsView.cpp \
 	Formatting.cpp \
 	MainWindow.cpp \
 	OpenUriWindow.cpp \
 	ResultForwarder.cpp \
+	SendWindow.cpp \
+	ShareLinkWindow.cpp \
+	TextClipboard.cpp \
 	TosWindow.cpp \
 	TransactionColumns.cpp \
 	TransactionWindow.cpp \
@@ -28,6 +32,7 @@ SRCS = \
 	WrappedText.cpp \
 	$(CORE)/Amount.cpp \
 	$(CORE)/JsonValue.cpp \
+	$(CORE)/Payto.cpp \
 	$(CORE)/SocketTransport.cpp \
 	$(CORE)/TalerUri.cpp \
 	$(CORE)/WalletClient.cpp \

@@ -7,6 +7,8 @@
 
 #include "WalletModels.h"
 
+#include "Payto.h"
+
 
 static Amount
 ParseAmountField(const JsonValue& value)
@@ -21,7 +23,8 @@ ParseAmountField(const JsonValue& value)
 TransactionSummary::TransactionSummary()
 	:
 	timestamp(0),
-	incoming(false)
+	incoming(false),
+	expiration(0)
 {
 }
 
@@ -96,11 +99,16 @@ ParseTransaction(const JsonValue& transaction, TransactionSummary& _summary)
 	// payments (OrderShortInfo) and peer transactions (PeerInfoShort) both
 	// carry it in info.summary
 	summary.description = info.Get("summary").AsString();
+	summary.talerUri = transaction.Get("talerUri").AsString();
+	summary.targetPayto = transaction.Get("targetPaytoUri").AsString();
+	summary.expiration = info.Get("expiration").Get("t_s").AsInt(0);
 	if (!summary.description.empty()) {
 		summary.summary = summary.description;
 		if (!summary.merchant.empty())
 			summary.summary = summary.merchant + " – " + summary.description;
-	} else
+	} else if (!summary.targetPayto.empty())
+		summary.summary = PaytoDisplayName(summary.targetPayto);
+	else
 		summary.summary = summary.exchangeBaseUrl;
 
 	const JsonValue& actions = transaction.Get("txActions");

@@ -7,16 +7,17 @@
 
 #include "TransactionWindow.h"
 
-#include <AutoLocker.h>
 #include <Box.h>
 #include <Button.h>
 #include <Catalog.h>
-#include <Clipboard.h>
 #include <LayoutBuilder.h>
+#include <SpaceLayoutItem.h>
 #include <StringView.h>
 
 #include "DetailsView.h"
 #include "Formatting.h"
+#include "Payto.h"
+#include "TextClipboard.h"
 #include "WalletMessages.h"
 
 
@@ -25,6 +26,7 @@
 
 
 static const uint32 kMsgCopyId = 'cpid';
+static const uint32 kMsgCopyLink = 'cpln';
 static const uint32 kMsgAbortClicked = 'abcl';
 static const uint32 kMsgDeleteClicked = 'dlcl';
 static const float kAmountFontScale = 1.6f;
@@ -63,9 +65,22 @@ TransactionWindow::TransactionWindow(const TransactionSummary& transaction,
 		details->AddRow(B_TRANSLATE("Description:"),
 			transaction.description.c_str());
 	}
+	if (!transaction.targetPayto.empty()) {
+		details->AddRow(B_TRANSLATE("To account:"),
+			PaytoDisplayName(transaction.targetPayto).c_str());
+	}
 	if (!transaction.exchangeBaseUrl.empty()) {
 		details->AddRow(B_TRANSLATE("Exchange:"),
 			HostOf(transaction.exchangeBaseUrl).String());
+	}
+	// money sent that nobody has accepted yet: the link can still be
+	// passed on
+	bool linkPending = transaction.type == "peer-push-debit"
+		&& !transaction.talerUri.empty() && transaction.stateMajor == "pending";
+	if (linkPending && transaction.expiration > 0) {
+		details->AddRow(B_TRANSLATE("Returns if not accepted by:"),
+			FormatDateTime(static_cast<time_t>(transaction.expiration))
+				.String());
 	}
 
 	// raw: what the merchant receives or the bank sent; effective: what
@@ -79,7 +94,7 @@ TransactionWindow::TransactionWindow(const TransactionSummary& transaction,
 			fees);
 	details->AddRow(B_TRANSLATE("Amount:"),
 		FormatAmount(transaction.amountRaw).String());
-	if (haveFees)
+	if (haveFees && !fees.IsZero())
 		details->AddRow(B_TRANSLATE("Fees:"), FormatAmount(fees).String());
 	details->AddTotalRow(transaction.incoming
 			? B_TRANSLATE("Received:") : B_TRANSLATE("Charged:"),
@@ -109,8 +124,12 @@ TransactionWindow::TransactionWindow(const TransactionSummary& transaction,
 	builder.AddGroup(B_HORIZONTAL)
 		.GetLayout(&buttons)
 		.Add(copyButton)
-		.AddGlue()
 	.End();
+	if (linkPending) {
+		buttons->AddView(new BButton("copy link", B_TRANSLATE("Copy link"),
+			new BMessage(kMsgCopyLink)));
+	}
+	buttons->AddItem(BSpaceLayoutItem::CreateGlue());
 
 	// "abort" stops a transaction that is still running, such as a
 	// payment awaiting confirmation; "delete" only removes history.
@@ -134,18 +153,11 @@ TransactionWindow::MessageReceived(BMessage* message)
 {
 	switch (message->what) {
 		case kMsgCopyId:
-		{
-			AutoLocker<BClipboard> locker(be_clipboard);
-			if (!locker.IsLocked())
-				break;
-			be_clipboard->Clear();
-			BMessage* clip = be_clipboard->Data();
-			clip->AddData("text/plain", B_MIME_TYPE,
-				fTransaction.transactionId.c_str(),
-				fTransaction.transactionId.size());
-			be_clipboard->Commit();
+			CopyTextToClipboard(fTransaction.transactionId.c_str());
 			break;
-		}
+		case kMsgCopyLink:
+			CopyTextToClipboard(fTransaction.talerUri.c_str());
+			break;
 		case kMsgAbortClicked:
 			_SendAction(kMsgAbortTransaction);
 			break;

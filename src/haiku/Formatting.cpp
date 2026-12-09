@@ -88,6 +88,50 @@ FormatAmount(const Amount& amount)
 }
 
 
+bool
+ParseAmountInput(const char* text, const std::string& currency,
+	Amount& _amount)
+{
+	BNumberFormat numberFormat;
+	BString decimalSeparator = numberFormat.GetSeparator(B_DECIMAL_SEPARATOR);
+	BString groupSeparator = numberFormat.GetSeparator(B_GROUPING_SEPARATOR);
+	if (decimalSeparator.IsEmpty())
+		decimalSeparator = ".";
+
+	BString number(text);
+	number.Trim();
+	if (!groupSeparator.IsEmpty() && groupSeparator != decimalSeparator)
+		number.ReplaceAll(groupSeparator.String(), "");
+	number.ReplaceAll(" ", "");
+	number.ReplaceAll(decimalSeparator.String(), ".");
+
+	int32 points = 0;
+	int32 decimals = 0;
+	for (int32 i = 0; i < number.Length(); i++) {
+		char c = number[i];
+		if (c == '.')
+			points++;
+		else if (c < '0' || c > '9')
+			return false;
+		else if (points > 0)
+			decimals++;
+	}
+	if (number.IsEmpty() || number == "." || points > 1 || decimals > 8)
+		return false;
+	if (number[0] == '.')
+		number.Prepend("0");
+	if (number[number.Length() - 1] == '.')
+		number.Truncate(number.Length() - 1);
+
+	Amount amount;
+	if (!Amount::Parse(currency + ":" + number.String(), amount)
+		|| amount.IsZero())
+		return false;
+	_amount = amount;
+	return true;
+}
+
+
 BString
 FormatSignedAmount(const Amount& amount, bool incoming)
 {
@@ -154,7 +198,7 @@ TransactionTypeLabel(const std::string& type)
 	if (type == "refresh")
 		return B_TRANSLATE("Coin renewal");
 	if (type == "deposit")
-		return B_TRANSLATE("Deposit to bank account");
+		return B_TRANSLATE("Bank transfer");
 	if (type == "peer-push-debit")
 		return B_TRANSLATE("Money sent");
 	if (type == "peer-push-credit")
@@ -185,6 +229,8 @@ TransactionStateLabel(const TransactionSummary& transaction)
 			return B_TRANSLATE("Confirm at your bank");
 		if (minor == "exchange-wait-reserve")
 			return B_TRANSLATE("Waiting for the bank transfer");
+		if (transaction.type == "peer-push-debit" && minor == "ready")
+			return B_TRANSLATE("Waiting for the recipient");
 		return B_TRANSLATE("In progress");
 	}
 	if (major == "dialog")

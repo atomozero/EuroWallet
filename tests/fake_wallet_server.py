@@ -114,6 +114,8 @@ PENDING = {
 }
 
 CLAIM_POLLS = [0]
+PURSE_POLLS = [0]
+SENT = {}
 
 TERMS = ("Terms of service of the demo exchange\n\n"
          "1. This exchange is operated for demonstration purposes only. "
@@ -152,6 +154,20 @@ def answer(conn, req):
             reply(conn, {"type": "response", "id": rid, "operation": op,
                          "result": result})
             return
+        if tid in SENT:
+            # the exchange creates the purse first, then the link exists
+            result = dict(SENT[tid])
+            if PURSE_POLLS[0] > 0:
+                PURSE_POLLS[0] -= 1
+                result["txState"] = {"major": "pending",
+                                     "minor": "create-purse"}
+            else:
+                result["txState"] = {"major": "pending", "minor": "ready"}
+                result["talerUri"] = ("taler://pay-push/exchange.demo.taler"
+                                      ".net/7Q3R5XKZ0F7B1M2N4P6S8T0V2W4Y6A8C")
+            reply(conn, {"type": "response", "id": rid, "operation": op,
+                         "result": result})
+            return
         found = [t for t in TRANSACTIONS if t["transactionId"] == tid]
         result = PENDING.get(tid) or (found[0] if found else None)
         if result is None:
@@ -183,6 +199,47 @@ def answer(conn, req):
                 "setExchangeTosAccepted", "abortTransaction",
                 "deleteTransaction", "startRefundQueryForUri", "addExchange"):
         result = {"type": "done"} if op == "confirmPay" else {}
+        notify = True
+    elif op in ("checkPeerPushDebitV2", "checkPeerPushDebit"):
+        raw = args["amount"]
+        value = float(raw.split(":")[1])
+        if value > 142.25:
+            result = {"type": "insufficient-balance",
+                      "insufficientBalanceDetails": {}}
+        else:
+            result = {"type": "ok", "amountRaw": raw,
+                      "amountEffective": "KUDOS:%g" % (value + 0.02),
+                      "exchangeBaseUrl": EXCHANGE,
+                      "maxExpirationDate": {"t_s": NOW + 30 * 86400},
+                      "defaultExpiration": {"d_us": 3 * 86400 * 10**6}}
+    elif op == "initiatePeerPushDebit":
+        terms = args["partialContractTerms"]
+        tid = "txn:peer-push-debit:SENT%d" % (len(SENT) + 1)
+        value = float(terms["amount"].split(":")[1])
+        t = tx(tid, "peer-push-debit", 0, "pending", terms["amount"],
+               "KUDOS:%g" % (value + 0.02), actions=["abort"])
+        t["info"] = {"summary": terms["summary"],
+                     "expiration": terms.get("purse_expiration")}
+        SENT[tid] = t
+        PURSE_POLLS[0] = 2
+        result = {"transactionId": tid, "exchangeBaseUrl": EXCHANGE,
+                  "pursePub": "P", "mergePriv": "M", "contractPriv": "C"}
+        notify = True
+    elif op == "getDepositWireTypes":
+        result = {"wireTypeDetails": [{"paymentTargetType": "iban",
+                                       "preferredEntryType": "iban"}]}
+    elif op == "checkDeposit":
+        raw = args["amount"]
+        value = float(raw.split(":")[1])
+        if value > 142.25:
+            return error(conn, rid, op, 7026, "insufficient balance")
+        result = {"totalDepositCost": "KUDOS:%g" % (value + 0.03),
+                  "effectiveDepositAmount": "KUDOS:%g" % (value - 0.1),
+                  "fees": {"coin": "KUDOS:0.03", "wire": "KUDOS:0.1",
+                           "refresh": "KUDOS:0"}}
+    elif op == "createDepositGroup":
+        result = {"transactionId": "txn:deposit:NEW", "depositGroupId": "D",
+                  "txState": {"major": "pending", "minor": "deposit"}}
         notify = True
     elif op == "shutdown":
         result = {}

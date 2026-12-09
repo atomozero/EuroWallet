@@ -21,7 +21,8 @@ else
 	LIBS := -lpthread
 endif
 
-CORE_SOURCES := $(CORE)/Amount.cpp $(CORE)/JsonValue.cpp $(CORE)/TalerUri.cpp \
+CORE_SOURCES := $(CORE)/Amount.cpp $(CORE)/JsonValue.cpp $(CORE)/Payto.cpp \
+	$(CORE)/TalerUri.cpp \
 	$(CORE)/WalletClient.cpp $(CORE)/WalletModels.cpp \
 	$(CORE)/WalletSocketCodec.cpp $(CORE)/SocketTransport.cpp
 CORE_OBJECTS := $(patsubst $(CORE)/%.cpp,$(OBJDIR)/%.o,$(CORE_SOURCES))
