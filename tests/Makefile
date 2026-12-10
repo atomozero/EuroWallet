@@ -8,6 +8,9 @@
 #	make				build the tests
 #	make test			run the unit tests
 #	make sockettest		run SocketTest against tests/fake_wallet_server.py
+#	make demotest QTART=<quickjs-tart tree>
+#						run the built-in wallet-core against the public
+#						GNU Taler demo (needs internet, a few minutes)
 
 CXX ?= g++
 CXXFLAGS ?= -std=c++11 -O1 -g -Wall -Wextra -Werror
@@ -57,7 +60,36 @@ sockettest: $(OBJDIR)/SocketTest
 	./$(OBJDIR)/SocketTest $(SOCKET); status=$$?; \
 	kill $$server; wait $$server 2>/dev/null; exit $$status
 
+# libtalerwalletcore is AGPL and not part of this repository
+QTART ?=
+QTART_BUILD ?= $(QTART)/build
+DEMO_DATABASE ?= $(or $(TMPDIR),/tmp)/skeiwallet-demotest-$(shell id -u).sqlite3
+
+$(OBJDIR)/embedded/%.o: $(CORE)/%.cpp | $(OBJDIR)
+	mkdir -p $(OBJDIR)/embedded
+	$(CXX) $(CXXFLAGS) -DEW_WITH_EMBEDDED -I$(CORE) -I$(QTART) -MMD -MP \
+		-c $< -o $@
+
+$(OBJDIR)/embedded/EmbeddedDriver.o: EmbeddedDriver.cpp | $(OBJDIR)
+	mkdir -p $(OBJDIR)/embedded
+	$(CXX) $(CXXFLAGS) -DEW_WITH_EMBEDDED -I$(CORE) -I$(QTART) -MMD -MP \
+		-c $< -o $@
+
+$(OBJDIR)/EmbeddedDriver: $(OBJDIR)/embedded/EmbeddedDriver.o \
+		$(patsubst $(OBJDIR)/%,$(OBJDIR)/embedded/%,$(CORE_OBJECTS)) \
+		$(OBJDIR)/embedded/EmbeddedTransport.o
+	$(CXX) $^ -o $@ -L$(QTART_BUILD) -ltalerwalletcore \
+		-Wl,-rpath,$(abspath $(QTART_BUILD)) $(LIBS)
+
+-include $(wildcard $(OBJDIR)/embedded/*.d)
+
+demotest:
+	@[ -n "$(QTART)" ] || { echo "usage: make demotest QTART=<quickjs-tart tree>"; exit 2; }
+	$(MAKE) $(OBJDIR)/EmbeddedDriver
+	rm -f $(DEMO_DATABASE)*
+	python3 demo_test.py ./$(OBJDIR)/EmbeddedDriver $(DEMO_DATABASE)
+
 clean:
 	rm -rf $(OBJDIR)
 
-.PHONY: all test sockettest clean
+.PHONY: all test sockettest demotest clean

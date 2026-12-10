@@ -170,6 +170,13 @@ make sockettest    # client and socket transport against the fake service
 `SocketTest` also runs against a real wallet-core:
 `./objects/SocketTest ~/.wallet-core.sock`.
 
+`make demotest QTART=<quickjs-tart tree>` runs the built-in wallet-core
+through SkeiWallet's client against the public GNU Taler demo, with a new
+demo bank account: a withdrawal from the bank, money sent by link, a
+transfer back to the bank and a withdrawal by bank transfer. It needs
+internet access and libtalerwalletcore (`QTART_BUILD` if it is not in
+`<tree>/build`).
+
 ## Status
 
 Version 0.1, in development.

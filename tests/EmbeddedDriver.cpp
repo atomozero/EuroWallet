@@ -1,0 +1,216 @@
+/*
+ * Copyright 2026, Andrea Bernardi.
+ * Copyright 2026, SkeiWallet contributors. All rights reserved.
+ * Distributed under the terms of the MIT License.
+ */
+
+
+// Runs the built-in wallet-core through WalletClient and EmbeddedTransport,
+// as SkeiWallet does, for demo_test.py. Reads one request per line,
+// "operation<TAB>arguments as JSON", and prints each answer on a line of
+// its own starting with "@@ " (wallet-core writes its log to stdout too).
+// Two requests answer with what the user interface would show, parsed by
+// WalletModels: "transactions" and "balances".
+//
+// Needs libtalerwalletcore (quickjs-tart, AGPL-3.0-or-later), which is not
+// part of this repository: "make demotest QTART=<quickjs-tart tree>".
+
+
+#include <pthread.h>
+#include <stdio.h>
+
+#include <iostream>
+#include <string>
+#include <vector>
+
+#include "EmbeddedTransport.h"
+#include "WalletClient.h"
+#include "WalletModels.h"
+
+
+// The driver waits for each answer before it sends the next request.
+class Waiter {
+public:
+								Waiter();
+								~Waiter();
+
+			WalletClient::ResultHandler Handler();
+			WalletResult		Wait();
+
+private:
+			pthread_mutex_t		fLock;
+			pthread_cond_t		fCondition;
+			bool				fDone;
+			WalletResult		fResult;
+};
+
+
+Waiter::Waiter()
+	:
+	fDone(false)
+{
+	pthread_mutex_init(&fLock, NULL);
+	pthread_cond_init(&fCondition, NULL);
+}
+
+
+Waiter::~Waiter()
+{
+	pthread_cond_destroy(&fCondition);
+	pthread_mutex_destroy(&fLock);
+}
+
+
+WalletClient::ResultHandler
+Waiter::Handler()
+{
+	pthread_mutex_lock(&fLock);
+	fDone = false;
+	pthread_mutex_unlock(&fLock);
+
+	return [this](const WalletResult& result) {
+		pthread_mutex_lock(&fLock);
+		fResult = result;
+		fDone = true;
+		pthread_cond_signal(&fCondition);
+		pthread_mutex_unlock(&fLock);
+	};
+}
+
+
+WalletResult
+Waiter::Wait()
+{
+	pthread_mutex_lock(&fLock);
+	while (!fDone)
+		pthread_cond_wait(&fCondition, &fLock);
+	WalletResult result = fResult;
+	pthread_mutex_unlock(&fLock);
+	return result;
+}
+
+
+static JsonValue
+String(const std::string& value)
+{
+	return JsonValue::MakeString(value);
+}
+
+
+static void
+PrintAnswer(bool ok, const JsonValue& value)
+{
+	JsonValue answer = JsonValue::MakeObject();
+	answer.Set("ok", JsonValue::MakeBool(ok));
+	answer.Set(ok ? "result" : "error", value);
+	printf("@@ %s\n", answer.Serialize().c_str());
+	fflush(stdout);
+}
+
+
+static JsonValue
+TransactionsAsShown(const JsonValue& result)
+{
+	JsonValue list = JsonValue::MakeArray();
+	std::vector<TransactionSummary> transactions;
+	if (!ParseTransactions(result, transactions))
+		return list;
+
+	for (size_t i = 0; i < transactions.size(); i++) {
+		const TransactionSummary& transaction = transactions[i];
+		JsonValue row = JsonValue::MakeObject();
+		row.Set("id", String(transaction.transactionId));
+		row.Set("type", String(transaction.type));
+		row.Set("major", String(transaction.stateMajor));
+		row.Set("minor", String(transaction.stateMinor));
+		row.Set("amountRaw", String(transaction.amountRaw.ToString()));
+		row.Set("amountEffective",
+			String(transaction.amountEffective.ToString()));
+		row.Set("summary", String(transaction.summary));
+		row.Set("talerUri", String(transaction.talerUri));
+		row.Set("transferPayto", String(transaction.transfer.payto));
+		row.Set("transferSubject", String(transaction.transfer.subject));
+		row.Set("transferAmount", String(transaction.transfer.amount));
+		row.Set("kycUrl", String(transaction.kycUrl));
+		row.Set("kycPayto", String(transaction.kycTransfer.payto));
+		list.Append(row);
+	}
+	return list;
+}
+
+
+static JsonValue
+BalancesAsShown(const JsonValue& result)
+{
+	JsonValue list = JsonValue::MakeArray();
+	std::vector<Balance> balances;
+	if (!ParseBalances(result, balances))
+		return list;
+
+	for (size_t i = 0; i < balances.size(); i++) {
+		const Balance& balance = balances[i];
+		JsonValue row = JsonValue::MakeObject();
+		row.Set("available", String(balance.available.ToString()));
+		row.Set("incoming", String(balance.pendingIncoming.ToString()));
+		row.Set("outgoing", String(balance.pendingOutgoing.ToString()));
+		JsonValue flags = JsonValue::MakeArray();
+		for (size_t j = 0; j < balance.flags.size(); j++)
+			flags.Append(String(balance.flags[j]));
+		row.Set("flags", flags);
+		list.Append(row);
+	}
+	return list;
+}
+
+
+int
+main(int argc, char** argv)
+{
+	if (argc != 2) {
+		fprintf(stderr, "usage: %s <wallet database>\n", argv[0]);
+		return 1;
+	}
+
+	WalletClient client;
+	Waiter waiter;
+	std::string error;
+	if (!client.Connect(new EmbeddedTransport(argv[1]), error)) {
+		fprintf(stderr, "cannot start wallet-core: %s\n", error.c_str());
+		return 1;
+	}
+
+	// the transport has sent "init" with the database already
+	client.InitWallet(false, waiter.Handler());
+	WalletResult result = waiter.Wait();
+	PrintAnswer(result.ok, result.ok ? result.result : result.error);
+
+	std::string line;
+	while (std::getline(std::cin, line)) {
+		size_t tab = line.find('\t');
+		std::string operation = line.substr(0, tab);
+		JsonValue arguments = JsonValue::MakeObject();
+		if (tab != std::string::npos)
+			JsonValue::Parse(line.substr(tab + 1), arguments);
+
+		if (operation == "transactions") {
+			client.GetTransactions(-100, waiter.Handler());
+			result = waiter.Wait();
+			PrintAnswer(result.ok, result.ok
+				? TransactionsAsShown(result.result) : result.error);
+		} else if (operation == "balances") {
+			client.GetBalances(waiter.Handler());
+			result = waiter.Wait();
+			PrintAnswer(result.ok, result.ok
+				? BalancesAsShown(result.result) : result.error);
+		} else {
+			client.Request(operation, arguments, waiter.Handler());
+			result = waiter.Wait();
+			PrintAnswer(result.ok, result.ok ? result.result : result.error);
+		}
+	}
+
+	client.Shutdown(waiter.Handler());
+	waiter.Wait();
+	client.Disconnect();
+	return 0;
+}
