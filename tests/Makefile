@@ -34,16 +34,19 @@ $(OBJDIR):
 	mkdir -p $(OBJDIR)
 
 $(OBJDIR)/%.o: $(CORE)/%.cpp | $(OBJDIR)
-	$(CXX) $(CXXFLAGS) -I$(CORE) -c $< -o $@
+	$(CXX) $(CXXFLAGS) -I$(CORE) -MMD -MP -c $< -o $@
 
 $(OBJDIR)/%.o: %.cpp | $(OBJDIR)
-	$(CXX) $(CXXFLAGS) -I$(CORE) -c $< -o $@
+	$(CXX) $(CXXFLAGS) -I$(CORE) -MMD -MP -c $< -o $@
 
 $(OBJDIR)/CoreTest: $(OBJDIR)/CoreTest.o $(CORE_OBJECTS)
 	$(CXX) $^ -o $@ $(LIBS)
 
 $(OBJDIR)/SocketTest: $(OBJDIR)/SocketTest.o $(CORE_OBJECTS)
 	$(CXX) $^ -o $@ $(LIBS)
+
+# rebuild what includes a changed header
+-include $(wildcard $(OBJDIR)/*.d)
 
 test: $(OBJDIR)/CoreTest
 	./$(OBJDIR)/CoreTest
