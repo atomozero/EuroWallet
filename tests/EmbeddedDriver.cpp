@@ -10,7 +10,9 @@
 // "operation<TAB>arguments as JSON", and prints each answer on a line of
 // its own starting with "@@ " (wallet-core writes its log to stdout too).
 // Two requests answer with what the user interface would show, parsed by
-// WalletModels: "transactions" and "balances".
+// WalletModels: "transactions" and "balances". "preparePay" goes through
+// WalletClient::PreparePayForUri(), and "payOffer" answers with what the
+// payment dialog shows (ParsePaymentOffer).
 //
 // Needs libtalerwalletcore (quickjs-tart, AGPL-3.0-or-later), which is not
 // part of this repository: "make demotest QTART=<quickjs-tart tree>".
@@ -163,6 +165,25 @@ BalancesAsShown(const JsonValue& result)
 }
 
 
+static JsonValue
+PaymentOfferAsShown(const JsonValue& transaction, const JsonValue& choices)
+{
+	JsonValue row = JsonValue::MakeObject();
+	PaymentOffer offer;
+	if (!ParsePaymentOffer(transaction, "", choices, offer))
+		return row;
+	row.Set("transactionId", String(offer.transactionId));
+	row.Set("major", String(offer.stateMajor));
+	row.Set("merchant", String(offer.merchant));
+	row.Set("summary", String(offer.summary));
+	row.Set("status", String(offer.status));
+	row.Set("price", String(offer.price));
+	row.Set("total", String(offer.total));
+	row.Set("choices", JsonValue::MakeNumber((int64)offer.choiceCount));
+	return row;
+}
+
+
 int
 main(int argc, char** argv)
 {
@@ -202,6 +223,30 @@ main(int argc, char** argv)
 			result = waiter.Wait();
 			PrintAnswer(result.ok, result.ok
 				? BalancesAsShown(result.result) : result.error);
+		} else if (operation == "preparePay") {
+			// as SkeiWallet asks, with the fallback for wallet-core 1.2.x
+			client.PreparePayForUri(arguments.Get("talerPayUri").AsString(),
+				waiter.Handler());
+			result = waiter.Wait();
+			PrintAnswer(result.ok, result.ok ? result.result : result.error);
+		} else if (operation == "payOffer") {
+			std::string id = arguments.Get("transactionId").AsString();
+			client.GetTransactionById(id, waiter.Handler());
+			result = waiter.Wait();
+			if (!result.ok) {
+				PrintAnswer(false, result.error);
+				continue;
+			}
+			JsonValue transaction = result.result;
+			JsonValue choices;
+			if (transaction.Get("txState").Get("major").AsString()
+					== "dialog") {
+				client.GetChoicesForPayment(id, waiter.Handler());
+				result = waiter.Wait();
+				if (result.ok)
+					choices = result.result;
+			}
+			PrintAnswer(true, PaymentOfferAsShown(transaction, choices));
 		} else {
 			client.Request(operation, arguments, waiter.Handler());
 			result = waiter.Wait();

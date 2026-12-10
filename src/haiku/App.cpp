@@ -45,6 +45,7 @@
 #include "TalerUri.h"
 #include "TosWindow.h"
 #include "WalletMessages.h"
+#include "WalletModels.h"
 #include "WithdrawWindow.h"
 
 
@@ -809,6 +810,12 @@ App::_HandleResult(BMessage* message)
 				// its details
 				_Refresh();
 				break;
+			case kRequestPayChoices:
+				// without the choices neither the total nor the balance
+				// check is known: do not offer to pay
+				_ShowError(B_TRANSLATE("Payment"), message);
+				_CancelTransaction(message->GetString("transactionId", ""));
+				break;
 			case kRequestPreparePay:
 			case kRequestPayDetails:
 				_ShowError(B_TRANSLATE("Payment"), message);
@@ -948,8 +955,30 @@ App::_HandleResult(BMessage* message)
 					kPayDetailsRetryDelay, 1);
 				break;
 			}
+			// wallet-core after 1.2.x tells the status and the total only
+			// through the choices
+			if (state.Get("major").AsString() == "dialog"
+				&& message->GetString("status", "")[0] == '\0') {
+				BMessage context;
+				context.AddString("transactionId",
+					message->GetString("transactionId", ""));
+				context.AddString("transaction", result.Serialize().c_str());
+				fClient.GetChoicesForPayment(
+					result.Get("transactionId").AsString(),
+					_Reply(kRequestPayChoices, &context));
+				break;
+			}
 			_SetStatus("");
-			_HandlePayDetails(message, result);
+			_HandlePayDetails(message, result, JsonValue());
+			break;
+		}
+		case kRequestPayChoices:
+		{
+			JsonValue transaction;
+			JsonValue::Parse(message->GetString("transaction", ""),
+				transaction);
+			_SetStatus("");
+			_HandlePayDetails(message, transaction, result);
 			break;
 		}
 		case kRequestConfirmPay:
@@ -1140,33 +1169,43 @@ App::_HandleResult(BMessage* message)
 
 
 void
-App::_HandlePayDetails(const BMessage* message, const JsonValue& transaction)
+App::_HandlePayDetails(const BMessage* message, const JsonValue& transaction,
+	const JsonValue& choices)
 {
-	BString transactionId(transaction.Get("transactionId").AsString().c_str());
-	BString status(message->GetString("status", ""));
-	const JsonValue& state = transaction.Get("txState");
+	PaymentOffer offer;
+	ParsePaymentOffer(transaction, message->GetString("status", ""), choices,
+		offer);
+	BString transactionId(offer.transactionId.c_str());
+	BString status(offer.status.c_str());
 
-	std::string major = state.Get("major").AsString();
-	if (status == "already-confirmed" || major == "done") {
+	if (status == "already-confirmed" || offer.stateMajor == "done") {
 		_ShowInfo(B_TRANSLATE("Payment"),
 			B_TRANSLATE("This order has already been paid with this wallet."));
 		return;
 	}
-	if (major != "dialog") {
+	if (offer.stateMajor != "dialog") {
 		// failed, expired or aborted while fetching the order
 		_ShowInfo(B_TRANSLATE("Payment"),
 			B_TRANSLATE("The order could not be loaded from the merchant. "
 				"Check the payment link, or ask the merchant for a new one."));
 		return;
 	}
+	if (offer.choiceCount > 1) {
+		// orders that let the buyer choose (contract v1): never pay a
+		// choice the user did not see
+		_ShowInfo(B_TRANSLATE("Not supported yet"),
+			B_TRANSLATE("This kind of Taler link is not supported by this "
+				"version of SkeiWallet."));
+		_CancelTransaction(transactionId.String());
+		return;
+	}
 
-	const JsonValue& info = transaction.Get("info");
-	BString merchant(info.Get("merchant").Get("name").AsString().c_str());
+	BString merchant(offer.merchant.c_str());
 	if (merchant.IsEmpty())
 		merchant = B_TRANSLATE("The merchant");
-	BString summary(info.Get("summary").AsString().c_str());
-	std::string price = transaction.Get("amountRaw").AsString();
-	std::string total = transaction.Get("amountEffective").AsString();
+	BString summary(offer.summary.c_str());
+	std::string price = offer.price;
+	std::string total = offer.total;
 
 	if (status == "insufficient-balance") {
 		BString text(B_TRANSLATE("%merchant% asks for %amount%, which is more "
@@ -1175,6 +1214,14 @@ App::_HandlePayDetails(const BMessage* message, const JsonValue& transaction)
 		text.ReplaceFirst("%merchant%", merchant);
 		text.ReplaceFirst("%amount%", FormatAmountString(price));
 		_ShowInfo(B_TRANSLATE("Payment"), text.String());
+		_CancelTransaction(transactionId.String());
+		return;
+	}
+	if (total.empty()) {
+		// never ask the user to pay an amount wallet-core did not confirm
+		_ShowInfo(B_TRANSLATE("Payment"),
+			B_TRANSLATE("The order could not be loaded from the merchant. "
+				"Check the payment link, or ask the merchant for a new one."));
 		_CancelTransaction(transactionId.String());
 		return;
 	}

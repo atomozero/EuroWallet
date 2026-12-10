@@ -113,6 +113,7 @@ enum wallet_request {
 	kRequestTransactions,
 	kRequestPreparePay,
 	kRequestPayDetails,
+	kRequestPayChoices,
 	kRequestConfirmPay,
 	kRequestPrepareWithdrawal,
 	kRequestWithdrawalTos,

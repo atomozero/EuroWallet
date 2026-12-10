@@ -63,7 +63,8 @@ private:
 			void				_HandleResult(BMessage* message);
 			void				_HandleInit(const JsonValue& result);
 			void				_HandlePayDetails(const BMessage* message,
-									const JsonValue& transaction);
+									const JsonValue& transaction,
+									const JsonValue& choices);
 			void				_HandlePrepareWithdrawal(const JsonValue& result);
 			void				_HandleWithdrawalTos(BMessage* message,
 									const JsonValue& result);

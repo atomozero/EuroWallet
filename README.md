@@ -173,7 +173,8 @@ make sockettest    # client and socket transport against the fake service
 `make demotest QTART=<quickjs-tart tree>` runs the built-in wallet-core
 through SkeiWallet's client against the public GNU Taler demo, with a new
 demo bank account: a withdrawal from the bank, money sent by link, a
-transfer back to the bank and a withdrawal by bank transfer. It needs
+transfer back to the bank, a withdrawal by bank transfer, and a payment
+to the demo's sandbox shop with a partial refund. It needs
 internet access and libtalerwalletcore (`QTART_BUILD` if it is not in
 `<tree>/build`).
 
@@ -182,7 +183,7 @@ internet access and libtalerwalletcore (`QTART_BUILD` if it is not in
 Version 0.1, in development.
 
 * **Portable core** (`src/core`): builds without warnings with
-  `-Wall -Wextra -Werror` on Haiku R1/beta6 (gcc 15.3) and Linux; 198
+  `-Wall -Wextra -Werror` on Haiku R1/beta6 (gcc 15.3) and Linux; 228
   unit checks pass, clean under ASan/UBSan and TSan on Linux.
 * **Haiku x86_64** (R1/beta6, in QEMU), tested with real money from the
   GNU Taler demo (KUDOS) against wallet-core 1.2.1 and 1.6.52-187:
@@ -193,8 +194,10 @@ Version 0.1, in development.
   * a transfer back to the bank;
   * exchange management, including a removal that would lose coins.
 
-  Payments, money received and cancellation were tested with the fake
-  service only.
+  Money received and cancellation were tested with the fake service
+  only. Payments and refunds were tested against the demo shop with
+  `make demotest` (built-in wallet-core 1.6.52-187 on Linux), not yet
+  from the Haiku window.
 * **Built-in wallet-core**: tested on Haiku x86_64 with quickjs-tart and
   wallet-core 1.6.52-187. It opened the CLI's database and completed a
   real withdrawal by bank transfer, with no Node.js running.

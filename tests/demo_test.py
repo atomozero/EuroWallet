@@ -10,7 +10,9 @@ client and parsers, and a new account at the demo bank. Checks:
   1. a withdrawal started at the bank;
   2. sending money with a taler://pay-push link, accepted by the same wallet;
   3. a transfer back to the bank account;
-  4. a withdrawal by a bank transfer, made with the details the wallet shows.
+  4. a withdrawal by a bank transfer, made with the details the wallet shows;
+  5. paying an order of the demo merchant's sandbox shop, and a refund of
+     part of it.
 
 Usage: demo_test.py <EmbeddedDriver> <wallet database>
 Needs internet access; takes a few minutes. The bank account's password is
@@ -18,6 +20,7 @@ random and never printed.
 """
 
 import base64
+import decimal
 import json
 import secrets
 import subprocess
@@ -27,6 +30,9 @@ import urllib.request
 
 BANK = "https://bank.demo.taler.net/"
 EXCHANGE = "https://exchange.demo.taler.net/"
+# the demo's public sandbox shop; its access token is published by GNU Taler
+MERCHANT = "https://backend.demo.taler.net/instances/sandbox/"
+MERCHANT_AUTH = "Bearer secret-token:sandbox"
 
 
 class Failure(Exception):
@@ -54,6 +60,25 @@ class Bank:
 
     def balance(self):
         return self.call("GET", f"accounts/{self.user}")["balance"]["amount"]
+
+
+class Merchant:
+    def call(self, method, path, body=None):
+        request = urllib.request.Request(MERCHANT + path, method=method,
+            data=json.dumps(body).encode() if body is not None else None,
+            headers={"Content-Type": "application/json",
+                "Authorization": MERCHANT_AUTH})
+        with urllib.request.urlopen(request, timeout=60) as response:
+            text = response.read()
+            return json.loads(text) if text else None
+
+    def order(self, order_id):
+        return self.call("GET", f"private/orders/{order_id}")
+
+
+def value(amount):
+    """KUDOS:1.5 -> Decimal("1.5")"""
+    return decimal.Decimal(amount.split(":", 1)[1])
 
 
 class Wallet:
@@ -172,6 +197,65 @@ def run(wallet, bank):
     wait_for(lambda: wallet.transaction(manual["transactionId"])["major"]
         == "done", "the coins", 300)
     check(wallet.available() == "KUDOS:22", "22 KUDOS in the wallet")
+
+    print("5. paying an order, and a refund")
+    merchant = Merchant()
+
+    def order_uri(amount, summary):
+        created = merchant.call("POST", "private/orders",
+            {"order": {"amount": amount, "summary": summary}})
+        order_id = created["order_id"]
+        return order_id, merchant.order(order_id)["taler_pay_uri"]
+
+    def offer(pay_uri):
+        transaction_id = wallet.call("preparePay",
+            {"talerPayUri": pay_uri})["transactionId"]
+        # wallet-core claims the order from the merchant in the background
+        wait_for(lambda: wallet.call("payOffer", {"transactionId":
+            transaction_id})["major"] != "pending", "the order", 60)
+        return wallet.call("payOffer", {"transactionId": transaction_id})
+
+    _, pay_uri = order_uri("KUDOS:400", "SkeiWallet test, too expensive")
+    shown = offer(pay_uri)
+    check(shown["status"] == "insufficient-balance",
+        "an order above the balance cannot be paid")
+    wallet.call("abortTransaction", {"transactionId": shown["transactionId"]})
+
+    order_id, pay_uri = order_uri("KUDOS:4", "SkeiWallet test order")
+    check(pay_uri.startswith("taler://pay/"), "a taler://pay link")
+    shown = offer(pay_uri)
+    check(shown["major"] == "dialog", "the order waits for the user")
+    check(shown["status"] == "payment-possible", "the wallet can pay")
+    check(shown["summary"] == "SkeiWallet test order", "the order")
+    check(shown["merchant"], "the merchant's name")
+    check(shown["price"] == "KUDOS:4", "the price")
+    total = value(shown["total"])
+    check(total >= 4, f"the total with fees: {shown['total']}")
+    before = value(wallet.available())
+    wallet.call("confirmPay", {"transactionId": shown["transactionId"]})
+    wait_for(lambda: merchant.order(order_id)["order_status"] == "paid",
+        "the merchant to see the payment")
+    wait_for(lambda: wallet.transaction(shown["transactionId"])["major"]
+        == "done", "the payment to complete")
+    wait_for(lambda: value(wallet.available()) == before - total,
+        "the total to leave the wallet")
+    print(f"  ok: the total was paid, {wallet.available()} left")
+
+    refund = merchant.call("POST", f"private/orders/{order_id}/refund",
+        {"refund": "KUDOS:1", "reason": "SkeiWallet test refund"})
+    refund_uri = refund["taler_refund_uri"]
+    check(refund_uri.startswith("taler://refund/"), "a taler://refund link")
+    paid = value(wallet.available())
+    wallet.call("startRefundQueryForUri", {"talerRefundUri": refund_uri})
+    wait_for(lambda: any(row["type"] == "refund" and row["major"] == "done"
+        for row in wallet.call("transactions")), "the refund")
+    row = next(row for row in wallet.call("transactions")
+        if row["type"] == "refund")
+    check(row["amountRaw"] == "KUDOS:1", "a refund of 1 KUDOS")
+    received = value(row["amountEffective"])
+    wait_for(lambda: value(wallet.available()) == paid + received,
+        "the refund to reach the balance")
+    print(f"  ok: the refund is in the wallet, {wallet.available()}")
 
     for row in wallet.call("transactions"):
         check(not row["kycUrl"] and not row["kycPayto"],

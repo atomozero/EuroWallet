@@ -160,8 +160,13 @@ main(int argc, char** argv)
 		printf("FAIL preparePayForUri: no answer\n");
 		success = false;
 	} else if (waiter.result.ok) {
+		std::string transactionId
+			= waiter.result.result.Get("transactionId").AsString();
 		printf("ok   preparePayForUri on a bogus URI: transaction %s\n",
-			waiter.result.result.Get("transactionId").AsString().c_str());
+			transactionId.c_str());
+		// these wallet-cores tell the total only through the choices
+		client.GetChoicesForPayment(transactionId, signal);
+		success &= CallKnown("getChoicesForPayment", waiter);
 	} else if (waiter.result.errorCode == kOperationUnknownErrorCode) {
 		printf("FAIL preparePayForUri: operation unknown to wallet-core\n");
 		success = false;

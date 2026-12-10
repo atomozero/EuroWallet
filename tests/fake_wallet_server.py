@@ -157,6 +157,9 @@ EXCHANGES = {
 }
 
 CLAIM_POLLS = [0]
+# the order was prepared with preparePayForUriV2: like wallet-core 1.6, the
+# transaction shows 0 as the total until a choice is made
+PAY_V2 = [False]
 PURSE_POLLS = [0]
 SENT = {}
 
@@ -233,11 +236,21 @@ def answer(conn, req):
         result = PENDING.get(tid) or (found[0] if found else None)
         if result is None:
             return error(conn, rid, op, 7003, "no such transaction")
+        if (tid == "txn:payment:NEW" and PAY_V2[0]
+                and result["txState"]["major"] == "dialog"):
+            result = dict(result, amountEffective="KUDOS:0")
+    elif op == "getChoicesForPayment":
+        if args.get("transactionId") != "txn:payment:NEW":
+            return error(conn, rid, op, 7003, "no such transaction")
+        result = {"automaticExecution": False, "choices": [{
+            "amountRaw": "KUDOS:12.5", "amountEffective": "KUDOS:12.62",
+            "status": "payment-possible"}]}
     elif op in ("preparePayForUriV2", "preparePayForUri"):
         if "invalid" in args.get("talerPayUri", ""):
             return error(conn, rid, op, 7005, "Error in HTTP request")
         # V2 answers with the transaction only, before the order is claimed
         CLAIM_POLLS[0] = 2
+        PAY_V2[0] = op == "preparePayForUriV2"
         result = {"transactionId": "txn:payment:NEW"}
         if op == "preparePayForUri":
             result["status"] = "payment-possible"

@@ -138,7 +138,10 @@ wallet-core tramite quickjs-tart. Facciamo lo stesso.
 Prima `initWallet`, poi:
 
 - `getBalances` e `getTransactionsV2`;
-- pagamento: `preparePayForUriV2` → `getTransactionById` → `confirmPay`;
+- pagamento: `preparePayForUriV2` → `getTransactionById` (finché
+  l'ordine non è in `dialog`) → `getChoicesForPayment` (stato e totale
+  con commissioni: da wallet-core 1.6 la transazione riporta 0 come
+  importo effettivo) → `confirmPay`;
 - prelievo: `prepareBankIntegratedWithdrawal` → `getExchangeTos` /
   `setExchangeTosAccepted` → `confirmWithdrawal`;
 - P2P: `preparePeerPushCredit` → `confirmPeerPushCredit`;
@@ -179,8 +182,9 @@ commit a821326 del 03/12/2026).
 2. Leggere la pagina delle notifiche di wallet-core: oggi ogni notifica
    provoca solo un refresh.
 3. Prelievo con importo modificabile e scelta dell'exchange.
-4. Pagamento con `getChoicesForPayment` per mostrare in anticipo un saldo
-   insufficiente.
+4. ~~Pagamento con `getChoicesForPayment` per mostrare in anticipo un
+   saldo insufficiente.~~ Fatto. Restano gli ordini con più scelte
+   (contratti v1), oggi rifiutati.
 5. Invio P2P (`checkPeerPushDebitV2`/`initiatePeerPushDebit`) con
    visualizzazione del QR code.
 6. Port di quickjs-tart su Haiku (recipe HaikuPorts) ed EmbeddedTransport.

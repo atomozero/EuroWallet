@@ -104,11 +104,38 @@ struct ExchangeSummary {
 };
 
 
+// An order waiting for the user to pay it, as the payment dialog shows it.
+// wallet-core 1.2.x tells the status in the prepare result and the total
+// in the transaction; later versions leave both to getChoicesForPayment.
+struct PaymentOffer {
+								PaymentOffer();
+
+			std::string			transactionId;
+			std::string			stateMajor;
+				// "dialog" once the order is claimed from the merchant
+			std::string			merchant;
+			std::string			summary;
+			std::string			status;
+				// "payment-possible", "insufficient-balance", ... or empty
+				// if unknown
+			std::string			price;
+				// AmountString asked by the merchant
+			std::string			total;
+				// AmountString with fees; empty if unknown
+			int32				choiceCount;
+				// orders with several choices (contract v1); 0 if unknown
+};
+
+
 bool ParseBalances(const JsonValue& result, std::vector<Balance>& _balances);
 bool ParseTransactions(const JsonValue& result,
 	std::vector<TransactionSummary>& _transactions);
 bool ParseTransaction(const JsonValue& transaction,
 	TransactionSummary& _summary);
+bool ParsePaymentOffer(const JsonValue& transaction,
+	const std::string& prepareStatus, const JsonValue& choices,
+	PaymentOffer& _offer);
+	// choices: the result of getChoicesForPayment, or null
 bool ParseExchanges(const JsonValue& result,
 	std::vector<ExchangeSummary>& _exchanges);
 

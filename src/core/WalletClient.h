@@ -132,8 +132,14 @@ public:
 									ResultHandler handler);
 
 			// Payment: PreparePayForUri() -> {transactionId}, then
-			// GetTransactionById() to show the offer, then ConfirmPay().
+			// GetTransactionById() until the order is claimed ("dialog"),
+			// GetChoicesForPayment() for the status and the total unless
+			// the prepare result had them (wallet-core 1.2.x), then
+			// ConfirmPay(). ParsePaymentOffer() combines the results.
 			void				PreparePayForUri(const std::string& talerPayUri,
+									ResultHandler handler);
+			void				GetChoicesForPayment(
+									const std::string& transactionId,
 									ResultHandler handler);
 			void				ConfirmPay(const std::string& transactionId,
 									ResultHandler handler);

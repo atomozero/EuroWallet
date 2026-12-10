@@ -262,6 +262,57 @@ ParseTransactions(const JsonValue& result,
 }
 
 
+PaymentOffer::PaymentOffer()
+	:
+	choiceCount(0)
+{
+}
+
+
+bool
+ParsePaymentOffer(const JsonValue& transaction, const std::string& prepareStatus,
+	const JsonValue& choices, PaymentOffer& _offer)
+{
+	if (!transaction.IsObject())
+		return false;
+
+	PaymentOffer offer;
+	offer.transactionId = transaction.Get("transactionId").AsString();
+	if (offer.transactionId.empty())
+		return false;
+	offer.stateMajor = transaction.Get("txState").Get("major").AsString();
+	const JsonValue& info = transaction.Get("info");
+	offer.merchant = info.Get("merchant").Get("name").AsString();
+	offer.summary = info.Get("summary").AsString();
+	offer.status = prepareStatus;
+	offer.price = transaction.Get("amountRaw").AsString();
+
+	// wallet-core 1.6 reports 0 as the effective amount until the user
+	// picks a choice: never show that as the total
+	Amount price;
+	Amount total;
+	if (Amount::Parse(transaction.Get("amountEffective").AsString(), total)
+		&& (!total.IsZero()
+			|| (Amount::Parse(offer.price, price) && price.IsZero()))) {
+		offer.total = total.ToString();
+	}
+
+	const JsonValue& list = choices.Get("choices");
+	if (list.IsArray() && list.Size() > 0) {
+		const JsonValue& choice = list.At(0);
+		offer.choiceCount = (int32)list.Size();
+		offer.status = choice.Get("status").AsString();
+		if (!choice.Get("amountRaw").AsString().empty())
+			offer.price = choice.Get("amountRaw").AsString();
+		// missing when the balance does not suffice
+		offer.total = choice.Get("amountEffective").AsString();
+	}
+
+	_offer = offer;
+	return true;
+}
+
+
 bool
 ParseExchanges(const JsonValue& result, std::vector<ExchangeSummary>& _exchanges)
 {

@@ -427,6 +427,15 @@ WalletClient::PreparePayForUri(const std::string& talerPayUri,
 
 
 void
+WalletClient::GetChoicesForPayment(const std::string& transactionId,
+	ResultHandler handler)
+{
+	Request("getChoicesForPayment",
+		ArgumentsWith("transactionId", transactionId), handler);
+}
+
+
+void
 WalletClient::ConfirmPay(const std::string& transactionId, ResultHandler handler)
 {
 	Request("confirmPay", ArgumentsWith("transactionId", transactionId), handler);

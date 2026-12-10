@@ -492,6 +492,77 @@ TestBankTransfer()
 
 
 static void
+TestPaymentOffer()
+{
+	// wallet-core 1.6 (shapes captured from the GNU Taler demo): the total
+	// is 0 until a choice is made, the status is in the choices
+	JsonValue transaction;
+	CHECK(JsonValue::Parse("{\"type\": \"payment\", \"transactionId\": "
+		"\"txn:payment:A\", \"amountRaw\": \"KUDOS:4\", \"amountEffective\": "
+		"\"KUDOS:0\", \"txState\": {\"major\": \"dialog\", \"minor\": "
+		"\"proposed\"}, \"info\": {\"merchant\": {\"name\": \"Demo Sandbox "
+		"merchant\"}, \"summary\": \"Test order\"}}", transaction));
+
+	PaymentOffer offer;
+	CHECK(ParsePaymentOffer(transaction, "", JsonValue(), offer));
+	CHECK_EQUAL(offer.transactionId, "txn:payment:A");
+	CHECK_EQUAL(offer.stateMajor, "dialog");
+	CHECK_EQUAL(offer.merchant, "Demo Sandbox merchant");
+	CHECK_EQUAL(offer.summary, "Test order");
+	CHECK_EQUAL(offer.price, "KUDOS:4");
+	CHECK_EQUAL(offer.status, "");
+	CHECK_EQUAL(offer.total, "");
+	CHECK(offer.choiceCount == 0);
+
+	JsonValue choices;
+	CHECK(JsonValue::Parse("{\"automaticExecution\": false, \"choices\": "
+		"[{\"amountRaw\": \"KUDOS:4\", \"amountEffective\": \"KUDOS:4.01\", "
+		"\"status\": \"payment-possible\"}]}", choices));
+	CHECK(ParsePaymentOffer(transaction, "", choices, offer));
+	CHECK_EQUAL(offer.status, "payment-possible");
+	CHECK_EQUAL(offer.price, "KUDOS:4");
+	CHECK_EQUAL(offer.total, "KUDOS:4.01");
+	CHECK(offer.choiceCount == 1);
+
+	CHECK(JsonValue::Parse("{\"choices\": [{\"amountRaw\": \"KUDOS:400\", "
+		"\"status\": \"insufficient-balance\", \"balanceDetails\": "
+		"{\"amountRequested\": \"KUDOS:400\"}}]}", choices));
+	CHECK(ParsePaymentOffer(transaction, "", choices, offer));
+	CHECK_EQUAL(offer.status, "insufficient-balance");
+	CHECK_EQUAL(offer.price, "KUDOS:400");
+	CHECK_EQUAL(offer.total, "");
+
+	// orders with several choices: the dialog must not pick one silently
+	CHECK(JsonValue::Parse("{\"choices\": [{\"amountRaw\": \"KUDOS:4\", "
+		"\"amountEffective\": \"KUDOS:4\", \"status\": \"payment-possible\"}, "
+		"{\"amountRaw\": \"KUDOS:3\", \"amountEffective\": \"KUDOS:3\", "
+		"\"status\": \"payment-possible\"}]}", choices));
+	CHECK(ParsePaymentOffer(transaction, "", choices, offer));
+	CHECK(offer.choiceCount == 2);
+
+	// wallet-core 1.2.x: status from the prepare result, total in the
+	// transaction
+	CHECK(JsonValue::Parse("{\"type\": \"payment\", \"transactionId\": "
+		"\"txn:payment:B\", \"amountRaw\": \"KUDOS:4\", \"amountEffective\": "
+		"\"KUDOS:4.02\", \"txState\": {\"major\": \"dialog\"}}", transaction));
+	CHECK(ParsePaymentOffer(transaction, "payment-possible", JsonValue(),
+		offer));
+	CHECK_EQUAL(offer.status, "payment-possible");
+	CHECK_EQUAL(offer.total, "KUDOS:4.02");
+
+	// a free order really costs nothing
+	CHECK(JsonValue::Parse("{\"transactionId\": \"txn:payment:C\", "
+		"\"amountRaw\": \"KUDOS:0\", \"amountEffective\": \"KUDOS:0\"}",
+		transaction));
+	CHECK(ParsePaymentOffer(transaction, "", JsonValue(), offer));
+	CHECK_EQUAL(offer.total, "KUDOS:0");
+
+	CHECK(JsonValue::Parse("{\"amountRaw\": \"KUDOS:1\"}", transaction));
+	CHECK(!ParsePaymentOffer(transaction, "", JsonValue(), offer));
+}
+
+
+static void
 TestIdentityCheck()
 {
 	CHECK(IsIdentityCheckState("kyc"));
@@ -633,6 +704,7 @@ main()
 	TestCodec();
 	TestClient();
 	TestModels();
+	TestPaymentOffer();
 	TestPayto();
 	TestBankTransfer();
 	TestIdentityCheck();
