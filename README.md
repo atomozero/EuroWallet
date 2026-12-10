@@ -1,219 +1,239 @@
-# SkeiWallet
+# SkeiWallet for Haiku
 
-Wallet nativo **GNU Taler** per **Haiku** e **RenkuOS**, scritto con la Be API.
+Native **GNU Taler** wallet for Haiku and RenkuOS, built with the Be API: withdraw digital cash from your bank, pay in online shops, and send money to people. Buyers stay private, sellers stay accountable, and the wallet runs on your own machine.
 
-> SkeiWallet **non** è un wallet dell'euro digitale della BCE. Oggi non
-> esistono interfacce pubbliche dell'euro digitale per wallet di terze parti:
-> il pilota parte nella seconda metà del 2027 e l'SDK è solo per Android/iOS.
-> I dettagli sono in [docs/ANALISI.md](docs/ANALISI.md).
+![SkeiWallet on Haiku](docs/screenshots/skeiwallet-main.png)
 
-## Stato (versione 0.1, sviluppo)
+If SkeiWallet saves you time, consider supporting development: [![Buy Me A Coffee](https://img.shields.io/badge/Buy%20Me%20A%20Coffee-atomozero-yellow?logo=buymeacoffee)](https://buymeacoffee.com/atomozero)
 
-| Parte | Stato |
-|-------|-------|
-| Core portabile (`src/core`) | Compila senza warning con `-Wall -Wextra -Werror` su **Haiku R1/beta6** (gcc 15.3) e su Linux. 176 controlli unitari superati. Su Linux è pulito anche con ASan/UBSan e TSan. |
-| Trasporto socket verso `taler-wallet-cli advanced serve` | Provato su Haiku contro wallet-core **1.2.1** e contro i sorgenti recenti (**1.6.52-187**, commit `a821326`). Con le versioni 1.2.x si usa `preparePayForUri` al posto di `preparePayForUriV2`; con le recenti, che caricano l'ordine in background, SkeiWallet attende che l'ordine sia arrivato prima di chiedere la conferma. |
-| Interfaccia Haiku (`src/haiku`) | Avvia da sé il servizio wallet se non è attivo. Compila e si avvia su Haiku R1/beta6 x86_64 (in QEMU). **Prelievo reale riuscito**: 25 KUDOS dalla banca demo, con condizioni dell'exchange e conferma fatte nelle finestre di SkeiWallet. **Invio reale riuscito**: 5 KUDOS inviati con un link `taler://pay-push`, accettato da un secondo wallet. **Bonifico reale riuscito**: 10 KUDOS arrivati sul conto della banca demo. **Richiesta di denaro reale riuscita** nei due sensi: 3 KUDOS chiesti da SkeiWallet e pagati da un secondo wallet, poi 2 KUDOS chiesti dal secondo wallet e pagati da SkeiWallet. **Gestione degli exchange provata con un wallet reale**: aggiunta di `exchange.test.taler.net`, lettura e accettazione delle sue condizioni, rimozione; per l'exchange che ha ancora monete, SkeiWallet avvisa che il denaro andrebbe perso. Pagamento, denaro ricevuto e annullamento sono stati provati solo con il server finto. |
-| wallet-core integrato (`libtalerwalletcore`, senza Node.js) | Facoltativo (`make QTART=…`). Provato su Haiku R1/beta6 x86_64 con quickjs-tart e wallet-core **1.6.52-187**: apre lo stesso database della CLI e ha fatto un **prelievo reale con bonifico** (1 KUDOS) dalle finestre di SkeiWallet, senza servizio Node. Richiede quattro piccole modifiche a quickjs-tart per Haiku (vedi sotto). |
+> SkeiWallet is **not** a wallet for the ECB's digital euro. There are no
+> public digital euro interfaces for third-party wallets yet: the pilot
+> starts in the second half of 2027, and its SDK targets Android and iOS
+> only. See [`docs/ANALISI.md`](docs/ANALISI.md) (Italian).
 
-![SkeiWallet su Haiku R1/beta6](docs/screenshots/skeiwallet-0.1-haiku-r1beta6.png)
 
-![Conferma di pagamento](docs/screenshots/skeiwallet-0.1-payment.png)
+## Features
 
-![Prelievo reale dalla banca demo](docs/screenshots/skeiwallet-0.1-real-withdrawal.png)
+* Native Haiku GUI built entirely with the Be API
+* Balance and transaction history, with pending items highlighted
+* Pay for orders with `taler://pay` links, with fees shown before you confirm
+* Withdraw from banks that offer GNU Taler, accepting the exchange's terms in the app
+* Withdraw by bank transfer from any bank: recipient, account, amount, and subject, each with a Copy button
+* Send money to a person with a `taler://pay-push` link and QR code; it comes back if nobody accepts it in time
+* Request money with a `taler://pay-pull` link, and pay requests you receive
+* Transfer coins back to a bank account (IBAN checked before sending)
+* Refunds, from `taler://refund` links or on demand from a completed payment
+* Exchange manager: add, read and accept terms, remove (with a warning when coins would be lost)
+* Wallet backup and restore
+* Opens `taler://` links from the menu or the clipboard
+* Talks to wallet-core as a separate service (`taler-wallet-cli`), or runs it built in, without Node.js
+* Localized: English and Italian
+* No dependencies beyond Haiku system libraries and wallet-core
 
-![Invio reale di denaro: il link da mandare al destinatario](docs/screenshots/skeiwallet-0.1-send-money.png)
+## Quick start
 
-I primi due screenshot usano i dati del server finto, gli altri un wallet
-reale collegato ai servizi demo; la valuta è sempre KUDOS, quella di
-prova di GNU Taler, e il sistema è impostato in italiano.
+### Get some test money
 
-Lingue: inglese e italiano (`src/haiku/locales`). La lingua segue le
-impostazioni di sistema (Preferenze ▸ Lingua). Dopo aver cambiato il codice,
-`make catkeys` rigenera `en.catkeys` e `make bindcatalogs` incorpora i
-cataloghi nell'eseguibile.
+The GNU Taler demo at <https://demo.taler.net/> uses KUDOS, a test currency.
+Open an account at the demo bank, start a withdrawal there, and open the
+`taler://withdraw` link it gives you with **Open Taler link…**. SkeiWallet
+shows the exchange's terms and the fees, then asks you to confirm at the
+bank.
 
-Funzioni dell'interfaccia:
+### Pay
 
-- saldo e storico delle transazioni;
-- apertura di link `taler://` dal menu o dagli appunti (l'apertura
-  dal sistema tramite `application/x-vnd.Be.URL.taler` non è ancora provata);
-- pagamento, prelievo dalla banca con accettazione dei termini
-  dell'exchange, ricezione di denaro P2P, aggiunta di exchange;
-- rimborsi: dai link `taler://refund` oppure, nei dettagli di un pagamento
-  completato, con «Verifica rimborso», che chiede all'esercente se ha
-  concesso un rimborso (provato solo con il server finto: il wallet reale
-  non ha ancora pagamenti);
-- **invio di denaro** a una persona: SkeiWallet prepara un link
-  `taler://pay-push/…` da mandarle (per esempio via e-mail o in chat); se
-  nessuno lo accetta entro la scadenza scelta, il denaro torna indietro.
-  Il link resta disponibile nei dettagli della transazione;
-- **richiesta di denaro**: SkeiWallet prepara un link `taler://pay-pull/…`
-  da mandare a chi deve pagare; i link di richiesta ricevuti si aprono
-  come gli altri e, dopo la conferma, vengono pagati da questo portafoglio;
-- **exchange** (Portafoglio ▸ Exchange…): elenco degli exchange
-  conosciuti con valuta, condizioni di servizio e stato; aggiunta per
-  indirizzo, lettura e accettazione delle condizioni, rimozione. Se un
-  exchange ha ancora monete in questo portafoglio, SkeiWallet mostra
-  l'importo che andrebbe perso e chiede una seconda conferma;
-- **backup** (Portafoglio ▸ Backup del portafoglio…): il servizio wallet
-  salva una copia del suo database (`.sqlite3`) dove si sceglie. Il file
-  contiene le monete, quindi va custodito come il denaro;
-  **ripristino** da un backup, dopo un avviso. Con wallet-core 1.6.52-187
-  il backup è valido (aperto come database del wallet mostra saldo e
-  storico al momento del backup), ma l'importazione fallisce dentro
-  wallet-core (`FOREIGN KEY constraint failed`), anche da riga di comando,
-  anche in un wallet vuoto e anche con un backup JSON: wallet-core lascia
-  il portafoglio com'era e SkeiWallet lo dice. Finché non è corretto, per
-  ripristinare si avvia il servizio wallet su una copia del file di backup
-  (`taler-wallet-cli --wallet-db=<copia> advanced serve …`);
-- **codice QR** per i link di invio e di richiesta, da inquadrare con un
-  wallet GNU Taler sul telefono;
-- **bonifico sul conto**: l'exchange riconverte le monete e le trasferisce
-  su un conto bancario. Per gli euro si inserisce l'IBAN (controllato con le
-  cifre di verifica prima dell'invio); la banca demo di GNU Taler usa
-  invece conti con un nome (`x-taler-bank`), e SkeiWallet chiede quel tipo
-  di conto quando l'exchange accetta solo quello.
-- **prelievo con un bonifico** (Portafoglio ▸ Preleva con un bonifico…),
-  per le banche che non offrono GNU Taler: si sceglie l'exchange e
-  l'importo, SkeiWallet mostra le commissioni e poi i dati del bonifico
-  (beneficiario, conto, importo, causale), ognuno con un pulsante per
-  copiarlo. Le monete arrivano quando l'exchange riceve il denaro; fino ad
-  allora i dati restano nei dettagli della transazione. Provato con
-  wallet-core 1.6.52-187 e la banca demo: bonifico di 5 KUDOS, monete
-  arrivate in un paio di minuti.
+Open a `taler://pay` link from a shop. SkeiWallet shows the merchant, the
+order, and the total with fees; the payment uses the coins in this wallet,
+and the merchant does not learn who you are.
 
-## Compilare ed eseguire su Haiku / RenkuOS
+![Confirm a payment](docs/screenshots/skeiwallet-payment.png)
 
-Requisiti di wallet-core, verificati su Haiku R1/beta6:
+### Send money
 
-- `nodejs20` (`pkgman install nodejs20`);
-- `taler-wallet-cli`, che non è su npm: va compilato dal rilascio GNU
-  `taler-wallet-v*.tar.gz` (<https://ftp.gnu.org/gnu/taler/>) con
-  `pnpm install --filter @gnu-taler/taler-wallet-cli...` e
-  `pnpm run compile`, anche su un'altra macchina; su Haiku servono solo il
-  bundle JavaScript e il launcher (la firma `.sig` del rilascio non è
-  stata ancora controllata);
-- `python3` con il modulo `sqlite3`, per lo script `taler-helper-sqlite3`
-  che la CLI usa per il database.
+Click **Send money…**, enter the amount and a purpose, and choose how
+long the offer stays valid. SkeiWallet gives you a link and a QR code to
+pass on, for example by e-mail or in a chat. Whoever opens it first with
+a GNU Taler wallet receives the money; if nobody does, it comes back to
+you. **Request money…** works the same way the other way round.
 
-wallet-core **1.2.1** (l'ultimo rilascio) è troppo vecchio per l'exchange
-demo attuale (`WALLET_EXCHANGE_PROTOCOL_VERSION_INCOMPATIBLE`): per usare
-<https://demo.taler.net/> serve wallet-core compilato dai sorgenti recenti
-di taler-typescript-core (`pnpm install --filter
-@gnu-taler/taler-wallet-cli...`, poi `pnpm run --filter
-@gnu-taler/taler-wallet-cli... build`), da una copia git con la storia e
-i tag (`git fetch --unshallow --tags`), da cui la build ricava la versione.
+![The link to send to the recipient](docs/screenshots/skeiwallet-send-money.png)
 
-Il servizio wallet non va avviato a mano: se sul socket non risponde
-nessuno, SkeiWallet cerca `taler-wallet-cli` nel `PATH` e nelle cartelle
-`non-packaged/bin` e lo avvia da solo (con `nohup`, così resta attivo anche
-dopo la chiusura dell'interfaccia), con il database predefinito della CLI.
-L'output finisce in `~/config/settings/SkeiWallet/wallet-service.log`. Se
-il servizio cade, SkeiWallet si ricollega e, se serve, lo riavvia; il
-pulsante Riconnetti ricomincia da capo.
+### Withdraw by bank transfer
 
-```sh
+For banks without GNU Taler, choose **Wallet ▸ Withdraw by bank
+transfer…**, pick the exchange and the amount, and confirm the fees.
+SkeiWallet shows the details of the transfer to make from your bank
+account. Copy the subject exactly: it tells the exchange which wallet the
+money is for. The details stay in the transaction until the coins arrive.
+
+![Bank transfer details](docs/screenshots/skeiwallet-bank-transfer.png)
+
+The screenshots show test data from the fake wallet service in `tests/`,
+on RenkuOS running on a Toshiba AC100 (ARM).
+
+## Build
+
+```
 cd src/haiku
-make            # requisiti: pkgman install gcc binutils make haiku_devel makefile_engine
-./objects.*/SkeiWallet          # il percorso esatto dipende dall'architettura
+make            # needs: pkgman install gcc binutils make haiku_devel makefile_engine
+./objects.*/SkeiWallet
 ```
 
-Socket diverso da `~/.wallet-core.sock`: impostare `TALER_WALLET_CONNECTION`,
-la stessa variabile usata da `taler-wallet-cli`. Un servizio avviato a mano
-su quel socket (per esempio con `--wallet-db` per un altro database) viene
-usato così com'è:
+`make catkeys` regenerates `locales/en.catkeys` after code changes, and
+`make bindcatalogs` embeds the catalogs in the executable. The language
+follows the system settings (Preferences ▸ Locale).
 
-```sh
-nohup taler-wallet-cli --wallet-db=$HOME/altro.sqlite3 advanced serve --no-init &
+The interface uses private Haiku headers (`ColumnListView.h`,
+`AboutWindow.h`, `AutoLocker.h`): check them on each RenkuOS update.
+
+### Wallet service (taler-wallet-cli)
+
+SkeiWallet keeps no coins itself: GNU Taler wallet-core does. By default
+SkeiWallet talks to `taler-wallet-cli advanced serve` over a Unix socket,
+and starts it when nothing answers. It looks in the `PATH` and in the
+`non-packaged/bin` folders, uses the CLI's default database, and keeps
+the service running after the window closes. The service log goes to
+`~/config/settings/SkeiWallet/wallet-service.log`.
+
+Requirements, verified on Haiku R1/beta6:
+
+* `nodejs20` (`pkgman install nodejs20`)
+* `taler-wallet-cli`, which is not on npm. Build it from recent
+  [taler-typescript-core](https://git.taler.net/taler-typescript-core.git)
+  sources, from a git checkout with history and tags
+  (`git fetch --unshallow --tags`), with
+  `pnpm install --filter @gnu-taler/taler-wallet-cli...` and
+  `pnpm run --filter @gnu-taler/taler-wallet-cli... build`. This can be
+  done on another machine: Haiku only needs the JavaScript bundle and
+  the launcher. The last release, 1.2.1, is too old for the current demo
+  exchange.
+* `python3` with the `sqlite3` module, for the CLI's
+  `taler-helper-sqlite3`
+
+To use another socket, set `TALER_WALLET_CONNECTION`, the variable
+`taler-wallet-cli` uses. A service started by hand on that socket is used
+as it is:
+
+```
+nohup taler-wallet-cli --wallet-db=$HOME/other.sqlite3 advanced serve --no-init &
 ```
 
-### wallet-core integrato, senza Node.js (facoltativo)
+### Built-in wallet-core, without Node.js (optional)
 
-SkeiWallet può eseguire wallet-core al proprio interno con
-`libtalerwalletcore` di [quickjs-tart](https://git.taler.net/quickjs-tart.git),
-il motore delle app GNU Taler per Android e iOS: niente Node.js, niente
-CLI, niente Python. Su Haiku quickjs-tart va compilato (meson, ninja,
-cmake) con quattro modifiche:
+SkeiWallet can run wallet-core in-process with `libtalerwalletcore` from
+[quickjs-tart](https://git.taler.net/quickjs-tart.git), the engine of the
+GNU Taler apps for Android and iOS: no Node.js, no CLI, no Python.
+quickjs-tart builds on Haiku (meson, ninja, cmake) with four changes:
 
-- in `meson.build` la libreria `dl` deve essere facoltativa;
-- in `quickjs/quickjs-libc.c`, `#include <sys/fcntl.h>` va escluso con
+* in `meson.build`, make the `dl` library optional;
+* in `quickjs/quickjs-libc.c`, skip `#include <sys/fcntl.h>` with
   `#if !defined(__HAIKU__)`;
-- in `quickjs/quickjs.c` e `qtart.c` Haiku va aggiunto ai sistemi che usano
-  `<malloc.h>` e `malloc_usable_size`;
-- in `quickjs/quickjs-http.c` va aggiunto
-  `/boot/system/data/ssl/CARootCertificates.pem` ai certificati cercati,
-  altrimenti tutte le connessioni HTTPS falliscono.
+* in `quickjs/quickjs.c` and `qtart.c`, add Haiku to the systems that use
+  `<malloc.h>` and `malloc_usable_size`;
+* in `quickjs/quickjs-http.c`, add
+  `/boot/system/data/ssl/CARootCertificates.pem` to the certificate
+  bundles it looks for, or every HTTPS request fails.
 
-Il bundle JavaScript incluso in quickjs-tart può essere vecchio: va
-ricompilato dagli stessi sorgenti di taler-typescript-core usati per la
-CLI (`pnpm --filter "@gnu-taler/taler-wallet-embedded..." run build`) e
-copiato al suo posto prima di compilare la libreria.
+The JavaScript bundle shipped with quickjs-tart may be old. Rebuild it
+from the same taler-typescript-core sources as the CLI
+(`pnpm --filter "@gnu-taler/taler-wallet-embedded..." run build`) and put
+it in place before building the library. Then:
 
-```sh
+```
 cd src/haiku
-make QTART=/percorso/di/quickjs-tart    # con build/libtalerwalletcore.so
+make QTART=/path/to/quickjs-tart          # with build/libtalerwalletcore.so
 mkdir -p objects.*/lib
-cp /percorso/di/quickjs-tart/build/libtalerwalletcore.so \
-   /percorso/di/quickjs-tart/build/subprojects/c-ares/libc_ares.so* objects.*/lib/
+cp /path/to/quickjs-tart/build/libtalerwalletcore.so \
+   /path/to/quickjs-tart/build/subprojects/c-ares/libc_ares.so* objects.*/lib/
 ```
 
-Con questa build SkeiWallet usa ancora un servizio che risponde sul
-socket; se non ce n'è nessuno, avvia wallet-core al proprio interno sul
-database predefinito della CLI (`~/.talerwalletdb.sqlite3`, oppure quello
-indicato da `TALER_WALLET_DB`), così le monete sono le stesse. In questo
-modo wallet-core lavora solo mentre SkeiWallet è aperto: un prelievo in
-attesa del bonifico si completa alla riapertura. Un servizio avviato a
-mano non deve usare lo stesso database insieme a SkeiWallet.
+This build still prefers a service that answers on the socket. When there
+is none, it runs wallet-core in-process on the CLI's default database
+(`~/.talerwalletdb.sqlite3`, or the one named by `TALER_WALLET_DB`), so
+the coins are the same either way. wallet-core then works only while
+SkeiWallet is open: a withdrawal waiting for a bank transfer completes the
+next time you open it. Do not run a separate service on the same database
+at the same time.
 
-Il binario così ottenuto contiene codice AGPL e va distribuito come AGPL
-(vedi Licenza).
+A binary built this way contains AGPL code and must be distributed under
+the AGPL (see [License](#license)).
 
-Per le prove si usano i servizi demo <https://demo.taler.net/> con la valuta
-di test KUDOS: prelevare dalla banca demo, poi pagare nel negozio demo.
+### Tests
 
-L'interfaccia usa header privati di Haiku (`ColumnListView.h`,
-`AboutWindow.h`, `AutoLocker.h`): su RenkuOS vanno verificati a ogni
-aggiornamento del sistema.
-
-## Test del core (Haiku, RenkuOS o Linux)
-
-```sh
+```
 cd tests
-make test          # unit test
-make sockettest    # client + trasporto socket contro il server finto
+make test          # unit tests of the portable core
+make sockettest    # client and socket transport against the fake service
 ```
 
-`SocketTest` funziona anche contro un wallet-core reale:
+`SocketTest` also runs against a real wallet-core:
 `./objects/SocketTest ~/.wallet-core.sock`.
 
-## Struttura
+## Status
+
+Version 0.1, in development.
+
+* **Portable core** (`src/core`): builds without warnings with
+  `-Wall -Wextra -Werror` on Haiku R1/beta6 (gcc 15.3) and Linux; 176
+  unit checks pass, clean under ASan/UBSan and TSan on Linux.
+* **Haiku x86_64** (R1/beta6, in QEMU), tested with real money from the
+  GNU Taler demo (KUDOS) against wallet-core 1.2.1 and 1.6.52-187:
+  * a withdrawal from the demo bank;
+  * a withdrawal by bank transfer;
+  * sending money to a second wallet;
+  * money requests in both directions;
+  * a transfer back to the bank;
+  * exchange management, including a removal that would lose coins.
+
+  Payments, money received and cancellation were tested with the fake
+  service only.
+* **Built-in wallet-core**: tested on Haiku x86_64 with quickjs-tart and
+  wallet-core 1.6.52-187. It opened the CLI's database and completed a
+  real withdrawal by bank transfer, with no Node.js running.
+* **RenkuOS ARM**: cross-compiled with the RenkuOS ARM toolchain and run
+  on a Toshiba AC100 against the fake service.
+* **Known issue**: with wallet-core 1.6.52-187, restoring a backup fails
+  inside wallet-core (`FOREIGN KEY constraint failed`). wallet-core leaves
+  the wallet unchanged and SkeiWallet says so. The backup file itself is
+  valid: until the bug is fixed, run the wallet service on a copy of it
+  (`taler-wallet-cli --wallet-db=<copy> advanced serve …`).
+
+## Documentation
+
+- [`docs/ANALISI.md`](docs/ANALISI.md): digital euro, GNU Taler, and the
+  design of a wallet for Haiku (Italian)
+
+Source layout:
 
 ```
-src/core/    core portabile in C++11 (nessuna dipendenza dalla Be API)
-src/haiku/   applicazione Haiku: App, finestre, risorse, Makefile
-src/thirdparty/qrcodegen/  generatore di codici QR di Project Nayuki (MIT)
-tests/       unit test, test di integrazione socket, server finto
-docs/        analisi e decisioni
+src/core/                  portable C++11 core (no Be API)
+src/haiku/                 Haiku application: windows, resources, Makefile
+src/thirdparty/qrcodegen/  QR code generator by Project Nayuki (MIT)
+tests/                     unit tests, socket tests, fake wallet service
+artwork/                   icon generator
+docs/                      analysis and decisions
 ```
 
-Il codice segue le
+The code follows the
 [Haiku coding guidelines](https://www.haiku-os.org/development/coding-guidelines).
 
-## Licenza
+## License
 
-Tutto il codice di SkeiWallet è **MIT** (come Haiku): vedi [LICENSE](LICENSE).
+All SkeiWallet code is **MIT**, like Haiku: see [LICENSE](LICENSE).
 Copyright 2026, Andrea Bernardi; SkeiWallet contributors.
 
-Unico codice di terzi incluso: il generatore di codici QR di Project
-Nayuki (`src/thirdparty/qrcodegen`, licenza MIT, avviso di copyright nei
-file stessi).
+The only third-party code included is Project Nayuki's QR code generator
+(`src/thirdparty/qrcodegen`, MIT).
 
-GNU Taler wallet-core e `libtalerwalletcore` (AGPL-3.0-or-later) **non**
-fanno parte di questo repository:
+GNU Taler wallet-core and `libtalerwalletcore` (AGPL-3.0-or-later) are
+**not** part of this repository. The default build uses them as a
+separate process. Only a binary built with `QTART` (`EW_WITH_EMBEDDED`),
+which links `libtalerwalletcore`, must be distributed under the AGPL.
 
-- la build predefinita (socket) li usa come processo separato;
-- solo un binario compilato con `QTART` (`EW_WITH_EMBEDDED`), che collega
-  `libtalerwalletcore`, va distribuito come AGPL.
+## Be careful
 
-I dettagli sono in docs/ANALISI.md §4.
+> **Developer's Note**: This software may contain traces of peanuts and LLM. It has been developed with passion for the Haiku platform and the GNU Taler community.
+
+## Support
+
+If you find this project useful, you can buy me a coffee: [![Buy Me A Coffee](https://img.shields.io/badge/Buy%20Me%20A%20Coffee-atomozero-yellow?logo=buymeacoffee)](https://buymeacoffee.com/atomozero)
