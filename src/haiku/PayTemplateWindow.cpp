@@ -11,6 +11,7 @@
 #include <Catalog.h>
 #include <GridView.h>
 #include <LayoutBuilder.h>
+#include <SpaceLayoutItem.h>
 #include <StringView.h>
 #include <TextControl.h>
 
@@ -78,12 +79,15 @@ PayTemplateWindow::PayTemplateWindow(const BMessenger& target,
 		fAmountControl->SetExplicitMinSize(BSize(
 			be_plain_font->StringWidth("m") * 10, B_SIZE_UNSET));
 		grid->AddItem(fAmountControl->CreateLabelLayoutItem(), 0, row);
-		BGroupLayout* amountGroup = BLayoutBuilder::Group<>(B_HORIZONTAL,
-				B_USE_SMALL_SPACING)
-			.Add(fAmountControl->CreateTextViewLayoutItem())
-			.Add(new BStringView("currency", offer.currency.c_str()))
-			.AddGlue();
+		// a layout nested in the grid, so that the text control keeps the
+		// grid's view as its only parent; it takes items once it is in
+		BGroupLayout* amountGroup = new BGroupLayout(B_HORIZONTAL,
+			B_USE_SMALL_SPACING);
 		grid->AddItem(amountGroup, 1, row);
+		amountGroup->AddItem(fAmountControl->CreateTextViewLayoutItem());
+		amountGroup->AddView(new BStringView("currency",
+			offer.currency.c_str()));
+		amountGroup->AddItem(BSpaceLayoutItem::CreateGlue());
 	} else {
 		grid->AddView(new BStringView("amount label", B_TRANSLATE("Amount:")),
 			0, row);
