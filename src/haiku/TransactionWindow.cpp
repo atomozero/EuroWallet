@@ -59,6 +59,11 @@ IdentityCheckNote(const TransactionSummary& transaction)
 			"even after an identity check. Cancel the transaction, then try a "
 			"smaller amount or another exchange.");
 	}
+	if (minor == "kyc-auth" && transaction.kycTransfer.payto.empty()) {
+		return B_TRANSLATE("The exchange needs proof that the bank account is "
+			"yours, by a small transfer from it. The details are not ready "
+			"yet: open this window again in a moment.");
+	}
 	if (minor == "kyc-auth") {
 		return B_TRANSLATE("The exchange needs proof that the bank account is "
 			"yours: make a small transfer from it, with the details under Bank "

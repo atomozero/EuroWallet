@@ -1,4 +1,4 @@
-1	English	application/x-vnd.SkeiWallet	1105864997
+1	English	application/x-vnd.SkeiWallet	575655315
 Show link…	TransactionWindow		Show link…
 IBAN:	DepositWindow		IBAN:
 Link:	ShareLinkWindow		Link:
@@ -153,7 +153,6 @@ The exchange did not prepare the link. The transaction's status in the history t
 Remove exchange	App		Remove exchange
 Loading the payment request…	App		Loading the payment request…
 Preparing the link…	App		Preparing the link…
-Confirm your bank account	Formatting		Confirm your bank account
 Pay %amount%	App		Pay %amount%
 Transaction details	TransactionWindow		Transaction details
 Not supported yet	App		Not supported yet
@@ -231,6 +230,7 @@ The link will be opened once the wallet service is connected.	App		The link will
 You receive:	App		You receive:
 Purpose:	ShareLinkWindow		Purpose:
 About SkeiWallet…	MainWindow		About SkeiWallet…
+The exchange needs proof that the bank account is yours, by a small transfer from it. The details are not ready yet: open this window again in a moment.	TransactionWindow		The exchange needs proof that the bank account is yours, by a small transfer from it. The details are not ready yet: open this window again in a moment.
 A wallet for GNU Taler, the payment system that keeps buyers private and makes sellers accountable.\n\nSkeiWallet is the user interface: the coins are kept and signed by the GNU Taler wallet service running on this computer.\n\nSkeiWallet is not the digital euro and is not affiliated with the European Central Bank.	App		A wallet for GNU Taler, the payment system that keeps buyers private and makes sellers accountable.\n\nSkeiWallet is the user interface: the coins are kept and signed by the GNU Taler wallet service running on this computer.\n\nSkeiWallet is not the digital euro and is not affiliated with the European Central Bank.
 Copy the subject exactly: it tells the exchange which account the proof is for.	BankTransferWindow		Copy the subject exactly: it tells the exchange which account the proof is for.
 Transaction	MainWindow		Transaction
@@ -361,3 +361,4 @@ Make a small bank transfer with these details from the account below. Only a tra
 SkeiWallet	System name		SkeiWallet
 Status:	TransactionWindow		Status:
 The wallet service could not restore the backup. The balance and the history show what this wallet holds now.	App		The wallet service could not restore the backup. The balance and the history show what this wallet holds now.
+Confirm bank account	Formatting		Confirm bank account

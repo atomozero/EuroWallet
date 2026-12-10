@@ -214,7 +214,7 @@ TransactionStateLabel(const TransactionSummary& transaction)
 		return B_TRANSLATE("Completed");
 	if (major == "pending" || major == "finalizing") {
 		if (minor == "kyc-auth")
-			return B_TRANSLATE("Confirm your bank account");
+			return B_TRANSLATE("Confirm bank account");
 		if (minor == "kyc-init")
 			return B_TRANSLATE("Asking the exchange");
 		if (minor == "kyc-hard-limit")
