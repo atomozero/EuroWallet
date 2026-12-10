@@ -2,7 +2,8 @@
 # Copyright 2026, Andrea Bernardi.
 # Copyright 2026, SkeiWallet contributors. All rights reserved.
 # Distributed under the terms of the MIT License.
-"""Generates the SkeiWallet application icon.
+"""Generates the SkeiWallet application icon: a wallet with a coin
+stamped with a leaf.
 
 The icon is described here as shapes (paths, styles) and encoded as HVIF,
 Haiku's vector icon format, into src/haiku/Icon.rdef. A PNG preview is
@@ -48,23 +49,30 @@ def rounded_rect(left, top, right, bottom, r):
     ]
 
 
-def euro_sign(cx, cy, outer, inner, opening):
-    # the "C" of the euro sign, as a polygon
-    points = []
-    steps = 18
-    start, end = opening, 360 - opening
-    for i in range(steps + 1):
-        a = math.radians(start + (end - start) * i / steps)
-        points.append(point(cx + outer * math.cos(a), cy - outer * math.sin(a)))
-    for i in range(steps, -1, -1):
-        a = math.radians(start + (end - start) * i / steps)
-        points.append(point(cx + inner * math.cos(a), cy - inner * math.sin(a)))
-    return points
+def leaf(base, tip, width):
+    # a pointed leaf from base to tip, bulging width on either side
+    bx, by = base
+    tx, ty = tip
+    length = math.hypot(tx - bx, ty - by)
+    dx, dy = (tx - bx) / length, (ty - by) / length
+    nx, ny = -dy * width, dx * width
+    third = length / 3.0
+    return [
+        (tx, ty, tx - dx * third + nx, ty - dy * third + ny,
+            tx - dx * third - nx, ty - dy * third - ny),
+        (bx, by, bx + dx * third - nx, by + dy * third - ny,
+            bx + dx * third + nx, by + dy * third + ny),
+    ]
 
 
-def rect(left, top, right, bottom):
-    return [point(left, top), point(right, top), point(right, bottom),
-            point(left, bottom)]
+def strip(start, end, width):
+    # a straight band from start to end, width wide
+    sx, sy = start
+    ex, ey = end
+    length = math.hypot(ex - sx, ey - sy)
+    nx, ny = -(ey - sy) / length * width / 2, (ex - sx) / length * width / 2
+    return [point(sx + nx, sy + ny), point(ex + nx, ey + ny),
+            point(ex - nx, ey - ny), point(sx - nx, sy - ny)]
 
 
 def solid(r, g, b, a=255):
@@ -103,9 +111,12 @@ PATHS = [
     ellipse(COIN_X, COIN_Y, 14.5, 14.5),                         # 1
     ellipse(COIN_X, COIN_Y, 13, 13),                             # 2
     ellipse(COIN_X, COIN_Y, 10.5, 10.5),                         # 3
-    euro_sign(COIN_X + 0.9, COIN_Y, 7.0, 5.0, 48),               # 4
-    rect(COIN_X - 7.9, COIN_Y - 2.6, COIN_X + 2.0, COIN_Y - 1.1),  # 5
-    rect(COIN_X - 7.9, COIN_Y + 1.1, COIN_X + 2.0, COIN_Y + 2.6),  # 6
+    leaf((COIN_X - 5.0, COIN_Y + 5.0), (COIN_X + 6.0, COIN_Y - 6.0),
+        5.4),                                                    # 4
+    strip((COIN_X - 4.2, COIN_Y + 4.2), (COIN_X + 3.8, COIN_Y - 3.8),
+        0.8),                                                    # 5
+    strip((COIN_X - 7.6, COIN_Y + 7.6), (COIN_X - 4.4, COIN_Y + 4.4),
+        1.3),                                                    # 6
     rounded_rect(1, 22, 63, 61, 7),                              # 7
     rounded_rect(2.5, 23.5, 61.5, 59.5, 5.5),                    # 8
     rounded_rect(6.5, 25.8, 57.5, 27.6, 0.9),                    # 9
@@ -121,7 +132,8 @@ SHAPES = [
     (5, [1]),          # coin edge
     (6, [2]),          # coin
     (7, [3]),          # coin face, embossed
-    (5, [4, 5, 6]),    # euro sign
+    (5, [4, 6]),       # leaf and stalk
+    (7, [5]),          # leaf vein
     (1, [7]),          # wallet outline
     (2, [8]),          # wallet body
     (3, [9]),          # top highlight
