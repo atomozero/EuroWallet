@@ -31,6 +31,9 @@ BString FormatAmountField(const JsonValue& value);
 // decimals.
 bool ParseAmountInput(const char* text, const std::string& currency,
 	Amount& _amount);
+// The number of an AmountString as the user would type it ("1,5" in
+// Italian), to fill in an amount field; empty if invalid.
+BString AmountInputText(const std::string& amount);
 
 BString FormatDateTime(time_t time);
 

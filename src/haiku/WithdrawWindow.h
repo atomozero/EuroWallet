@@ -23,12 +23,15 @@ class BTextControl;
 // Asks from which exchange and how much to withdraw by a bank transfer
 // the user makes. On Continue it sends kMsgWithdrawManually with
 // "exchange" and "amount" (wire form) to the target, which then has the
-// terms of service accepted and the fees quoted.
+// terms of service accepted and the fees quoted. A taler://withdraw-exchange
+// link names the exchange, and may name the amount.
 class WithdrawWindow : public BWindow {
 public:
 								WithdrawWindow(const BMessenger& target,
 									const std::vector<ExchangeSummary>&
-										exchanges);
+										exchanges,
+									const std::string& exchange = "",
+									const std::string& amount = "");
 
 	virtual	void				MessageReceived(BMessage* message);
 

@@ -9,7 +9,8 @@ Speaks the documented framing (%hello-from-server / %request ... %end /
 emits notifications. It does NOT implement Taler: it exercises the client's
 protocol handling and gives the user interface varied data (pending,
 failed and long rows) and canned answers for the pay, withdraw (with terms
-of service) and peer-to-peer flows. Serves any number of clients until
+of service) and peer-to-peer flows. A taler://pay-template link whose
+template id starts with "open" leaves amount and summary to the buyer. Serves any number of clients until
 killed.
 
 Usage: fake_wallet_server.py SOCKET_PATH
@@ -245,12 +246,32 @@ def answer(conn, req):
         result = {"automaticExecution": False, "choices": [{
             "amountRaw": "KUDOS:12.5", "amountEffective": "KUDOS:12.62",
             "status": "payment-possible"}]}
-    elif op in ("preparePayForUriV2", "preparePayForUri"):
+    elif op == "checkPayForTemplate":
+        uri = args.get("talerPayTemplateUri", "")
+        contract = {"template_type": "fixed-order"}
+        defaults = {}
+        if uri.rstrip("/").rsplit("/", 1)[-1].startswith("open"):
+            defaults = {"amount": "KUDOS", "summary": "Offerta libera"}
+        else:
+            contract.update(amount="KUDOS:12.5",
+                            summary="Abbonamento annuale alla rivista")
+        result = {"supportedCurrencies": ["KUDOS"], "availableBalances": [],
+                  "templateDetails": {"template_contract": contract,
+                                      "editable_defaults": defaults,
+                                      "merchant": {"name": "Edizioni Nord"}}}
+    elif op == "prepareWithdrawExchange":
+        uri = args.get("talerUri", "")
+        result = {"exchangeBaseUrl": EXCHANGE}
+        if "a=" in uri:
+            result["amount"] = uri.split("a=", 1)[1].split("&")[0].replace(
+                "%3A", ":").replace("%3a", ":")
+    elif op in ("preparePayForUriV2", "preparePayForUri",
+                "preparePayForTemplateV2"):
         if "invalid" in args.get("talerPayUri", ""):
             return error(conn, rid, op, 7005, "Error in HTTP request")
         # V2 answers with the transaction only, before the order is claimed
         CLAIM_POLLS[0] = 2
-        PAY_V2[0] = op == "preparePayForUriV2"
+        PAY_V2[0] = op != "preparePayForUri"
         result = {"transactionId": "txn:payment:NEW"}
         if op == "preparePayForUri":
             result["status"] = "payment-possible"

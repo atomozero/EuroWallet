@@ -1,4 +1,4 @@
-1	English	application/x-vnd.SkeiWallet	575655315
+1	English	application/x-vnd.SkeiWallet	216597473
 Show link…	TransactionWindow		Show link…
 IBAN:	DepositWindow		IBAN:
 Link:	ShareLinkWindow		Link:
@@ -362,3 +362,13 @@ SkeiWallet	System name		SkeiWallet
 Status:	TransactionWindow		Status:
 The wallet service could not restore the backup. The balance and the history show what this wallet holds now.	App		The wallet service could not restore the backup. The balance and the history show what this wallet holds now.
 Confirm bank account	Formatting		Confirm bank account
+%merchant% asks you to fill in this order. Next you see the total, fees included, and confirm the payment.	PayTemplateWindow		%merchant% asks you to fill in this order. Next you see the total, fees included, and confirm the payment.
+Amount:	PayTemplateWindow		Amount:
+Cancel	PayTemplateWindow		Cancel
+Continue…	PayTemplateWindow		Continue…
+Enter the amount to pay, for example 5.	PayTemplateWindow		Enter the amount to pay, for example 5.
+Enter what the payment is for.	PayTemplateWindow		Enter what the payment is for.
+Order:	PayTemplateWindow		Order:
+Payment	PayTemplateWindow		Payment
+The merchant	PayTemplateWindow		The merchant
+The exchange named in this link could not be reached. Try again later, or ask for a new link.	App		The exchange named in this link could not be reached. Try again later, or ask for a new link.

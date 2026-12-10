@@ -141,7 +141,29 @@ public:
 			void				GetChoicesForPayment(
 									const std::string& transactionId,
 									ResultHandler handler);
+
+			// Payment from a template (taler://pay-template):
+			// CheckPayForTemplate() tells what the user must fill in
+			// (ParseTemplateOffer()), PreparePayForTemplate() has the
+			// merchant create the order -> {transactionId}, then as above.
+			// Each prepare creates a new order: never repeat it on its own.
+			void				CheckPayForTemplate(
+									const std::string& talerPayTemplateUri,
+									ResultHandler handler);
+			void				PreparePayForTemplate(
+									const std::string& talerPayTemplateUri,
+									const std::string& amount,
+									const std::string& summary,
+									ResultHandler handler);
+									// amount, summary: empty to leave out
 			void				ConfirmPay(const std::string& transactionId,
+									ResultHandler handler);
+
+			// taler://withdraw-exchange: adds the exchange if needed ->
+			// {exchangeBaseUrl, amount?}; the withdrawal itself goes on as
+			// a manual one.
+			void				PrepareWithdrawExchange(
+									const std::string& talerUri,
 									ResultHandler handler);
 
 			// Bank withdrawal: prepare -> {transactionId, info}, then

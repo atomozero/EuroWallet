@@ -37,6 +37,7 @@
 #include "DepositWindow.h"
 #include "ExchangesWindow.h"
 #include "OpenUriWindow.h"
+#include "PayTemplateWindow.h"
 #include "Payto.h"
 #include "SendWindow.h"
 #include "ShareLinkWindow.h"
@@ -456,6 +457,15 @@ App::MessageReceived(BMessage* message)
 			_OpenUri(message->GetString("uri", ""));
 			break;
 
+		case kMsgPayTemplate:
+			// the merchant creates a new order each time: ask only once
+			_SetStatus(B_TRANSLATE("Loading the order…"));
+			fClient.PreparePayForTemplate(message->GetString("uri", ""),
+				message->GetString("amount", ""),
+				message->GetString("summary", ""),
+				_Reply(kRequestPreparePay));
+			break;
+
 		case kMsgConfirmPay:
 			_SetStatus(B_TRANSLATE("Paying…"));
 			fClient.ConfirmPay(message->GetString("transactionId", ""),
@@ -721,6 +731,20 @@ App::_OpenUri(const BString& text)
 			_SetStatus(B_TRANSLATE("Loading the order…"));
 			fClient.PreparePayForUri(normalized, _Reply(kRequestPreparePay));
 			break;
+		case TALER_URI_PAY_TEMPLATE:
+		{
+			_SetStatus(B_TRANSLATE("Loading the order…"));
+			BMessage context;
+			context.AddString("uri", normalized.c_str());
+			fClient.CheckPayForTemplate(normalized,
+				_Reply(kRequestCheckTemplate, &context));
+			break;
+		}
+		case TALER_URI_WITHDRAW_EXCHANGE:
+			_SetStatus(B_TRANSLATE("Asking the exchange…"));
+			fClient.PrepareWithdrawExchange(normalized,
+				_Reply(kRequestWithdrawExchange));
+			break;
 		case TALER_URI_WITHDRAW:
 			_SetStatus(B_TRANSLATE("Contacting the bank…"));
 			fClient.PrepareBankIntegratedWithdrawal(normalized,
@@ -818,6 +842,7 @@ App::_HandleResult(BMessage* message)
 				break;
 			case kRequestPreparePay:
 			case kRequestPayDetails:
+			case kRequestCheckTemplate:
 				_ShowError(B_TRANSLATE("Payment"), message);
 				break;
 			case kRequestConfirmPay:
@@ -829,6 +854,7 @@ App::_HandleResult(BMessage* message)
 			case kRequestAcceptTos:
 			case kRequestConfirmWithdrawal:
 			case kRequestWithdrawExchanges:
+			case kRequestWithdrawExchange:
 			case kRequestManualDetails:
 			case kRequestBankTransfer:
 				_ShowError(B_TRANSLATE("Withdrawal"), message);
@@ -1046,8 +1072,26 @@ App::_HandleResult(BMessage* message)
 				_AskConfirmWithdrawal(message);
 			break;
 		case kRequestWithdrawExchanges:
-			_HandleWithdrawExchanges(result);
+			_SetStatus("");
+			_HandleWithdrawExchanges(message, result);
 			break;
+		case kRequestCheckTemplate:
+			_SetStatus("");
+			_HandleCheckTemplate(message, result);
+			break;
+		case kRequestWithdrawExchange:
+		{
+			// wallet-core added the exchange if it was new: offer a
+			// withdrawal by bank transfer from it
+			BMessage context;
+			context.AddString("exchange",
+				result.Get("exchangeBaseUrl").AsString().c_str());
+			context.AddString("amount",
+				result.Get("amount").AsString().c_str());
+			fClient.ListExchanges(_Reply(kRequestWithdrawExchanges,
+				&context));
+			break;
+		}
 		case kRequestManualDetails:
 			_SetStatus("");
 			_AskConfirmManualWithdrawal(message, result);
@@ -1384,8 +1428,11 @@ App::_AskConfirmWithdrawal(const BMessage* context)
 
 
 void
-App::_HandleWithdrawExchanges(const JsonValue& result)
+App::_HandleWithdrawExchanges(const BMessage* message, const JsonValue& result)
 {
+	// from a taler://withdraw-exchange link: the exchange to withdraw from
+	std::string linked = message->GetString("exchange", "");
+
 	std::vector<ExchangeSummary> exchanges;
 	ParseExchanges(result, exchanges);
 	// an exchange that was never reached has no currency yet
@@ -1394,13 +1441,53 @@ App::_HandleWithdrawExchanges(const JsonValue& result)
 		if (!exchanges[i].currency.empty())
 			usable.push_back(exchanges[i]);
 	}
+	bool linkedUsable = false;
+	for (size_t i = 0; i < usable.size(); i++) {
+		if (usable[i].baseUrl == linked)
+			linkedUsable = true;
+	}
+	if (!linked.empty() && !linkedUsable) {
+		// never offer another exchange than the link's
+		_ShowInfo(B_TRANSLATE("Withdrawal"),
+			B_TRANSLATE("The exchange named in this link could not be "
+				"reached. Try again later, or ask for a new link."));
+		return;
+	}
 	if (usable.empty()) {
 		_ShowInfo(B_TRANSLATE("Withdrawal"),
 			B_TRANSLATE("To withdraw by bank transfer, first add an exchange "
 				"in Wallet ▸ Exchanges."));
 		return;
 	}
-	(new WithdrawWindow(BMessenger(this), usable))->Show();
+	(new WithdrawWindow(BMessenger(this), usable, linked,
+		message->GetString("amount", "")))->Show();
+}
+
+
+void
+App::_HandleCheckTemplate(const BMessage* message, const JsonValue& result)
+{
+	TemplateOffer offer;
+	if (!ParseTemplateOffer(result, offer) || !offer.supported
+		|| (offer.askAmount && offer.currency.empty())) {
+		// carts, paywalls and choices: refused before any order exists
+		_ShowInfo(B_TRANSLATE("Not supported yet"),
+			B_TRANSLATE("This kind of Taler link is not supported by this "
+				"version of SkeiWallet."));
+		return;
+	}
+
+	const char* uri = message->GetString("uri", "");
+	if (!offer.askAmount && !offer.askSummary) {
+		// nothing to fill in: the order dialog shows everything
+		BMessage pay(kMsgPayTemplate);
+		pay.AddString("uri", uri);
+		pay.AddString("amount", "");
+		pay.AddString("summary", "");
+		PostMessage(&pay);
+		return;
+	}
+	(new PayTemplateWindow(BMessenger(this), uri, offer))->Show();
 }
 
 

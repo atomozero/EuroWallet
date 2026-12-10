@@ -563,6 +563,87 @@ TestPaymentOffer()
 
 
 static void
+TestTemplateOffer()
+{
+	// shapes captured from the GNU Taler demo (wallet-core 1.6)
+	JsonValue result;
+	CHECK(JsonValue::Parse("{\"supportedCurrencies\": [\"CHF\", \"KUDOS\"], "
+		"\"templateDetails\": {\"editable_defaults\": {}, \"merchant\": "
+		"{\"name\": \"Demo Sandbox merchant\"}, \"template_contract\": "
+		"{\"amount\": \"KUDOS:2\", \"summary\": \"Fixed coffee\", "
+		"\"template_type\": \"fixed-order\"}}}", result));
+	TemplateOffer offer;
+	CHECK(ParseTemplateOffer(result, offer));
+	CHECK(offer.supported);
+	CHECK_EQUAL(offer.merchant, "Demo Sandbox merchant");
+	CHECK_EQUAL(offer.amount, "KUDOS:2");
+	CHECK_EQUAL(offer.summary, "Fixed coffee");
+	CHECK(!offer.askAmount);
+	CHECK(!offer.askSummary);
+	CHECK_EQUAL(offer.currency, "KUDOS");
+
+	// the buyer chooses the amount; the defaults name only the currency
+	CHECK(JsonValue::Parse("{\"supportedCurrencies\": [\"CHF\", \"KUDOS\"], "
+		"\"templateDetails\": {\"editable_defaults\": {\"amount\": \"KUDOS\", "
+		"\"summary\": \"Donation\"}, \"exchange_candidates\": [{\"base_url\": "
+		"\"https://exchange.demo.taler.net/\", \"currency\": \"KUDOS\"}], "
+		"\"template_contract\": {\"template_type\": \"fixed-order\"}}}",
+		result));
+	CHECK(ParseTemplateOffer(result, offer));
+	CHECK(offer.supported);
+	CHECK(offer.askAmount);
+	CHECK(offer.askSummary);
+	CHECK_EQUAL(offer.currency, "KUDOS");
+	CHECK_EQUAL(offer.defaultAmount, "");
+	CHECK_EQUAL(offer.defaultSummary, "Donation");
+
+	// an editable amount from the link becomes the default
+	CHECK(JsonValue::Parse("{\"templateDetails\": {\"editable_defaults\": "
+		"{\"amount\": \"KUDOS:1.5\"}, \"template_contract\": "
+		"{\"template_type\": \"fixed-order\"}}}", result));
+	CHECK(ParseTemplateOffer(result, offer));
+	CHECK_EQUAL(offer.defaultAmount, "KUDOS:1.5");
+	CHECK_EQUAL(offer.currency, "KUDOS");
+
+	// a required currency, no summary anywhere: the merchant needs one
+	CHECK(JsonValue::Parse("{\"supportedCurrencies\": [\"CHF\", \"KUDOS\"], "
+		"\"templateDetails\": {\"editable_defaults\": {}, "
+		"\"required_currency\": \"KUDOS\", \"template_contract\": "
+		"{\"currency\": \"KUDOS\", \"template_type\": \"fixed-order\"}}}",
+		result));
+	CHECK(ParseTemplateOffer(result, offer));
+	CHECK(offer.askAmount);
+	CHECK(offer.askSummary);
+	CHECK_EQUAL(offer.defaultSummary, "");
+	CHECK_EQUAL(offer.currency, "KUDOS");
+
+	// no template type, as wallet-core 1.2.1 passes on a template (read
+	// from its sources, not run against it)
+	CHECK(JsonValue::Parse("{\"supportedCurrencies\": [\"KUDOS\"], "
+		"\"templateDetails\": {\"template_contract\": {\"summary\": \"Tip\"}}}",
+		result));
+	CHECK(ParseTemplateOffer(result, offer));
+	CHECK(offer.supported);
+	CHECK(offer.askAmount);
+	CHECK(!offer.askSummary);
+	CHECK_EQUAL(offer.currency, "KUDOS");
+
+	// carts, paywalls and choices are not supported
+	CHECK(JsonValue::Parse("{\"templateDetails\": {\"template_contract\": "
+		"{\"template_type\": \"inventory-cart\"}}}", result));
+	CHECK(ParseTemplateOffer(result, offer));
+	CHECK(!offer.supported);
+	CHECK(JsonValue::Parse("{\"templateDetails\": {\"template_contract\": "
+		"{\"template_type\": \"fixed-order\", \"choices\": [{\"amount\": "
+		"\"KUDOS:1\"}]}}}", result));
+	CHECK(ParseTemplateOffer(result, offer));
+	CHECK(!offer.supported);
+
+	CHECK(!ParseTemplateOffer(JsonValue::MakeObject(), offer));
+}
+
+
+static void
 TestIdentityCheck()
 {
 	CHECK(IsIdentityCheckState("kyc"));
@@ -705,6 +786,7 @@ main()
 	TestClient();
 	TestModels();
 	TestPaymentOffer();
+	TestTemplateOffer();
 	TestPayto();
 	TestBankTransfer();
 	TestIdentityCheck();

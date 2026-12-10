@@ -12,7 +12,9 @@
 // Two requests answer with what the user interface would show, parsed by
 // WalletModels: "transactions" and "balances". "preparePay" goes through
 // WalletClient::PreparePayForUri(), and "payOffer" answers with what the
-// payment dialog shows (ParsePaymentOffer).
+// payment dialog shows (ParsePaymentOffer). "templateOffer",
+// "prepareTemplatePay" and "prepareWithdrawExchange" go through WalletClient
+// as the app does.
 //
 // Needs libtalerwalletcore (quickjs-tart, AGPL-3.0-or-later), which is not
 // part of this repository: "make demotest QTART=<quickjs-tart tree>".
@@ -184,6 +186,26 @@ PaymentOfferAsShown(const JsonValue& transaction, const JsonValue& choices)
 }
 
 
+static JsonValue
+TemplateOfferAsShown(const JsonValue& result)
+{
+	JsonValue row = JsonValue::MakeObject();
+	TemplateOffer offer;
+	if (!ParseTemplateOffer(result, offer))
+		return row;
+	row.Set("supported", JsonValue::MakeBool(offer.supported));
+	row.Set("merchant", String(offer.merchant));
+	row.Set("amount", String(offer.amount));
+	row.Set("summary", String(offer.summary));
+	row.Set("askAmount", JsonValue::MakeBool(offer.askAmount));
+	row.Set("askSummary", JsonValue::MakeBool(offer.askSummary));
+	row.Set("currency", String(offer.currency));
+	row.Set("defaultAmount", String(offer.defaultAmount));
+	row.Set("defaultSummary", String(offer.defaultSummary));
+	return row;
+}
+
+
 int
 main(int argc, char** argv)
 {
@@ -227,6 +249,25 @@ main(int argc, char** argv)
 			// as SkeiWallet asks, with the fallback for wallet-core 1.2.x
 			client.PreparePayForUri(arguments.Get("talerPayUri").AsString(),
 				waiter.Handler());
+			result = waiter.Wait();
+			PrintAnswer(result.ok, result.ok ? result.result : result.error);
+		} else if (operation == "templateOffer") {
+			client.CheckPayForTemplate(
+				arguments.Get("talerPayTemplateUri").AsString(),
+				waiter.Handler());
+			result = waiter.Wait();
+			PrintAnswer(result.ok, result.ok
+				? TemplateOfferAsShown(result.result) : result.error);
+		} else if (operation == "prepareTemplatePay") {
+			client.PreparePayForTemplate(
+				arguments.Get("talerPayTemplateUri").AsString(),
+				arguments.Get("amount").AsString(),
+				arguments.Get("summary").AsString(), waiter.Handler());
+			result = waiter.Wait();
+			PrintAnswer(result.ok, result.ok ? result.result : result.error);
+		} else if (operation == "prepareWithdrawExchange") {
+			client.PrepareWithdrawExchange(
+				arguments.Get("talerUri").AsString(), waiter.Handler());
 			result = waiter.Wait();
 			PrintAnswer(result.ok, result.ok ? result.result : result.error);
 		} else if (operation == "payOffer") {

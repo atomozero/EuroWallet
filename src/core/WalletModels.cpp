@@ -313,6 +313,67 @@ ParsePaymentOffer(const JsonValue& transaction, const std::string& prepareStatus
 }
 
 
+TemplateOffer::TemplateOffer()
+	:
+	supported(false),
+	askAmount(false),
+	askSummary(false)
+{
+}
+
+
+static std::string
+CurrencyOf(const std::string& amountOrCurrency)
+{
+	return amountOrCurrency.substr(0, amountOrCurrency.find(':'));
+}
+
+
+bool
+ParseTemplateOffer(const JsonValue& result, TemplateOffer& _offer)
+{
+	const JsonValue& details = result.Get("templateDetails");
+	const JsonValue& contract = details.Get("template_contract");
+	if (!contract.IsObject())
+		return false;
+
+	TemplateOffer offer;
+	std::string type = contract.Get("template_type").AsString();
+	offer.supported = (type.empty() || type == "fixed-order")
+		&& contract.Get("choices").Size() == 0;
+	offer.merchant = details.Get("merchant").Get("name").AsString();
+	offer.amount = contract.Get("amount").AsString();
+	offer.summary = contract.Get("summary").AsString();
+	offer.askAmount = offer.amount.empty();
+	offer.askSummary = offer.summary.empty();
+
+	// "amount" in the defaults is an amount or just a currency
+	const JsonValue& defaults = details.Get("editable_defaults");
+	std::string defaultAmount = defaults.Get("amount").AsString();
+	if (defaultAmount.find(':') != std::string::npos)
+		offer.defaultAmount = defaultAmount;
+	offer.defaultSummary = defaults.Get("summary").AsString();
+
+	const JsonValue& supported = result.Get("supportedCurrencies");
+	if (!offer.amount.empty())
+		offer.currency = CurrencyOf(offer.amount);
+	else if (!details.Get("required_currency").AsString().empty())
+		offer.currency = details.Get("required_currency").AsString();
+	else if (!contract.Get("currency").AsString().empty())
+		offer.currency = contract.Get("currency").AsString();
+	else if (!defaultAmount.empty())
+		offer.currency = CurrencyOf(defaultAmount);
+	else if (details.Get("exchange_candidates").Size() > 0) {
+		offer.currency = details.Get("exchange_candidates").At(0)
+			.Get("currency").AsString();
+	} else if (supported.Size() == 1)
+		offer.currency = supported.At(0).AsString();
+
+	_offer = offer;
+	return true;
+}
+
+
 bool
 ParseExchanges(const JsonValue& result, std::vector<ExchangeSummary>& _exchanges)
 {

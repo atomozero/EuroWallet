@@ -123,6 +123,22 @@ ParseAmountInput(const char* text, const std::string& currency,
 
 
 BString
+AmountInputText(const std::string& amount)
+{
+	Amount parsed;
+	if (!Amount::Parse(amount, parsed))
+		return BString();
+
+	BNumberFormat numberFormat;
+	BString decimalSeparator = numberFormat.GetSeparator(B_DECIMAL_SEPARATOR);
+	BString text(parsed.FormatNumber(0).c_str());
+	if (!decimalSeparator.IsEmpty())
+		text.ReplaceAll(".", decimalSeparator.String());
+	return text;
+}
+
+
+BString
 FormatSignedAmount(const Amount& amount, bool incoming)
 {
 	BString text(incoming ? "+" : kMinusSign);

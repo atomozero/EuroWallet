@@ -142,6 +142,14 @@ Prima `initWallet`, poi:
   l'ordine non è in `dialog`) → `getChoicesForPayment` (stato e totale
   con commissioni: da wallet-core 1.6 la transazione riporta 0 come
   importo effettivo) → `confirmPay`;
+- pagamento da template (`taler://pay-template`): `checkPayForTemplate`
+  (cosa resta da scegliere: importo, descrizione) →
+  `preparePayForTemplateV2`, che fa creare l'ordine all'esercente (non va
+  ripetuto: ogni chiamata crea un ordine nuovo) → come sopra; carrelli,
+  paywall e ordini con più scelte sono rifiutati prima;
+- `taler://withdraw-exchange`: `prepareWithdrawExchange` → prelievo per
+  bonifico (`getWithdrawalDetailsForAmount` → `acceptManualWithdrawal`)
+  dall'exchange e con l'importo del link;
 - prelievo: `prepareBankIntegratedWithdrawal` → `getExchangeTos` /
   `setExchangeTosAccepted` → `confirmWithdrawal`;
 - P2P: `preparePeerPushCredit` → `confirmPeerPushCredit`;

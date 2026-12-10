@@ -70,6 +70,9 @@ private:
 									const JsonValue& result);
 			void				_AskConfirmWithdrawal(const BMessage* context);
 			void				_HandleWithdrawExchanges(
+									const BMessage* message,
+									const JsonValue& result);
+			void				_HandleCheckTemplate(const BMessage* message,
 									const JsonValue& result);
 			void				_CheckManualWithdrawal(
 									const BMessage* context);

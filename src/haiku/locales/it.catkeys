@@ -1,4 +1,4 @@
-1	Italian	application/x-vnd.SkeiWallet	575655315
+1	Italian	application/x-vnd.SkeiWallet	216597473
 Show link…	TransactionWindow		Mostra link…
 IBAN:	DepositWindow		IBAN:
 Link:	ShareLinkWindow		Link:
@@ -362,3 +362,13 @@ SkeiWallet	System name		SkeiWallet
 Status:	TransactionWindow		Stato:
 The wallet service could not restore the backup. The balance and the history show what this wallet holds now.	App		Il servizio wallet non è riuscito a ripristinare il backup. Il saldo e lo storico mostrano cosa contiene ora questo portafoglio.
 Confirm bank account	Formatting		Conferma il conto
+%merchant% asks you to fill in this order. Next you see the total, fees included, and confirm the payment.	PayTemplateWindow		%merchant% ti chiede di completare questo ordine. Poi vedrai il totale, commissioni incluse, e confermerai il pagamento.
+Amount:	PayTemplateWindow		Importo:
+Cancel	PayTemplateWindow		Annulla
+Continue…	PayTemplateWindow		Continua…
+Enter the amount to pay, for example 5.	PayTemplateWindow		Inserisci l'importo da pagare, per esempio 5.
+Enter what the payment is for.	PayTemplateWindow		Inserisci a cosa serve il pagamento.
+Order:	PayTemplateWindow		Ordine:
+Payment	PayTemplateWindow		Pagamento
+The merchant	PayTemplateWindow		L'esercente
+The exchange named in this link could not be reached. Try again later, or ask for a new link.	App		Non è stato possibile contattare l'exchange indicato in questo link. Riprova più tardi, oppure chiedi un nuovo link.

@@ -33,7 +33,8 @@ static const float kHeadingFontScale = 1.3f;
 
 
 WithdrawWindow::WithdrawWindow(const BMessenger& target,
-	const std::vector<ExchangeSummary>& exchanges)
+	const std::vector<ExchangeSummary>& exchanges, const std::string& exchange,
+	const std::string& amount)
 	:
 	BWindow(BRect(0, 0, 100, 100), B_TRANSLATE("Withdraw by bank transfer"),
 		B_TITLED_WINDOW, B_NOT_ZOOMABLE | B_NOT_RESIZABLE
@@ -59,15 +60,20 @@ WithdrawWindow::WithdrawWindow(const BMessenger& target,
 		exchangeMenu->AddItem(new BMenuItem(label,
 			new BMessage(kMsgExchangeChanged)));
 	}
+	int32 selected = 0;
+	for (size_t i = 0; i < fExchanges.size(); i++) {
+		if (fExchanges[i].baseUrl == exchange)
+			selected = static_cast<int32>(i);
+	}
 	if (exchangeMenu->CountItems() > 0)
-		exchangeMenu->ItemAt(0)->SetMarked(true);
+		exchangeMenu->ItemAt(selected)->SetMarked(true);
 	fExchangeField = new BMenuField("exchange", NULL, exchangeMenu);
 	fExchangeField->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNSET));
 	BStringView* exchangeLabel = new BStringView("exchange label",
 		B_TRANSLATE("Exchange:"));
 
-	fAmountControl = new BTextControl("amount", B_TRANSLATE("Amount:"), "",
-		NULL);
+	fAmountControl = new BTextControl("amount", B_TRANSLATE("Amount:"),
+		AmountInputText(amount).String(), NULL);
 	fAmountControl->SetExplicitMinSize(BSize(
 		be_plain_font->StringWidth("m") * 10, B_SIZE_UNSET));
 	fCurrencyView = new BStringView("currency", "");

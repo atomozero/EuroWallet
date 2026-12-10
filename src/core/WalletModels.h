@@ -127,6 +127,31 @@ struct PaymentOffer {
 };
 
 
+// What a payment template (taler://pay-template) leaves to the user, from
+// checkPayForTemplate. The link's own amount and summary are already
+// applied by wallet-core.
+struct TemplateOffer {
+								TemplateOffer();
+
+			bool				supported;
+				// a plain order; carts, paywalls and orders with several
+				// choices are not
+			std::string			merchant;
+			std::string			amount;
+				// AmountString fixed by the merchant, empty if askAmount
+			std::string			summary;
+				// fixed by the merchant, empty if askSummary
+			bool				askAmount;
+			bool				askSummary;
+				// the merchant refuses an order without a summary
+			std::string			currency;
+				// of the amount to ask for; empty if unknown
+			std::string			defaultAmount;
+				// AmountString proposed for the amount, may be empty
+			std::string			defaultSummary;
+};
+
+
 bool ParseBalances(const JsonValue& result, std::vector<Balance>& _balances);
 bool ParseTransactions(const JsonValue& result,
 	std::vector<TransactionSummary>& _transactions);
@@ -136,6 +161,7 @@ bool ParsePaymentOffer(const JsonValue& transaction,
 	const std::string& prepareStatus, const JsonValue& choices,
 	PaymentOffer& _offer);
 	// choices: the result of getChoicesForPayment, or null
+bool ParseTemplateOffer(const JsonValue& result, TemplateOffer& _offer);
 bool ParseExchanges(const JsonValue& result,
 	std::vector<ExchangeSummary>& _exchanges);
 

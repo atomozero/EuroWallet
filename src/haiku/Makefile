@@ -23,6 +23,7 @@ SRCS = \
 	Formatting.cpp \
 	MainWindow.cpp \
 	OpenUriWindow.cpp \
+	PayTemplateWindow.cpp \
 	QrCodeView.cpp \
 	ResultForwarder.cpp \
 	SendWindow.cpp \

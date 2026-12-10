@@ -436,6 +436,44 @@ WalletClient::GetChoicesForPayment(const std::string& transactionId,
 
 
 void
+WalletClient::CheckPayForTemplate(const std::string& talerPayTemplateUri,
+	ResultHandler handler)
+{
+	Request("checkPayForTemplate",
+		ArgumentsWith("talerPayTemplateUri", talerPayTemplateUri), handler);
+}
+
+
+void
+WalletClient::PreparePayForTemplate(const std::string& talerPayTemplateUri,
+	const std::string& amount, const std::string& summary,
+	ResultHandler handler)
+{
+	JsonValue params = JsonValue::MakeObject();
+	if (!amount.empty())
+		params.Set("amount", StringValue(amount));
+	if (!summary.empty())
+		params.Set("summary", StringValue(summary));
+	JsonValue arguments = ArgumentsWith("talerPayTemplateUri",
+		talerPayTemplateUri);
+	arguments.Set("templateParams", params);
+	// wallet-core 1.2.x only has the v1 operation, whose result also
+	// carries "transactionId" (and "status")
+	_RequestWithFallback("preparePayForTemplateV2", "preparePayForTemplate",
+		arguments, handler);
+}
+
+
+void
+WalletClient::PrepareWithdrawExchange(const std::string& talerUri,
+	ResultHandler handler)
+{
+	Request("prepareWithdrawExchange", ArgumentsWith("talerUri", talerUri),
+		handler);
+}
+
+
+void
 WalletClient::ConfirmPay(const std::string& transactionId, ResultHandler handler)
 {
 	Request("confirmPay", ArgumentsWith("transactionId", transactionId), handler);

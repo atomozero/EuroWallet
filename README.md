@@ -17,8 +17,9 @@ If SkeiWallet saves you time, consider supporting development: [![Buy Me A Coffe
 * Native Haiku GUI built entirely with the Be API
 * Balance and transaction history, with pending items highlighted
 * Pay for orders with `taler://pay` links, with fees shown before you confirm
+* Pay with a shop's `taler://pay-template` link, opened from the menu or the clipboard, choosing the amount and the purpose when the shop leaves them open
 * Withdraw from banks that offer GNU Taler, accepting the exchange's terms in the app
-* Withdraw by bank transfer from any bank: recipient, account, amount, and subject, each with a Copy button
+* Withdraw by bank transfer from any bank: recipient, account, amount, and subject, each with a Copy button; a `taler://withdraw-exchange` link picks the exchange and the amount
 * Send money to a person with a `taler://pay-push` link and QR code; it comes back if nobody accepts it in time
 * Request money with a `taler://pay-pull` link, and pay requests you receive
 * Transfer coins back to a bank account (IBAN checked before sending)
@@ -173,8 +174,10 @@ make sockettest    # client and socket transport against the fake service
 `make demotest QTART=<quickjs-tart tree>` runs the built-in wallet-core
 through SkeiWallet's client against the public GNU Taler demo, with a new
 demo bank account: a withdrawal from the bank, money sent by link, a
-transfer back to the bank, a withdrawal by bank transfer, and a payment
-to the demo's sandbox shop with a partial refund. It needs
+transfer back to the bank, a withdrawal by bank transfer, a payment to
+the demo's sandbox shop with a partial refund, payments with
+`taler://pay-template` links (on templates it creates and removes), and a
+`taler://withdraw-exchange` link. It needs
 internet access and libtalerwalletcore (`QTART_BUILD` if it is not in
 `<tree>/build`).
 
@@ -183,7 +186,7 @@ internet access and libtalerwalletcore (`QTART_BUILD` if it is not in
 Version 0.1, in development.
 
 * **Portable core** (`src/core`): builds without warnings with
-  `-Wall -Wextra -Werror` on Haiku R1/beta6 (gcc 15.3) and Linux; 228
+  `-Wall -Wextra -Werror` on Haiku R1/beta6 (gcc 15.3) and Linux; 271
   unit checks pass, clean under ASan/UBSan and TSan on Linux.
 * **Haiku x86_64** (R1/beta6, in QEMU), tested with real money from the
   GNU Taler demo (KUDOS) against wallet-core 1.2.1 and 1.6.52-187:

@@ -29,6 +29,9 @@ enum {
 		// the user asked to connect again
 	kMsgConnectRetry			= 'crty',
 	kMsgConfirmPay				= 'cpay',
+	kMsgPayTemplate				= 'ptpl',
+		// "uri", "amount", "summary": from PayTemplateWindow; empty
+		// strings for what the merchant fixed
 	kMsgConfirmWithdrawal		= 'cwdr',
 	kMsgAcceptTos				= 'atos',
 	kMsgConfirmPeerPushCredit	= 'cppc',
@@ -147,7 +150,9 @@ enum wallet_request {
 	kRequestWithdrawExchanges,
 	kRequestManualDetails,
 	kRequestAcceptManual,
-	kRequestBankTransfer
+	kRequestBankTransfer,
+	kRequestCheckTemplate,
+	kRequestWithdrawExchange
 };
 
 

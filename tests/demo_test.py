@@ -11,8 +11,13 @@ client and parsers, and a new account at the demo bank. Checks:
   2. sending money with a taler://pay-push link, accepted by the same wallet;
   3. a transfer back to the bank account;
   4. a withdrawal by a bank transfer, made with the details the wallet shows;
+  0. a taler://withdraw-exchange link (wallet-core fetches the exchange
+     before it answers, so its currency is known);
   5. paying an order of the demo merchant's sandbox shop, and a refund of
-     part of it.
+     part of it;
+  6. paying with taler://pay-template links: a fixed order, and one where
+     the buyer chooses amount and summary (the templates are removed at
+     the end).
 
 Usage: demo_test.py <EmbeddedDriver> <wallet database>
 Needs internet access; takes a few minutes. The bank account's password is
@@ -72,8 +77,24 @@ class Merchant:
             text = response.read()
             return json.loads(text) if text else None
 
+    def __init__(self):
+        self.templates = []
+
     def order(self, order_id):
         return self.call("GET", f"private/orders/{order_id}")
+
+    def template(self, contract):
+        template_id = "skeiwallet-test-" + secrets.token_hex(5)
+        self.call("POST", "private/templates", {"template_id": template_id,
+            "template_description": "SkeiWallet test",
+            "template_contract": contract})
+        self.templates.append(template_id)
+        return ("taler://pay-template/" + MERCHANT.split("://", 1)[1]
+            + template_id)
+
+    def remove_templates(self):
+        for template_id in self.templates:
+            self.call("DELETE", f"private/templates/{template_id}")
 
 
 def value(amount):
@@ -136,7 +157,38 @@ def check(condition, what):
     print(f"  ok: {what}")
 
 
-def run(wallet, bank):
+def pay_template(wallet, uri, amount, summary, price, order):
+    before = value(wallet.available())
+    prepared = wallet.call("prepareTemplatePay", {"talerPayTemplateUri": uri,
+        "amount": amount, "summary": summary})
+    transaction_id = prepared["transactionId"]
+    wait_for(lambda: wallet.call("payOffer", {"transactionId":
+        transaction_id})["major"] != "pending", "the order", 60)
+    shown = wallet.call("payOffer", {"transactionId": transaction_id})
+    check(shown["status"] == "payment-possible" and shown["price"] == price
+        and shown["summary"] == order, f"the order: {order}, {price}")
+    wallet.call("confirmPay", {"transactionId": transaction_id})
+    wait_for(lambda: wallet.transaction(transaction_id)["major"] == "done",
+        "the payment to complete")
+    wait_for(lambda: value(wallet.available()) == before
+        - value(shown["total"]), "the total to leave the wallet")
+    print(f"  ok: paid, {wallet.available()} left")
+
+
+def run(wallet, bank, merchant):
+    print("0. a taler://withdraw-exchange link")
+    link = wallet.call("prepareWithdrawExchange", {"talerUri":
+        "taler://withdraw-exchange/exchange.demo.taler.net/?a=KUDOS%3A3"})
+    check(link["exchangeBaseUrl"] == EXCHANGE, "the exchange of the link")
+    check(link.get("amount") == "KUDOS:3", "the amount of the link")
+    known = [e for e in wallet.call("listExchanges", {})["exchanges"]
+        if e["exchangeBaseUrl"] == EXCHANGE]
+    check(known and known[0]["currency"] == "KUDOS",
+        "the exchange is listed with its currency")
+    link = wallet.call("prepareWithdrawExchange", {"talerUri":
+        "taler://withdraw-exchange/exchange.demo.taler.net/"})
+    check("amount" not in link, "a link without an amount")
+
     print("1. withdrawal started at the bank")
     withdrawal = bank.call("POST", f"accounts/{bank.user}/withdrawals",
         {"amount": "KUDOS:20"})
@@ -199,7 +251,6 @@ def run(wallet, bank):
     check(wallet.available() == "KUDOS:22", "22 KUDOS in the wallet")
 
     print("5. paying an order, and a refund")
-    merchant = Merchant()
 
     def order_uri(amount, summary):
         created = merchant.call("POST", "private/orders",
@@ -257,6 +308,23 @@ def run(wallet, bank):
         "the refund to reach the balance")
     print(f"  ok: the refund is in the wallet, {wallet.available()}")
 
+    print("6. paying with template links")
+    fixed = merchant.template({"amount": "KUDOS:2",
+        "summary": "SkeiWallet test, fixed"})
+    shown = wallet.call("templateOffer", {"talerPayTemplateUri": fixed})
+    check(shown["supported"] and not shown["askAmount"]
+        and not shown["askSummary"], "a fixed template asks for nothing")
+    check(shown["amount"] == "KUDOS:2", "the fixed amount")
+    pay_template(wallet, fixed, "", "", "KUDOS:2", "SkeiWallet test, fixed")
+
+    free = merchant.template({"currency": "KUDOS"})
+    shown = wallet.call("templateOffer", {"talerPayTemplateUri": free})
+    check(shown["askAmount"] and shown["askSummary"],
+        "an open template asks for amount and summary")
+    check(shown["currency"] == "KUDOS", "the currency to ask for")
+    pay_template(wallet, free, "KUDOS:1.5", "SkeiWallet test, open",
+        "KUDOS:1.5", "SkeiWallet test, open")
+
     for row in wallet.call("transactions"):
         check(not row["kycUrl"] and not row["kycPayto"],
             f"{row['type']}: no identity check")
@@ -269,14 +337,16 @@ def main():
     if len(sys.argv) != 3:
         sys.exit(__doc__)
     bank = Bank()
+    merchant = Merchant()
     wallet = Wallet(sys.argv[1], sys.argv[2])
     try:
-        run(wallet, bank)
+        run(wallet, bank, merchant)
     except (Failure, urllib.error.URLError) as error:
         print(f"FAIL: {error}")
         return 1
     finally:
         wallet.close()
+        merchant.remove_templates()
     print("PASS")
     return 0
 
