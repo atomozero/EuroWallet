@@ -55,7 +55,7 @@ ifneq ($(QTART),)
 	SRCS += $(CORE)/EmbeddedTransport.cpp
 endif
 
-RDEFS = SkeiWallet.rdef Icon.rdef
+RDEFS = SkeiWallet.rdef Icon.rdef ButtonIcons.rdef
 
 LIBS = be columnlistview localestub network tracker $(STDCPPLIBS)
 

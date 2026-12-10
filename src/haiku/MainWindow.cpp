@@ -10,15 +10,20 @@
 #include <time.h>
 
 #include <Application.h>
+#include <Bitmap.h>
 #include <Button.h>
 #include <CardLayout.h>
 #include <Catalog.h>
 #include <ColumnListView.h>
 #include <ColumnTypes.h>
+#include <ControlLook.h>
+#include <IconUtils.h>
 #include <LayoutBuilder.h>
 #include <Menu.h>
 #include <MenuBar.h>
 #include <MenuItem.h>
+#include <Mime.h>
+#include <Resources.h>
 #include <SeparatorView.h>
 #include <StringView.h>
 #include <TimeFormat.h>
@@ -54,6 +59,9 @@ static const float kStateColumnEms = 14.0f;
 static const float kAmountColumnEms = 9.0f;
 static const float kMinListHeightEms = 18.0f;
 
+// button icons are drawn for this size, scaled with the font
+static const int32 kButtonIconSize = 16;
+
 enum {
 	kListCard = 0,
 	kNoticeCard
@@ -74,6 +82,33 @@ MutedLabel(const char* name, const char* text, bool small)
 		view->SetFont(&font);
 	}
 	return view;
+}
+
+
+// Puts the vector icon named like the button (ButtonIcons.rdef, generated
+// by artwork/make_button_icons.py) next to its label. Without it the
+// button keeps its label only.
+static void
+SetButtonIcon(BButton* button)
+{
+	BResources* resources = BApplication::AppResources();
+	if (resources == NULL)
+		return;
+
+	size_t size;
+	const void* data = resources->LoadResource(B_VECTOR_ICON_TYPE,
+		button->Name(), &size);
+	if (data == NULL)
+		return;
+
+	BBitmap icon(BRect(BPoint(0, 0),
+		BControlLook::ComposeIconSize(kButtonIconSize)), B_RGBA32);
+	if (icon.InitCheck() != B_OK
+		|| BIconUtils::GetVectorIcon(static_cast<const uint8*>(data), size,
+			&icon) != B_OK) {
+		return;
+	}
+	button->SetIcon(&icon);
 }
 
 
@@ -206,6 +241,11 @@ MainWindow::_BuildHeader()
 		B_TRANSLATE("Transfer to bank…"),
 		new BMessage(kMsgShowDepositWindow));
 	depositButton->SetTarget(be_app);
+
+	SetButtonIcon(sendButton);
+	SetButtonIcon(requestButton);
+	SetButtonIcon(depositButton);
+	SetButtonIcon(openButton);
 
 	BGroupView* header = new BGroupView(B_HORIZONTAL);
 	BLayoutBuilder::Group<>(header)
