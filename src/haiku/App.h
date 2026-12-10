@@ -120,6 +120,8 @@ private:
 				// of the built-in wallet-core
 			bool				fEmbedded;
 			bool				fReady;
+			bool				fInitPending;
+				// initWallet sent, no answer yet
 			bool				fRefreshScheduled;
 			BStringList			fPendingUris;
 

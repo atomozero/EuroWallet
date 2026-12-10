@@ -100,6 +100,7 @@ App::App()
 	fSocketChosen(false),
 	fEmbedded(false),
 	fReady(false),
+	fInitPending(false),
 	fRefreshScheduled(false),
 	fBackUpPanel(NULL),
 	fRestorePanel(NULL),
@@ -208,6 +209,7 @@ App::MessageReceived(BMessage* message)
 		case kMsgWalletClosed:
 			// try again on our own: the service may just have restarted
 			fReady = false;
+			fInitPending = false;
 			fConnectAttempts = 0;
 			_SetStatus("");
 			_SetConnection(kConnecting,
@@ -219,9 +221,11 @@ App::MessageReceived(BMessage* message)
 
 		case kMsgRefresh:
 			fRefreshScheduled = false;
+			// wallet-core may notify before it answers initWallet: only
+			// connect when no attempt is under way
 			if (fReady)
 				_Refresh();
-			else if (!fRetryScheduled)
+			else if (!fRetryScheduled && !fInitPending)
 				_Connect(true);
 			break;
 
@@ -534,6 +538,7 @@ App::_Connect(bool userRequest)
 	std::string error;
 	if (fClient.Connect(new SocketTransport(fSocketPath.String()), error)) {
 		fEmbedded = false;
+		fInitPending = true;
 		fClient.InitWallet(false, _Reply(kRequestInit));
 		return;
 	}
@@ -546,6 +551,7 @@ App::_Connect(bool userRequest)
 		if (fClient.Connect(new EmbeddedTransport(fDatabasePath.String()),
 				error)) {
 			fEmbedded = true;
+			fInitPending = true;
 			fClient.InitWallet(false, _Reply(kRequestInit));
 			return;
 		}
@@ -622,6 +628,7 @@ void
 App::_HandleInit(const JsonValue& result)
 {
 	fReady = true;
+	fInitPending = false;
 	fConnectAttempts = 0;
 	BString text(fEmbedded
 		? B_TRANSLATE("Built-in wallet ready (version %version%)")
@@ -779,6 +786,7 @@ App::_HandleResult(BMessage* message)
 		switch (request) {
 			case kRequestInit:
 				fReady = false;
+				fInitPending = false;
 				if (message->GetInt64("code", 0) == kTransportErrorCode) {
 					// dropped while starting up: the closed handler
 					// already schedules a new attempt
