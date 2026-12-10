@@ -22,6 +22,7 @@ If SkeiWallet saves you time, consider supporting development: [![Buy Me A Coffe
 * Send money to a person with a `taler://pay-push` link and QR code; it comes back if nobody accepts it in time
 * Request money with a `taler://pay-pull` link, and pay requests you receive
 * Transfer coins back to a bank account (IBAN checked before sending)
+* Identity checks (KYC): opens the exchange's verification page, or shows the small transfer that proves a bank account is yours
 * Refunds, from `taler://refund` links or on demand from a completed payment
 * Exchange manager: add, read and accept terms, remove (with a warning when coins would be lost)
 * Wallet backup and restore
@@ -174,7 +175,7 @@ make sockettest    # client and socket transport against the fake service
 Version 0.1, in development.
 
 * **Portable core** (`src/core`): builds without warnings with
-  `-Wall -Wextra -Werror` on Haiku R1/beta6 (gcc 15.3) and Linux; 176
+  `-Wall -Wextra -Werror` on Haiku R1/beta6 (gcc 15.3) and Linux; 198
   unit checks pass, clean under ASan/UBSan and TSan on Linux.
 * **Haiku x86_64** (R1/beta6, in QEMU), tested with real money from the
   GNU Taler demo (KUDOS) against wallet-core 1.2.1 and 1.6.52-187:

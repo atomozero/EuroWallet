@@ -1,4 +1,4 @@
-1	English	application/x-vnd.SkeiWallet	1764138705
+1	English	application/x-vnd.SkeiWallet	1105864997
 Show link…	TransactionWindow		Show link…
 IBAN:	DepositWindow		IBAN:
 Link:	ShareLinkWindow		Link:
@@ -16,10 +16,12 @@ The exchange will ask you to verify your identity before it issues the coins.	Ap
 Total:	App		Total:
 Transaction cancelled.	App		Transaction cancelled.
 Available: %amount%	DepositWindow		Available: %amount%
+The exchange needs proof that the bank account is yours: make a small transfer from it, with the details under Bank transfer details. The transaction then goes on by itself.	TransactionWindow		The exchange needs proof that the bank account is yours: make a small transfer from it, with the details under Bank transfer details. The transaction then goes on by itself.
 Terms of service	ExchangesWindow		Terms of service
 Close	TosWindow		Close
 Exchange added.	App		Exchange added.
 The exchange keeps the request open until it is paid or it expires.	App		The exchange keeps the request open until it is paid or it expires.
+Verify identity…	TransactionWindow		Verify identity…
 Transfer to bank…	MainWindow		Transfer to bank…
 Asking the exchange…	App		Asking the exchange…
 It was started but did not become ready. Click Reconnect to try again.	App		It was started but did not become ready. Click Reconnect to try again.
@@ -49,6 +51,7 @@ You have not accepted the terms of service of the exchange %exchange% yet. It is
 Valid for:	SendWindow		Valid for:
 Transfer %amount%	App		Transfer %amount%
 Charged:	TransactionWindow		Charged:
+Until the exchange receives it, these details are also in the transaction.	BankTransferWindow		Until the exchange receives it, these details are also in the transaction.
 Enter the amount to withdraw, for example 50.	WithdrawWindow		Enter the amount to withdraw, for example 50.
 Close	ExchangesWindow		Close
 Someone asks you for money. It is paid from this wallet once you confirm.	App		Someone asks you for money. It is paid from this wallet once you confirm.
@@ -108,6 +111,7 @@ Bank:	DepositWindow		Bank:
 Distributed under the terms of the MIT License.	App		Distributed under the terms of the MIT License.
 Next you get the details for the bank transfer.	App		Next you get the details for the bank transfer.
 Remove and delete	App		Remove and delete
+From account:	BankTransferWindow		From account:
 Your coins are kept by the GNU Taler wallet service, which SkeiWallet could not reach.	MainWindow		Your coins are kept by the GNU Taler wallet service, which SkeiWallet could not reach.
 Accept	App		Accept
 Built-in wallet ready (version %version%)	App		Built-in wallet ready (version %version%)
@@ -116,6 +120,7 @@ Send %amount%	App		Send %amount%
 The exchange %exchange% has no terms of service.	App		The exchange %exchange% has no terms of service.
 To add money, start a withdrawal on your bank's website and open the Taler link it gives you, or choose Wallet ▸ Withdraw by bank transfer.	MainWindow		To add money, start a withdrawal on your bank's website and open the Taler link it gives you, or choose Wallet ▸ Withdraw by bank transfer.
 Cancel	ConfirmWindow		Cancel
+Above the exchange's limit	Formatting		Above the exchange's limit
 Requested:	App		Requested:
 Recovery	Formatting		Recovery
 Withdraw from your bank	App		Withdraw from your bank
@@ -148,6 +153,7 @@ The exchange did not prepare the link. The transaction's status in the history t
 Remove exchange	App		Remove exchange
 Loading the payment request…	App		Loading the payment request…
 Preparing the link…	App		Preparing the link…
+Confirm your bank account	Formatting		Confirm your bank account
 Pay %amount%	App		Pay %amount%
 Transaction details	TransactionWindow		Transaction details
 Not supported yet	App		Not supported yet
@@ -181,6 +187,7 @@ Account holder:	App		Account holder:
 Available	ExchangesWindow		Available
 Updated at %time%	MainWindow		Updated at %time%
 Click Reconnect to try again.	App		Click Reconnect to try again.
+The exchange needs to know more before it goes on. SkeiWallet is asking it what; this takes a moment.	TransactionWindow		The exchange needs to know more before it goes on. SkeiWallet is asking it what; this takes a moment.
 Date	MainWindow		Date
 Waiting for the payer	Formatting		Waiting for the payer
 Check for a refund	TransactionWindow		Check for a refund
@@ -225,6 +232,7 @@ You receive:	App		You receive:
 Purpose:	ShareLinkWindow		Purpose:
 About SkeiWallet…	MainWindow		About SkeiWallet…
 A wallet for GNU Taler, the payment system that keeps buyers private and makes sellers accountable.\n\nSkeiWallet is the user interface: the coins are kept and signed by the GNU Taler wallet service running on this computer.\n\nSkeiWallet is not the digital euro and is not affiliated with the European Central Bank.	App		A wallet for GNU Taler, the payment system that keeps buyers private and makes sellers accountable.\n\nSkeiWallet is the user interface: the coins are kept and signed by the GNU Taler wallet service running on this computer.\n\nSkeiWallet is not the digital euro and is not affiliated with the European Central Bank.
+Copy the subject exactly: it tells the exchange which account the proof is for.	BankTransferWindow		Copy the subject exactly: it tells the exchange which account the proof is for.
 Transaction	MainWindow		Transaction
 Connecting to the wallet service…	MainWindow		Connecting to the wallet service…
 Bank transfer fee:	App		Bank transfer fee:
@@ -237,6 +245,7 @@ Status	ExchangesWindow		Status
 Close	BankTransferWindow		Close
 Out of date	ExchangesWindow		Out of date
 Exchange:	App		Exchange:
+The law requires the exchange to know who you are for this transaction. Verify your identity on the exchange's website; the transaction then goes on by itself.	TransactionWindow		The law requires the exchange to know who you are for this transaction. Verify your identity on the exchange's website; the transaction then goes on by itself.
 Close	ShareLinkWindow		Close
 The wallet service could not restore the backup. This wallet was not changed.	App		The wallet service could not restore the backup. This wallet was not changed.
 The account receives:	App		The account receives:
@@ -255,14 +264,17 @@ Exchanges	ExchangesWindow		Exchanges
 The exchange makes the bank transfer; it can take a few days to reach the account.	App		The exchange makes the bank transfer; it can take a few days to reach the account.
 Suspended	ExchangesWindow		Suspended
 In progress	Formatting		In progress
+With this money the wallet would hold more than the exchange allows without knowing who you are. Verify your identity on the exchange's website; the transaction then goes on by itself.	TransactionWindow		With this money the wallet would hold more than the exchange allows without knowing who you are. Verify your identity on the exchange's website; the transaction then goes on by itself.
 Expired coins	Formatting		Expired coins
 Restoring the wallet…	App		Restoring the wallet…
 Accept %amount%	App		Accept %amount%
 Connected to the wallet service (version %version%)	App		Connected to the wallet service (version %version%)
+The amount is above what this exchange accepts, even after an identity check. Cancel the transaction, then try a smaller amount or another exchange.	TransactionWindow		The amount is above what this exchange accepts, even after an identity check. Cancel the transaction, then try a smaller amount or another exchange.
 Failed	Formatting		Failed
 Remove	ExchangesWindow		Remove
 Sending %amount% needs more money than this wallet can spend at the moment, fees included.	App		Sending %amount% needs more money than this wallet can spend at the moment, fees included.
 Amount sent:	App		Amount sent:
+Asking the exchange	Formatting		Asking the exchange
 Copy link	ShareLinkWindow		Copy link
 Can be paid until:	App		Can be paid until:
 The payment request is ready	ShareLinkWindow		The payment request is ready
@@ -310,11 +322,12 @@ Delete transaction	App		Delete transaction
 Terms of service…	ExchangesWindow		Terms of service…
 SkeiWallet prepares a link for the money. You pass it on to the recipient, who accepts it with a GNU Taler wallet. If nobody accepts it in time, the money comes back to you.	SendWindow		SkeiWallet prepares a link for the money. You pass it on to the recipient, who accepts it with a GNU Taler wallet. If nobody accepts it in time, the money comes back to you.
 Fees:	TransactionWindow		Fees:
-Recipient gets:	App		Recipient gets:
 Exchange	ExchangesWindow		Exchange
+Recipient gets:	App		Recipient gets:
 Connecting to the wallet service…	App		Connecting to the wallet service…
 Connecting…	MainWindow		Connecting…
 You have accepted these terms of service of the exchange %exchange%.	App		You have accepted these terms of service of the exchange %exchange%.
+Prove that the bank account is yours	BankTransferWindow		Prove that the bank account is yours
 Exchanges…	MainWindow		Exchanges…
 Remove exchange	ExchangesWindow		Remove exchange
 The payment is being processed.	App		The payment is being processed.
@@ -331,6 +344,7 @@ Click Reconnect to try again.	MainWindow		Click Reconnect to try again.
 The installed wallet service is not compatible with this exchange. Please update the wallet service.	Formatting		The installed wallet service is not compatible with this exchange. Please update the wallet service.
 Amount:	ShareLinkWindow		Amount:
 Cancel	SendWindow		Cancel
+The exchange needs to know who you are before it goes on. The link to its identity check is not ready yet: open these details again in a moment.	TransactionWindow		The exchange needs to know who you are before it goes on. The link to its identity check is not ready yet: open these details again in a moment.
 Continue…	SendWindow		Continue…
 Asking the merchant about refunds…	App		Asking the merchant about refunds…
 Restore from a backup…	MainWindow		Restore from a backup…
@@ -343,6 +357,7 @@ Not connected to the wallet service	MainWindow		Not connected to the wallet serv
 Waiting for the bank transfer	Formatting		Waiting for the bank transfer
 Remove…	ExchangesWindow		Remove…
 Money received	App		Money received
+Make a small bank transfer with these details from the account below. Only a transfer from that account proves that it is yours; once the exchange receives it, the transaction goes on by itself.	BankTransferWindow		Make a small bank transfer with these details from the account below. Only a transfer from that account proves that it is yours; once the exchange receives it, the transaction goes on by itself.
 SkeiWallet	System name		SkeiWallet
 Status:	TransactionWindow		Status:
 The wallet service could not restore the backup. The balance and the history show what this wallet holds now.	App		The wallet service could not restore the backup. The balance and the history show what this wallet holds now.

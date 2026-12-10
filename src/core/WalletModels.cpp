@@ -39,6 +39,15 @@ IsIncomingTransactionType(const std::string& type)
 
 
 bool
+IsIdentityCheckState(const std::string& minor)
+{
+	return minor == "kyc" || minor == "kyc-required" || minor == "kyc-auth"
+		|| minor == "kyc-init" || minor == "kyc-hard-limit"
+		|| minor == "balance-kyc";
+}
+
+
+bool
 ParseBalances(const JsonValue& result, std::vector<Balance>& _balances)
 {
 	const JsonValue& list = result.Get("balances");
@@ -70,18 +79,13 @@ ParseBalances(const JsonValue& result, std::vector<Balance>& _balances)
 }
 
 
-// A withdrawal that waits for the user's bank transfer: wallet-core lists
-// the exchange's accounts, and since 1.4 the transfer options with the
-// subject already in the URI. Older versions have exchangePaytoUris.
-static BankTransfer
-ParseBankTransfer(const JsonValue& details, const Amount& amountRaw)
+// From a list of WithdrawalExchangeAccountDetails, the usable exchange
+// account with the highest priority: its payto URI (with amount and subject
+// when the exchange gives them) and the amount to transfer.
+static void
+PickExchangeAccount(const JsonValue& accounts, BankTransfer& transfer)
 {
-	BankTransfer transfer;
-	if (details.Get("type").AsString() != "manual-transfer")
-		return transfer;
-
 	const JsonValue* best = NULL;
-	const JsonValue& accounts = details.Get("exchangeCreditAccountDetails");
 	for (size_t i = 0; i < accounts.Size(); i++) {
 		const JsonValue& account = accounts.At(i);
 		if (account.Get("status").AsString() != "ok")
@@ -103,6 +107,20 @@ ParseBankTransfer(const JsonValue& details, const Amount& amountRaw)
 			}
 		}
 	}
+}
+
+
+// A withdrawal that waits for the user's bank transfer: wallet-core lists
+// the exchange's accounts, and since 1.4 the transfer options with the
+// subject already in the URI. Older versions have exchangePaytoUris.
+static BankTransfer
+ParseBankTransfer(const JsonValue& details, const Amount& amountRaw)
+{
+	BankTransfer transfer;
+	if (details.Get("type").AsString() != "manual-transfer")
+		return transfer;
+
+	PickExchangeAccount(details.Get("exchangeCreditAccountDetails"), transfer);
 	if (transfer.payto.empty() || PaytoParameter(transfer.payto,
 			"message").empty()) {
 		std::string uri = details.Get("exchangePaytoUris").At(0).AsString();
@@ -120,6 +138,42 @@ ParseBankTransfer(const JsonValue& details, const Amount& amountRaw)
 		transfer.amount = PaytoParameter(transfer.payto, "amount");
 	if (transfer.amount.empty() && !amountRaw.IsZero())
 		transfer.amount = amountRaw.ToString();
+	return transfer;
+}
+
+
+// KycAuthTransferInfo: the exchange checks that an account is the user's
+// by a tiny transfer from it, whose subject carries the account key.
+static BankTransfer
+ParseKycAuthTransfer(const JsonValue& info)
+{
+	BankTransfer transfer;
+	if (!info.IsObject())
+		return transfer;
+
+	PickExchangeAccount(info.Get("transferOptionsExt"), transfer);
+	if (transfer.payto.empty() || PaytoParameter(transfer.payto,
+			"message").empty()) {
+		// before transferOptionsExt: URIs with amount and subject
+		std::string uri = info.Get("creditPaytoUris").At(0).AsString();
+		if (!uri.empty())
+			transfer.payto = uri;
+	}
+	if (transfer.payto.empty())
+		return transfer;
+
+	transfer.receiverName = PaytoParameter(transfer.payto, "receiver-name");
+	transfer.subject = PaytoParameter(transfer.payto, "message");
+	if (transfer.subject.empty()) {
+		std::string key = info.Get("accountPub").AsString();
+		if (!key.empty())
+			transfer.subject = "Taler KYC " + key;
+	}
+	if (transfer.amount.empty())
+		transfer.amount = PaytoParameter(transfer.payto, "amount");
+	if (transfer.amount.empty())
+		transfer.amount = info.Get("amount").AsString();
+	transfer.debitPayto = info.Get("debitPaytoUri").AsString();
 	return transfer;
 }
 
@@ -158,6 +212,9 @@ ParseTransaction(const JsonValue& transaction, TransactionSummary& _summary)
 	summary.expiration = info.Get("expiration").Get("t_s").AsInt(0);
 	summary.transfer = ParseBankTransfer(transaction.Get("withdrawalDetails"),
 		summary.amountRaw);
+	summary.kycUrl = transaction.Get("kycUrl").AsString();
+	summary.kycTransfer = ParseKycAuthTransfer(
+		transaction.Get("kycAuthTransferInfo"));
 	if (!summary.description.empty()) {
 		summary.summary = summary.description;
 		if (!summary.merchant.empty())

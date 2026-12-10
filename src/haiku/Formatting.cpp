@@ -35,16 +35,6 @@ static const int64 kErrorPeerPushInsufficientBalance = 7027;
 static const int64 kErrorPeerPullInsufficientBalance = 7028;
 
 
-// The exchange needs to know who the customer is (KYC) before it goes on.
-static bool
-IsIdentityCheck(const std::string& minor)
-{
-	return minor == "kyc" || minor == "kyc-required" || minor == "kyc-auth"
-		|| minor == "kyc-init" || minor == "kyc-hard-limit"
-		|| minor == "balance-kyc";
-}
-
-
 static void
 InsertGroupSeparators(BString& integerPart, const BString& separator)
 {
@@ -223,7 +213,13 @@ TransactionStateLabel(const TransactionSummary& transaction)
 	if (major == "done")
 		return B_TRANSLATE("Completed");
 	if (major == "pending" || major == "finalizing") {
-		if (IsIdentityCheck(minor))
+		if (minor == "kyc-auth")
+			return B_TRANSLATE("Confirm your bank account");
+		if (minor == "kyc-init")
+			return B_TRANSLATE("Asking the exchange");
+		if (minor == "kyc-hard-limit")
+			return B_TRANSLATE("Above the exchange's limit");
+		if (IsIdentityCheckState(minor))
 			return B_TRANSLATE("Identity check required");
 		if (minor == "bank-confirm-transfer")
 			return B_TRANSLATE("Confirm at your bank");
@@ -259,8 +255,10 @@ TransactionNeedsAttention(const TransactionSummary& transaction)
 	const std::string& major = transaction.stateMajor;
 	const std::string& minor = transaction.stateMinor;
 	// the user has to act: confirm, prove who they are, or make the bank
-	// transfer of a manual withdrawal
-	return major == "dialog" || IsIdentityCheck(minor)
+	// transfer of a manual withdrawal ("kyc-init": wallet-core is still
+	// asking the exchange what it needs)
+	return major == "dialog"
+		|| (IsIdentityCheckState(minor) && minor != "kyc-init")
 		|| minor == "bank-confirm-transfer"
 		|| (minor == "exchange-wait-reserve"
 			&& !transaction.transfer.payto.empty());

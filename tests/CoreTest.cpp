@@ -492,6 +492,70 @@ TestBankTransfer()
 
 
 static void
+TestIdentityCheck()
+{
+	CHECK(IsIdentityCheckState("kyc"));
+	CHECK(IsIdentityCheckState("kyc-auth"));
+	CHECK(IsIdentityCheckState("balance-kyc"));
+	CHECK(!IsIdentityCheckState("exchange-wait-reserve"));
+	CHECK(!IsIdentityCheckState(""));
+
+	// identity check on the exchange's web page
+	JsonValue transaction;
+	CHECK(JsonValue::Parse("{\"transactionId\":\"txn:withdrawal:K\","
+		" \"type\":\"withdrawal\","
+		" \"txState\":{\"major\":\"pending\",\"minor\":\"kyc\"},"
+		" \"kycUrl\":\"https://exchange.example/kyc-spa/T0K3N\"}",
+		transaction));
+	TransactionSummary summary;
+	CHECK(ParseTransaction(transaction, summary));
+	CHECK_EQUAL(summary.kycUrl, "https://exchange.example/kyc-spa/T0K3N");
+	CHECK(summary.kycTransfer.payto.empty());
+
+	// proof of a bank account: transferOptionsExt (wallet-core 1.6)
+	CHECK(JsonValue::Parse("{\"transactionId\":\"txn:deposit:D\","
+		" \"type\":\"deposit\","
+		" \"txState\":{\"major\":\"pending\",\"minor\":\"kyc-auth\"},"
+		" \"kycAuthTransferInfo\":{"
+		"  \"debitPaytoUri\":\"payto://iban/DE02120300000000202051"
+		"?receiver-name=Anna\","
+		"  \"accountPub\":\"ACCOUNTPUB\",\"amount\":\"EUR:0.01\","
+		"  \"creditPaytoUris\":[\"payto://iban/OLD?message=Old\"],"
+		"  \"transferOptionsExt\":[{\"status\":\"ok\",\"priority\":1,"
+		"   \"paytoUri\":\"payto://iban/DE89370400440532013000"
+		"?receiver-name=Exchange%20AG\","
+		"   \"transferAmount\":\"EUR:0.01\","
+		"   \"transferOptions\":[{\"type\":\"payto\","
+		"    \"paytoUri\":\"payto://iban/DE89370400440532013000"
+		"?receiver-name=Exchange%20AG&amount=EUR:0.01"
+		"&message=Taler%20KYC%20ACCOUNTPUB\"}]}]}}", transaction));
+	CHECK(ParseTransaction(transaction, summary));
+	CHECK(summary.kycUrl.empty());
+	CHECK_EQUAL(PaytoAccount(summary.kycTransfer.payto),
+		"DE89370400440532013000");
+	CHECK_EQUAL(summary.kycTransfer.receiverName, "Exchange AG");
+	CHECK_EQUAL(summary.kycTransfer.subject, "Taler KYC ACCOUNTPUB");
+	CHECK_EQUAL(summary.kycTransfer.amount, "EUR:0.01");
+	CHECK_EQUAL(PaytoAccount(summary.kycTransfer.debitPayto),
+		"DE02120300000000202051");
+
+	// older wallet-cores: creditPaytoUris only, subject from the key
+	CHECK(JsonValue::Parse("{\"transactionId\":\"txn:deposit:E\","
+		" \"type\":\"deposit\","
+		" \"kycAuthTransferInfo\":{"
+		"  \"debitPaytoUri\":\"payto://iban/DE02120300000000202051\","
+		"  \"accountPub\":\"ACCOUNTPUB\",\"amount\":\"EUR:0.01\","
+		"  \"creditPaytoUris\":[\"payto://iban/DE89370400440532013000"
+		"?receiver-name=Exchange%20AG\"]}}", transaction));
+	CHECK(ParseTransaction(transaction, summary));
+	CHECK_EQUAL(PaytoAccount(summary.kycTransfer.payto),
+		"DE89370400440532013000");
+	CHECK_EQUAL(summary.kycTransfer.subject, "Taler KYC ACCOUNTPUB");
+	CHECK_EQUAL(summary.kycTransfer.amount, "EUR:0.01");
+}
+
+
+static void
 TestMarkdown()
 {
 	const char* terms =
@@ -571,6 +635,7 @@ main()
 	TestModels();
 	TestPayto();
 	TestBankTransfer();
+	TestIdentityCheck();
 	TestMarkdown();
 
 	printf("%d checks, %d failures\n", static_cast<int>(sChecks),

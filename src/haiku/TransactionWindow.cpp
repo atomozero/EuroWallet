@@ -13,6 +13,7 @@
 #include <LayoutBuilder.h>
 #include <SpaceLayoutItem.h>
 #include <StringView.h>
+#include <Url.h>
 
 #include "BankTransferWindow.h"
 #include "DetailsView.h"
@@ -21,6 +22,7 @@
 #include "ShareLinkWindow.h"
 #include "TextClipboard.h"
 #include "WalletMessages.h"
+#include "WrappedText.h"
 
 
 #undef B_TRANSLATION_CONTEXT
@@ -33,6 +35,50 @@ static const uint32 kMsgShowTransfer = 'shtr';
 static const uint32 kMsgCheckRefundClicked = 'ckrc';
 static const uint32 kMsgAbortClicked = 'abcl';
 static const uint32 kMsgDeleteClicked = 'dlcl';
+static const uint32 kMsgVerifyIdentity = 'vfid';
+
+static const float kNoteWidth = 34;
+	// in ems
+
+
+// What the user does about an identity check (KYC) the exchange asks
+// for, or NULL if the transaction is not waiting for one.
+static const char*
+IdentityCheckNote(const TransactionSummary& transaction)
+{
+	const std::string& minor = transaction.stateMinor;
+	if (transaction.stateMajor != "pending" || !IsIdentityCheckState(minor))
+		return NULL;
+
+	if (minor == "kyc-init") {
+		return B_TRANSLATE("The exchange needs to know more before it goes "
+			"on. SkeiWallet is asking it what; this takes a moment.");
+	}
+	if (minor == "kyc-hard-limit") {
+		return B_TRANSLATE("The amount is above what this exchange accepts, "
+			"even after an identity check. Cancel the transaction, then try a "
+			"smaller amount or another exchange.");
+	}
+	if (minor == "kyc-auth") {
+		return B_TRANSLATE("The exchange needs proof that the bank account is "
+			"yours: make a small transfer from it, with the details under Bank "
+			"transfer details. The transaction then goes on by itself.");
+	}
+	if (transaction.kycUrl.empty()) {
+		return B_TRANSLATE("The exchange needs to know who you are before it "
+			"goes on. The link to its identity check is not ready yet: open "
+			"these details again in a moment.");
+	}
+	if (minor == "balance-kyc") {
+		return B_TRANSLATE("With this money the wallet would hold more than "
+			"the exchange allows without knowing who you are. Verify your "
+			"identity on the exchange's website; the transaction then goes on "
+			"by itself.");
+	}
+	return B_TRANSLATE("The law requires the exchange to know who you are for "
+		"this transaction. Verify your identity on the exchange's website; "
+		"the transaction then goes on by itself.");
+}
 static const float kAmountFontScale = 1.6f;
 
 
@@ -127,6 +173,10 @@ TransactionWindow::TransactionWindow(const TransactionSummary& transaction,
 		.End()
 		.Add(box);
 
+	const char* identityNote = IdentityCheckNote(transaction);
+	if (identityNote != NULL)
+		builder.Add(CreateWrappedText(identityNote, kNoteWidth, false));
+
 	BGroupLayout* buttons;
 	builder.AddGroup(B_HORIZONTAL)
 		.GetLayout(&buttons)
@@ -136,9 +186,18 @@ TransactionWindow::TransactionWindow(const TransactionSummary& transaction,
 		buttons->AddView(new BButton("show link", B_TRANSLATE("Show link…"),
 			new BMessage(kMsgShowLink)));
 	}
-	// a withdrawal waiting for the user's bank transfer
-	if (!transaction.transfer.payto.empty()
-		&& transaction.stateMajor == "pending") {
+	bool pending = transaction.stateMajor == "pending";
+	if (identityNote != NULL && !transaction.kycUrl.empty()
+		&& transaction.stateMinor != "kyc-hard-limit") {
+		buttons->AddView(new BButton("verify identity",
+			B_TRANSLATE("Verify identity…"),
+			new BMessage(kMsgVerifyIdentity)));
+	}
+	// a withdrawal waiting for the user's bank transfer, or the small
+	// transfer that proves the bank account is the user's
+	if (pending && (!transaction.transfer.payto.empty()
+			|| (transaction.stateMinor == "kyc-auth"
+				&& !transaction.kycTransfer.payto.empty()))) {
 		buttons->AddView(new BButton("show transfer",
 			B_TRANSLATE("Bank transfer details…"),
 			new BMessage(kMsgShowTransfer)));
@@ -184,8 +243,17 @@ TransactionWindow::MessageReceived(BMessage* message)
 				static_cast<time_t>(fTransaction.expiration)))->Show();
 			break;
 		case kMsgShowTransfer:
-			(new BankTransferWindow(fTransaction))->Show();
+			(new BankTransferWindow(fTransaction,
+				fTransaction.stateMinor == "kyc-auth"
+					? kAccountProofTransfer : kWithdrawalTransfer))->Show();
 			break;
+		case kMsgVerifyIdentity:
+		{
+			// the exchange's identity check is a web page
+			BUrl url(fTransaction.kycUrl.c_str(), false);
+			url.OpenWithPreferredApplication();
+			break;
+		}
 		case kMsgCheckRefundClicked:
 			_SendAction(kMsgCheckRefund);
 			break;

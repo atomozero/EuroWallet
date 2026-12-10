@@ -101,6 +101,38 @@ TRANSACTIONS = [
        "KUDOS:49.9"),
 ]
 
+# Identity checks (KYC): a withdrawal waiting for the exchange's web page,
+# and a transfer to a bank account whose ownership must be proved by a
+# small transfer from it.
+KYC_ACCOUNT = "payto://iban/DE02120300000000202051?receiver-name=Anna+Bianchi"
+KYC_PUB = "9QX4HZPBM1R3T6WVA0C5E8G2JKNSY7DF3H6M9P2R5T8W1Y4B7E0G"
+EXCHANGE_IBAN = ("payto://iban/DE89370400440532013000"
+                 "?receiver-name=Demo+Exchange+AG")
+
+
+def kyc_transactions():
+    w = tx("txn:withdrawal:K1", "withdrawal", 3 * 3600, "pending",
+           "KUDOS:500", "KUDOS:499.5", minor="kyc",
+           actions=["abort", "suspend"])
+    w["kycUrl"] = EXCHANGE + "kyc-spa/T0K3N"
+    d = tx("txn:deposit:K2", "deposit", 3600, "pending", "KUDOS:40",
+           "KUDOS:40.3", minor="kyc-auth", actions=["abort", "suspend"])
+    d["targetPaytoUri"] = KYC_ACCOUNT
+    proof = (EXCHANGE_IBAN + "&amount=KUDOS:0.01&message=Taler%20KYC%20"
+             + KYC_PUB)
+    d["kycAuthTransferInfo"] = {
+        "debitPaytoUri": KYC_ACCOUNT, "accountPub": KYC_PUB,
+        "amount": "KUDOS:0.01", "creditPaytoUris": [proof],
+        "transferOptions": [{"type": "payto", "paytoUri": proof}],
+        "transferOptionsExt": [{
+            "status": "ok", "paytoUri": EXCHANGE_IBAN, "priority": 1,
+            "transferAmount": "KUDOS:0.01",
+            "transferOptions": [{"type": "payto", "paytoUri": proof}]}]}
+    return [w, d]
+
+
+TRANSACTIONS = kyc_transactions() + TRANSACTIONS
+
 PENDING = {
     "txn:payment:NEW": tx("txn:payment:NEW", "payment", 0, "dialog",
         "KUDOS:12.5", "KUDOS:12.62", minor="proposed",

@@ -1,4 +1,4 @@
-1	Italian	application/x-vnd.SkeiWallet	1764138705
+1	Italian	application/x-vnd.SkeiWallet	1105864997
 Show link…	TransactionWindow		Mostra link…
 IBAN:	DepositWindow		IBAN:
 Link:	ShareLinkWindow		Link:
@@ -16,10 +16,12 @@ The exchange will ask you to verify your identity before it issues the coins.	Ap
 Total:	App		Totale:
 Transaction cancelled.	App		Transazione annullata.
 Available: %amount%	DepositWindow		Disponibili: %amount%
+The exchange needs proof that the bank account is yours: make a small transfer from it, with the details under Bank transfer details. The transaction then goes on by itself.	TransactionWindow		L'exchange ha bisogno di una prova che il conto è tuo: fai un piccolo bonifico da quel conto, con i dati in Dati del bonifico. Poi la transazione prosegue da sola.
 Terms of service	ExchangesWindow		Condizioni di servizio
 Close	TosWindow		Chiudi
 Exchange added.	App		Exchange aggiunto.
 The exchange keeps the request open until it is paid or it expires.	App		L'exchange tiene aperta la richiesta finché non viene pagata o scade.
+Verify identity…	TransactionWindow		Verifica identità…
 Transfer to bank…	MainWindow		Bonifico…
 Asking the exchange…	App		Richiesta all'exchange…
 It was started but did not become ready. Click Reconnect to try again.	App		È stato avviato ma non è diventato pronto. Fai clic su Riconnetti per riprovare.
@@ -49,6 +51,7 @@ You have not accepted the terms of service of the exchange %exchange% yet. It is
 Valid for:	SendWindow		Valido per:
 Transfer %amount%	App		Trasferisci %amount%
 Charged:	TransactionWindow		Addebitato:
+Until the exchange receives it, these details are also in the transaction.	BankTransferWindow		Finché l'exchange non lo riceve, questi dati sono anche nella transazione.
 Enter the amount to withdraw, for example 50.	WithdrawWindow		Inserisci l'importo da prelevare, per esempio 50.
 Close	ExchangesWindow		Chiudi
 Someone asks you for money. It is paid from this wallet once you confirm.	App		Qualcuno ti chiede del denaro. Viene pagato da questo portafoglio dopo che confermi.
@@ -108,6 +111,7 @@ Bank:	DepositWindow		Banca:
 Distributed under the terms of the MIT License.	App		Distribuito secondo i termini della licenza MIT.
 Next you get the details for the bank transfer.	App		Subito dopo ricevi i dati per il bonifico.
 Remove and delete	App		Rimuovi ed elimina
+From account:	BankTransferWindow		Dal conto:
 Your coins are kept by the GNU Taler wallet service, which SkeiWallet could not reach.	MainWindow		Le tue monete sono custodite dal servizio wallet GNU Taler, che SkeiWallet non è riuscito a raggiungere.
 Accept	App		Accetta
 Built-in wallet ready (version %version%)	App		Wallet integrato pronto (versione %version%)
@@ -116,6 +120,7 @@ Send %amount%	App		Invia %amount%
 The exchange %exchange% has no terms of service.	App		L'exchange %exchange% non ha condizioni di servizio.
 To add money, start a withdrawal on your bank's website and open the Taler link it gives you, or choose Wallet ▸ Withdraw by bank transfer.	MainWindow		Per aggiungere denaro, avvia un prelievo sul sito della tua banca e apri il link Taler che ti dà, oppure scegli Portafoglio ▸ Preleva con un bonifico.
 Cancel	ConfirmWindow		Annulla
+Above the exchange's limit	Formatting		Oltre il limite dell'exchange
 Requested:	App		Richiesto:
 Recovery	Formatting		Recupero
 Withdraw from your bank	App		Prelievo dalla tua banca
@@ -148,6 +153,7 @@ The exchange did not prepare the link. The transaction's status in the history t
 Remove exchange	App		Rimuovi exchange
 Loading the payment request…	App		Caricamento della richiesta di pagamento…
 Preparing the link…	App		Preparazione del link…
+Confirm your bank account	Formatting		Conferma il tuo conto
 Pay %amount%	App		Paga %amount%
 Transaction details	TransactionWindow		Dettagli transazione
 Not supported yet	App		Non ancora supportato
@@ -181,6 +187,7 @@ Account holder:	App		Intestatario:
 Available	ExchangesWindow		Disponibile
 Updated at %time%	MainWindow		Aggiornato alle %time%
 Click Reconnect to try again.	App		Fai clic su Riconnetti per riprovare.
+The exchange needs to know more before it goes on. SkeiWallet is asking it what; this takes a moment.	TransactionWindow		L'exchange ha bisogno di sapere di più prima di proseguire. SkeiWallet gli sta chiedendo cosa; ci vuole un momento.
 Date	MainWindow		Data
 Waiting for the payer	Formatting		In attesa del pagamento
 Check for a refund	TransactionWindow		Verifica rimborso
@@ -225,6 +232,7 @@ You receive:	App		Ricevi:
 Purpose:	ShareLinkWindow		Causale:
 About SkeiWallet…	MainWindow		Informazioni su SkeiWallet…
 A wallet for GNU Taler, the payment system that keeps buyers private and makes sellers accountable.\n\nSkeiWallet is the user interface: the coins are kept and signed by the GNU Taler wallet service running on this computer.\n\nSkeiWallet is not the digital euro and is not affiliated with the European Central Bank.	App		Un portafoglio per GNU Taler, il sistema di pagamento che tutela la riservatezza di chi compra e rende trasparenti i ricavi di chi vende.\n\nSkeiWallet è l'interfaccia: le monete sono custodite e firmate dal servizio wallet GNU Taler in esecuzione su questo computer.\n\nSkeiWallet non è l'euro digitale e non è affiliato alla Banca centrale europea.
+Copy the subject exactly: it tells the exchange which account the proof is for.	BankTransferWindow		Copia la causale così com'è: indica all'exchange a quale conto si riferisce la prova.
 Transaction	MainWindow		Transazione
 Connecting to the wallet service…	MainWindow		Connessione al servizio wallet…
 Bank transfer fee:	App		Commissione del bonifico:
@@ -237,6 +245,7 @@ Status	ExchangesWindow		Stato
 Close	BankTransferWindow		Chiudi
 Out of date	ExchangesWindow		Non aggiornato
 Exchange:	App		Exchange:
+The law requires the exchange to know who you are for this transaction. Verify your identity on the exchange's website; the transaction then goes on by itself.	TransactionWindow		Per questa transazione la legge richiede che l'exchange sappia chi sei. Verifica la tua identità sul sito dell'exchange; poi la transazione prosegue da sola.
 Close	ShareLinkWindow		Chiudi
 The wallet service could not restore the backup. This wallet was not changed.	App		Il servizio wallet non è riuscito a ripristinare il backup. Questo portafoglio non è stato modificato.
 The account receives:	App		Arrivano sul conto:
@@ -255,14 +264,17 @@ Exchanges	ExchangesWindow		Exchange
 The exchange makes the bank transfer; it can take a few days to reach the account.	App		Il bonifico lo esegue l'exchange; possono servire alcuni giorni perché arrivi sul conto.
 Suspended	ExchangesWindow		Sospesa
 In progress	Formatting		In corso
+With this money the wallet would hold more than the exchange allows without knowing who you are. Verify your identity on the exchange's website; the transaction then goes on by itself.	TransactionWindow		Con questo denaro il portafoglio conterrebbe più di quanto l'exchange consente senza sapere chi sei. Verifica la tua identità sul sito dell'exchange; poi la transazione prosegue da sola.
 Expired coins	Formatting		Monete scadute
 Restoring the wallet…	App		Ripristino del portafoglio…
 Accept %amount%	App		Accetta %amount%
 Connected to the wallet service (version %version%)	App		Connesso al servizio wallet (versione %version%)
+The amount is above what this exchange accepts, even after an identity check. Cancel the transaction, then try a smaller amount or another exchange.	TransactionWindow		L'importo supera quello che questo exchange accetta, anche dopo una verifica dell'identità. Annulla la transazione, poi prova con un importo minore o con un altro exchange.
 Failed	Formatting		Non riuscita
 Remove	ExchangesWindow		Rimuovi
 Sending %amount% needs more money than this wallet can spend at the moment, fees included.	App		Per inviare %amount%, commissioni comprese, serve più denaro di quanto questo portafoglio possa spendere ora.
 Amount sent:	App		Importo inviato:
+Asking the exchange	Formatting		Richiesta all'exchange
 Copy link	ShareLinkWindow		Copia link
 Can be paid until:	App		Pagabile fino al:
 The payment request is ready	ShareLinkWindow		La richiesta di pagamento è pronta
@@ -310,11 +322,12 @@ Delete transaction	App		Elimina transazione
 Terms of service…	ExchangesWindow		Condizioni di servizio…
 SkeiWallet prepares a link for the money. You pass it on to the recipient, who accepts it with a GNU Taler wallet. If nobody accepts it in time, the money comes back to you.	SendWindow		SkeiWallet prepara un link per il denaro. Tu lo mandi al destinatario, che lo accetta con un wallet GNU Taler. Se nessuno lo accetta in tempo, il denaro torna a te.
 Fees:	TransactionWindow		Commissioni:
-Recipient gets:	App		Il destinatario riceve:
 Exchange	ExchangesWindow		Exchange
+Recipient gets:	App		Il destinatario riceve:
 Connecting to the wallet service…	App		Connessione al servizio wallet…
 Connecting…	MainWindow		Connessione…
 You have accepted these terms of service of the exchange %exchange%.	App		Hai accettato queste condizioni di servizio dell'exchange %exchange%.
+Prove that the bank account is yours	BankTransferWindow		Dimostra che il conto è tuo
 Exchanges…	MainWindow		Exchange…
 Remove exchange	ExchangesWindow		Rimuovi exchange
 The payment is being processed.	App		Il pagamento è in elaborazione.
@@ -331,6 +344,7 @@ Click Reconnect to try again.	MainWindow		Fai clic su Riconnetti per riprovare.
 The installed wallet service is not compatible with this exchange. Please update the wallet service.	Formatting		Il servizio wallet installato non è compatibile con questo exchange. Aggiorna il servizio wallet.
 Amount:	ShareLinkWindow		Importo:
 Cancel	SendWindow		Annulla
+The exchange needs to know who you are before it goes on. The link to its identity check is not ready yet: open these details again in a moment.	TransactionWindow		L'exchange deve sapere chi sei prima di proseguire. Il link alla sua verifica dell'identità non è ancora pronto: riapri questi dettagli tra un momento.
 Continue…	SendWindow		Continua…
 Asking the merchant about refunds…	App		Richiesta di rimborsi all'esercente…
 Restore from a backup…	MainWindow		Ripristina da un backup…
@@ -343,6 +357,7 @@ Not connected to the wallet service	MainWindow		Non connesso al servizio wallet
 Waiting for the bank transfer	Formatting		In attesa del bonifico
 Remove…	ExchangesWindow		Rimuovi…
 Money received	App		Denaro ricevuto
+Make a small bank transfer with these details from the account below. Only a transfer from that account proves that it is yours; once the exchange receives it, the transaction goes on by itself.	BankTransferWindow		Fai un piccolo bonifico con questi dati dal conto indicato qui sotto. Solo un bonifico da quel conto prova che è tuo; quando l'exchange lo riceve, la transazione prosegue da sola.
 SkeiWallet	System name		SkeiWallet
 Status:	TransactionWindow		Stato:
 The wallet service could not restore the backup. The balance and the history show what this wallet holds now.	App		Il servizio wallet non è riuscito a ripristinare il backup. Il saldo e lo storico mostrano cosa contiene ora questo portafoglio.

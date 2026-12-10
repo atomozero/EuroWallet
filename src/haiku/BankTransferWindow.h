@@ -15,13 +15,22 @@
 class BGridLayout;
 
 
-// What to enter in the bank transfer that funds a withdrawal from an
-// exchange, each value with a button that copies it as the bank's form
-// expects it.
+enum BankTransferKind {
+	kWithdrawalTransfer,
+		// funds a withdrawal
+	kAccountProofTransfer
+		// proves that a bank account is the user's (KYC auth)
+};
+
+
+// What to enter in a bank transfer to an exchange, each value with a
+// button that copies it as the bank's form expects it.
 class BankTransferWindow : public BWindow {
 public:
 								BankTransferWindow(
-									const TransactionSummary& transaction);
+									const TransactionSummary& transaction,
+									BankTransferKind kind
+										= kWithdrawalTransfer);
 
 	virtual	void				MessageReceived(BMessage* message);
 

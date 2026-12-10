@@ -43,24 +43,33 @@ AmountForForm(const std::string& amount)
 }
 
 
-BankTransferWindow::BankTransferWindow(const TransactionSummary& transaction)
+BankTransferWindow::BankTransferWindow(const TransactionSummary& transaction,
+	BankTransferKind kind)
 	:
 	BWindow(BRect(0, 0, 100, 100), B_TRANSLATE("Bank transfer"),
 		B_TITLED_WINDOW, B_NOT_ZOOMABLE | B_NOT_RESIZABLE
 			| B_AUTO_UPDATE_SIZE_LIMITS | B_CLOSE_ON_ESCAPE)
 {
-	const BankTransfer& transfer = transaction.transfer;
+	bool proof = kind == kAccountProofTransfer;
+	const BankTransfer& transfer = proof
+		? transaction.kycTransfer : transaction.transfer;
 
-	BStringView* heading = new BStringView("heading",
-		B_TRANSLATE("Transfer the money to the exchange"));
+	BStringView* heading = new BStringView("heading", proof
+		? B_TRANSLATE("Prove that the bank account is yours")
+		: B_TRANSLATE("Transfer the money to the exchange"));
 	BFont font(be_bold_font);
 	font.SetSize(font.Size() * kHeadingFontScale);
 	heading->SetFont(&font);
 
-	BView* intro = CreateWrappedText(B_TRANSLATE("Make a bank transfer from "
-		"your account with these details. The coins arrive in this wallet "
-		"once the exchange has received the money, usually within one or "
-		"two working days."), kTextWidth, false);
+	BView* intro = CreateWrappedText(proof
+		? B_TRANSLATE("Make a small bank transfer with these details from the "
+			"account below. Only a transfer from that account proves that it "
+			"is yours; once the exchange receives it, the transaction goes "
+			"on by itself.")
+		: B_TRANSLATE("Make a bank transfer from your account with these "
+			"details. The coins arrive in this wallet once the exchange has "
+			"received the money, usually within one or two working days."),
+		kTextWidth, false);
 
 	BView* details = new BView("details", 0);
 	BGridLayout* grid = new BGridLayout(B_USE_DEFAULT_SPACING,
@@ -69,6 +78,11 @@ BankTransferWindow::BankTransferWindow(const TransactionSummary& transaction)
 	grid->SetInsets(B_USE_DEFAULT_SPACING);
 
 	int32 row = 0;
+	if (!transfer.debitPayto.empty()) {
+		_AddRow(grid, row++, B_TRANSLATE("From account:"),
+			PaytoDisplayName(transfer.debitPayto).c_str(),
+			PaytoAccount(transfer.debitPayto).c_str(), true);
+	}
 	if (!transfer.receiverName.empty()) {
 		_AddRow(grid, row++, B_TRANSLATE("Recipient:"),
 			transfer.receiverName.c_str(), transfer.receiverName.c_str(),
@@ -86,11 +100,17 @@ BankTransferWindow::BankTransferWindow(const TransactionSummary& transaction)
 	BBox* box = new BBox("box");
 	box->AddChild(details);
 
-	BView* warning = CreateWrappedText(B_TRANSLATE("Copy the subject exactly: "
-		"it tells the exchange that the money is for this wallet. A transfer "
-		"without it is sent back to your account."), kTextWidth, false);
-	BView* hint = CreateWrappedText(B_TRANSLATE("Until the money arrives, "
-		"these details are also in the transaction."), kTextWidth, true);
+	BView* warning = CreateWrappedText(proof
+		? B_TRANSLATE("Copy the subject exactly: it tells the exchange which "
+			"account the proof is for.")
+		: B_TRANSLATE("Copy the subject exactly: it tells the exchange that "
+			"the money is for this wallet. A transfer without it is sent back "
+			"to your account."), kTextWidth, false);
+	BView* hint = CreateWrappedText(proof
+		? B_TRANSLATE("Until the exchange receives it, these details are also "
+			"in the transaction.")
+		: B_TRANSLATE("Until the money arrives, these details are also in the "
+			"transaction."), kTextWidth, true);
 
 	BButton* closeButton = new BButton("close", B_TRANSLATE("Close"),
 		new BMessage(B_QUIT_REQUESTED));
