@@ -50,6 +50,13 @@ and the merchant does not learn who you are.
 
 ![Confirm a payment](docs/screenshots/skeiwallet-payment.png)
 
+A shop can also give a fixed `taler://pay-template` link, for example
+printed at the counter. When the shop leaves the amount or the purpose
+open, SkeiWallet asks for them first, then shows the order to confirm as
+above.
+
+![Fill in an order from a shop's link](docs/screenshots/skeiwallet-pay-template.png)
+
 ### Send money
 
 Click **Send money…**, enter the amount and a purpose, and choose how
@@ -71,7 +78,7 @@ money is for. The details stay in the transaction until the coins arrive.
 ![Bank transfer details](docs/screenshots/skeiwallet-bank-transfer.png)
 
 The screenshots show test data from the fake wallet service in `tests/`,
-on RenkuOS running on a Toshiba AC100 (ARM).
+on Haiku R1/beta6 (x86_64, in QEMU).
 
 ## Build
 
@@ -198,9 +205,10 @@ Version 0.1, in development.
   * exchange management, including a removal that would lose coins.
 
   Money received and cancellation were tested with the fake service
-  only. Payments and refunds were tested against the demo shop with
-  `make demotest` (built-in wallet-core 1.6.52-187 on Linux), not yet
-  from the Haiku window.
+  only. Payments, refunds, `taler://pay-template` and
+  `taler://withdraw-exchange` links were tested against the demo with
+  `make demotest` (built-in wallet-core 1.6.52-187 on Linux); in the
+  Haiku window, with the fake service only.
 * **Built-in wallet-core**: tested on Haiku x86_64 with quickjs-tart and
   wallet-core 1.6.52-187. It opened the CLI's database and completed a
   real withdrawal by bank transfer, with no Node.js running.
