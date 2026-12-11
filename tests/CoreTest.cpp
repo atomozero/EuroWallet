@@ -9,6 +9,8 @@
 
 
 #include <stdio.h>
+#include <stdlib.h>
+#include <time.h>
 
 #include <string>
 #include <vector>
@@ -17,6 +19,7 @@
 #include "JsonValue.h"
 #include "MarkdownText.h"
 #include "Payto.h"
+#include "Spending.h"
 #include "TalerUri.h"
 #include "WalletClient.h"
 #include "WalletModels.h"
@@ -488,6 +491,163 @@ TestBankAccounts()
 	CHECK_EQUAL(MaxDepositAmount(result), "KUDOS:17.5");
 	CHECK(JsonValue::Parse("{}", result));
 	CHECK_EQUAL(MaxDepositAmount(result), "");
+}
+
+
+static TransactionSummary
+SpendingTransaction(const char* type, int64 timestamp, const char* major,
+	const char* raw, const char* effective, const char* merchant = "")
+{
+	TransactionSummary transaction;
+	transaction.type = type;
+	transaction.timestamp = timestamp;
+	transaction.stateMajor = major;
+	Amount::Parse(raw, transaction.amountRaw);
+	Amount::Parse(effective, transaction.amountEffective);
+	transaction.incoming = IsIncomingTransactionType(type);
+	transaction.merchant = merchant;
+	return transaction;
+}
+
+
+static void
+TestSpending()
+{
+	const char* oldZone = getenv("TZ");
+	std::string savedZone = oldZone != NULL ? oldZone : "";
+	setenv("TZ", "UTC", 1);
+	tzset();
+
+	// 2026-03-18 (a Wednesday) 15:30:00 UTC
+	const int64 kTime = 1773847800;
+	CHECK(SpendingIntervalStart(kTime, kSpendingDay) == 1773792000);
+	CHECK(SpendingIntervalStart(kTime, kSpendingWeek) == 1773619200);
+		// Monday 16
+	CHECK(SpendingIntervalStart(kTime, kSpendingMonth) == 1772323200);
+	CHECK(SpendingIntervalStart(kTime, kSpendingYear) == 1767225600);
+	CHECK(NextSpendingInterval(1772323200, kSpendingMonth) == 1775001600);
+		// April 1
+	CHECK(NextSpendingInterval(1767225600, kSpendingYear) == 1798761600);
+	CHECK(NextSpendingInterval(1773619200, kSpendingWeek) == 1774224000);
+	// a week that starts in December ends in January
+	CHECK(SpendingIntervalStart(1767225600, kSpendingWeek) == 1766966400);
+	CHECK(NextSpendingInterval(1766966400, kSpendingWeek) == 1767571200);
+
+	const int64 kJanuary = 1767225600;
+	const int64 kFebruary = 1769904000;
+	const int64 kMarch = 1772323200;
+	const int64 kApril = 1775001600;
+	std::vector<TransactionSummary> transactions;
+	// January: 50 withdrawn with a fee of 0.1, a payment with a fee
+	transactions.push_back(SpendingTransaction("withdrawal", kJanuary + 100,
+		"done", "KUDOS:50", "KUDOS:49.9"));
+	transactions.push_back(SpendingTransaction("payment", kJanuary + 200,
+		"done", "KUDOS:10", "KUDOS:10.02", "Libreria"));
+	// February: more payments, money sent, a transfer still on its way,
+	// a refund, a refresh, a payment that failed, a payment not made
+	transactions.push_back(SpendingTransaction("payment", kFebruary + 1,
+		"done", "KUDOS:3", "KUDOS:3", "Bar"));
+	transactions.push_back(SpendingTransaction("payment", kFebruary + 2,
+		"done", "KUDOS:2", "KUDOS:2", "Libreria"));
+	transactions.push_back(SpendingTransaction("payment", kFebruary + 3,
+		"done", "KUDOS:1", "KUDOS:1", "Edicola"));
+	transactions.push_back(SpendingTransaction("payment", kFebruary + 3,
+		"done", "KUDOS:0.5", "KUDOS:0.5", ""));
+	transactions.push_back(SpendingTransaction("peer-push-debit",
+		kFebruary + 4, "done", "KUDOS:5", "KUDOS:5.01"));
+	transactions.push_back(SpendingTransaction("peer-pull-debit",
+		kFebruary + 5, "done", "KUDOS:1", "KUDOS:1"));
+	transactions.push_back(SpendingTransaction("deposit", kFebruary + 6,
+		"pending", "KUDOS:8", "KUDOS:8.3"));
+	transactions.push_back(SpendingTransaction("refund", kFebruary + 7,
+		"done", "KUDOS:2", "KUDOS:1.99", "Libreria"));
+	transactions.push_back(SpendingTransaction("refresh", kFebruary + 8,
+		"done", "KUDOS:0", "KUDOS:0.03"));
+	transactions.push_back(SpendingTransaction("payment", kFebruary + 9,
+		"failed", "KUDOS:7", "KUDOS:0", "Museo"));
+	transactions.push_back(SpendingTransaction("payment", kFebruary + 10,
+		"dialog", "KUDOS:4", "KUDOS:0", "Museo"));
+	// waiting for the user, with the amounts wallet-core gives them
+	transactions.push_back(SpendingTransaction("peer-pull-debit",
+		kFebruary + 10, "dialog", "KUDOS:6", "KUDOS:6"));
+	transactions.push_back(SpendingTransaction("payment", kFebruary + 10,
+		"dialog", "KUDOS:4", "KUDOS:4.01", "Museo"));
+	// money still on its way in, and another currency
+	transactions.push_back(SpendingTransaction("withdrawal", kFebruary + 11,
+		"pending", "KUDOS:100", "KUDOS:99.8"));
+	transactions.push_back(SpendingTransaction("payment", kFebruary + 12,
+		"done", "EUR:9", "EUR:9", "Bar"));
+	// outside the period
+	transactions.push_back(SpendingTransaction("payment", kApril,
+		"done", "KUDOS:1", "KUDOS:1", "Bar"));
+
+	CHECK(FirstSpendingTime(transactions, "KUDOS") == kJanuary + 100);
+	CHECK(FirstSpendingTime(transactions, "EUR") == kFebruary + 12);
+	CHECK(FirstSpendingTime(transactions, "CHF") == 0);
+
+	SpendingReport report;
+	CHECK(BuildSpendingReport(transactions, "KUDOS", kJanuary, kApril,
+		kSpendingMonth, 2, report));
+	CHECK(report.buckets.size() == 3u);
+	CHECK(report.count == 11);
+	CHECK_EQUAL(report.in.ToString(), "KUDOS:51.89");
+	CHECK_EQUAL(report.out.ToString(), "KUDOS:30.86");
+	// 0.1 + 0.01 on money in, 0.02 + 0.01 + 0.3 + 0.03 on money out
+	CHECK_EQUAL(report.fees.ToString(), "KUDOS:0.47");
+	if (report.buckets.size() == 3) {
+		CHECK(report.buckets[0].start == kJanuary);
+		CHECK(report.buckets[0].end == kFebruary);
+		CHECK_EQUAL(report.buckets[0].in.ToString(), "KUDOS:49.9");
+		CHECK_EQUAL(report.buckets[0].out.ToString(), "KUDOS:10.02");
+		CHECK_EQUAL(report.buckets[0].fees.ToString(), "KUDOS:0.12");
+		CHECK_EQUAL(report.buckets[1].in.ToString(), "KUDOS:1.99");
+		CHECK_EQUAL(report.buckets[1].out.ToString(), "KUDOS:20.84");
+		CHECK(report.buckets[2].start == kMarch);
+		CHECK(report.buckets[2].end == kApril);
+		CHECK_EQUAL(report.buckets[2].out.ToString(), "KUDOS:0");
+	}
+
+	// Libreria 12, bank 8, people 6, Bar 3, then the fees; Edicola and the
+	// shop without a name are the other shops, last
+	CHECK(report.categories.size() == 6u);
+	if (report.categories.size() == 6) {
+		CHECK(report.categories[0].kind == kSpendingMerchant);
+		CHECK_EQUAL(report.categories[0].name, "Libreria");
+		CHECK_EQUAL(report.categories[0].amount.ToString(), "KUDOS:12");
+		CHECK(report.categories[0].count == 2);
+		CHECK(report.categories[1].kind == kSpendingBank);
+		CHECK_EQUAL(report.categories[1].amount.ToString(), "KUDOS:8");
+		CHECK(report.categories[2].kind == kSpendingPeople);
+		CHECK_EQUAL(report.categories[2].amount.ToString(), "KUDOS:6");
+		CHECK(report.categories[2].count == 2);
+		CHECK_EQUAL(report.categories[3].name, "Bar");
+		CHECK(report.categories[4].kind == kSpendingFees);
+		CHECK_EQUAL(report.categories[4].amount.ToString(), "KUDOS:0.36");
+		CHECK(report.categories[5].kind == kSpendingOtherMerchants);
+		CHECK_EQUAL(report.categories[5].amount.ToString(), "KUDOS:1.5");
+		CHECK(report.categories[5].count == 2);
+	}
+	// the categories make up the money out
+	Amount sum = Amount::Zero("KUDOS");
+	for (size_t i = 0; i < report.categories.size(); i++)
+		Amount::Add(sum, report.categories[i].amount, sum);
+	CHECK(sum.ToString() == report.out.ToString());
+
+	// a period without transactions
+	CHECK(BuildSpendingReport(transactions, "KUDOS", kMarch, kApril,
+		kSpendingWeek, 5, report));
+	CHECK(report.count == 0);
+	CHECK_EQUAL(report.out.ToString(), "KUDOS:0");
+	CHECK(report.categories.empty());
+	CHECK(report.buckets.size() == 5u);
+		// from Sunday March 1: Feb 23 is not included, the weeks start at
+		// the period's start
+
+	if (oldZone != NULL)
+		setenv("TZ", savedZone.c_str(), 1);
+	else
+		unsetenv("TZ");
+	tzset();
 }
 
 
@@ -1022,6 +1182,7 @@ main()
 	TestBankAccounts();
 	TestBankAccountRequests();
 	TestPayto();
+	TestSpending();
 	TestBankTransfer();
 	TestIdentityCheck();
 	TestMarkdown();

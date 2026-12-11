@@ -43,6 +43,7 @@
 #include "Payto.h"
 #include "SendWindow.h"
 #include "ShareLinkWindow.h"
+#include "SpendingWindow.h"
 #include "ResultForwarder.h"
 #include "SocketTransport.h"
 #include "TalerUri.h"
@@ -345,6 +346,10 @@ App::MessageReceived(BMessage* message)
 
 		case kMsgShowBankAccountsWindow:
 			_ShowBankAccountsWindow();
+			break;
+
+		case kMsgShowSpendingWindow:
+			_ShowSpendingWindow();
 			break;
 
 		case kMsgForgetBankAccount:
@@ -692,6 +697,7 @@ App::_Refresh()
 	fClient.GetBalances(_Reply(kRequestBalances));
 	fClient.GetTransactions(kTransactionListLimit, _Reply(kRequestTransactions));
 	_RefreshExchanges();
+	_RefreshSpending();
 }
 
 
@@ -978,6 +984,14 @@ App::_HandleResult(BMessage* message)
 			case kRequestForgetBankAccount:
 				_ShowError(B_TRANSLATE("Bank accounts"), message);
 				break;
+			case kRequestSpending:
+			{
+				// it repeats with every refresh: the window says it
+				BMessage update(kMsgSpendingUpdated);
+				update.AddBool("error", true);
+				fSpendingWindow.SendMessage(&update);
+				break;
+			}
 			default:
 				_ShowError(B_TRANSLATE("SkeiWallet"), message);
 				break;
@@ -1152,6 +1166,24 @@ App::_HandleResult(BMessage* message)
 		case kRequestForgetBankAccount:
 			_RefreshBankAccounts();
 			break;
+		case kRequestSpending:
+		{
+			if (!fSpendingWindow.IsValid())
+				break;
+			// refreshes are frequent: redraw only what changed
+			BString result(message->GetString("result", "{}"));
+			for (size_t i = 0; i < fBalances.size(); i++)
+				result << "\n" << fBalances[i].currency.c_str();
+			if (result == fSpendingResult)
+				break;
+			fSpendingResult = result;
+			BMessage update(kMsgSpendingUpdated);
+			update.AddString("result", message->GetString("result", "{}"));
+			for (size_t i = 0; i < fBalances.size(); i++)
+				update.AddString("currency", fBalances[i].currency.c_str());
+			fSpendingWindow.SendMessage(&update);
+			break;
+		}
 		case kRequestWithdrawalTos:
 			_HandleWithdrawalTos(message, result);
 			break;
@@ -2390,6 +2422,32 @@ App::_RefreshBankAccounts()
 {
 	if (fReady && fBankAccountsWindow.IsValid())
 		fClient.ListBankAccounts(_Reply(kRequestBankAccounts));
+}
+
+
+void
+App::_ShowSpendingWindow()
+{
+	if (fSpendingWindow.IsValid()) {
+		BMessage activate(B_SET_PROPERTY);
+		activate.AddSpecifier("Active");
+		activate.AddBool("data", true);
+		fSpendingWindow.SendMessage(&activate);
+		return;
+	}
+	fSpendingResult = "";
+	SpendingWindow* window = new SpendingWindow();
+	fSpendingWindow = BMessenger(window);
+	window->Show();
+	_RefreshSpending();
+}
+
+
+void
+App::_RefreshSpending()
+{
+	if (fReady && fSpendingWindow.IsValid())
+		fClient.GetAllTransactions(_Reply(kRequestSpending));
 }
 
 

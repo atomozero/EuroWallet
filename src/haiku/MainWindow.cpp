@@ -199,6 +199,10 @@ MainWindow::_BuildMenuBar()
 		new BMessage(kMsgShowBankAccountsWindow));
 	item->SetTarget(be_app);
 	walletMenu->AddItem(item);
+	item = new BMenuItem(B_TRANSLATE("Statistics…"),
+		new BMessage(kMsgShowSpendingWindow));
+	item->SetTarget(be_app);
+	walletMenu->AddItem(item);
 	item = new BMenuItem(B_TRANSLATE("Refresh"), new BMessage(kMsgRefresh),
 		'R');
 	item->SetTarget(be_app);

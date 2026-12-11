@@ -29,6 +29,8 @@ SRCS = \
 	ResultForwarder.cpp \
 	SendWindow.cpp \
 	ShareLinkWindow.cpp \
+	SpendingCharts.cpp \
+	SpendingWindow.cpp \
 	TextClipboard.cpp \
 	TosWindow.cpp \
 	TransactionColumns.cpp \
@@ -41,6 +43,7 @@ SRCS = \
 	$(CORE)/JsonValue.cpp \
 	$(CORE)/MarkdownText.cpp \
 	$(CORE)/Payto.cpp \
+	$(CORE)/Spending.cpp \
 	$(CORE)/SocketTransport.cpp \
 	$(CORE)/TalerUri.cpp \
 	$(CORE)/WalletClient.cpp \

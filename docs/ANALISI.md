@@ -163,6 +163,18 @@ Prima `initWallet`, poi:
   etichetta), non quelli di destinazione. "Tutto": `getMaxDepositAmount`
   (1.6: `material.instructedAmount`; 1.2: `rawAmount`, letto dai
   sorgenti) e `getMaxPeerPushDebitAmount` (`rawAmount`);
+- statistiche: `getTransactionsV2` con `includeRefreshes` (senza, le
+  commissioni dei refresh autonomi mancano). Le somme stanno in
+  `Spending.cpp` e seguono il saldo: le entrate contano quando sono
+  `done`, le uscite da quando lasciano il wallet (un trasferimento al
+  conto ancora `pending` è già uscito). Wallet-core dà importo effettivo
+  0 alle transazioni fallite, annullate o scadute (verificato nei
+  sorgenti 1.2.1 e 1.6), non a quelle in `dialog`: una richiesta di
+  pagamento ricevuta e non pagata riporta già il suo importo, quindi le
+  uscite in `dialog` sono escluse. Senza `limit` wallet-core restituisce
+  tutta la storia. I rimborsi sono
+  entrate, non sottratti al negozio. `make demotest` verifica che entrate
+  meno uscite diano il saldo;
 - `startRefundQueryForUri`, `addExchange`.
 
 Le varianti deprecate (`preparePayForUri`, `acceptBankIntegratedWithdrawal`,

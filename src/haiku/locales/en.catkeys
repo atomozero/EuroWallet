@@ -1,4 +1,4 @@
-1	English	application/x-vnd.SkeiWallet	3728560083
+1	English	application/x-vnd.SkeiWallet	3176553838
 Show link…	TransactionWindow		Show link…
 IBAN:	DepositWindow		IBAN:
 Link:	ShareLinkWindow		Link:
@@ -403,3 +403,35 @@ Transfer to:	DepositWindow		Transfer to:
 Bank accounts…	MainWindow		Bank accounts…
 All	SendWindow		All
 No money can be sent right now.	SendWindow		No money can be sent right now.
+Money out	SpendingWindow		Money out
+Sent to people	SpendingWindow		Sent to people
+Transfers to bank accounts	SpendingWindow		Transfers to bank accounts
+Statistics	SpendingWindow		Statistics
+Week of %date%	SpendingWindow		Week of %date%
+Other shops	SpendingWindow		Other shops
+less than 1% of the money out	SpendingWindow		less than 1% of the money out
+No money moved in this period.	SpendingWindow		No money moved in this period.
+Period:	SpendingWindow		Period:
+Last 3 months	SpendingWindow		Last 3 months
+Table	SpendingWindow		Table
+{0, plural, =0{No transaction in this period} one{One transaction in this period} other{# transactions in this period}}	SpendingWindow		{0, plural, =0{No transaction in this period} one{One transaction in this period} other{# transactions in this period}}
+Last 12 months	SpendingWindow		Last 12 months
+Where the money went	SpendingWindow		Where the money went
+%percent%% of the money out	SpendingWindow		%percent%% of the money out
+No money went out in this period.	SpendingWindow		No money went out in this period.
+Loading…	SpendingWindow		Loading…
+Where it went	SpendingWindow		Where it went
+The fees on money coming in are taken before it arrives: they count in the fees above, not in the money out.	SpendingWindow		The fees on money coming in are taken before it arrives: they count in the fees above, not in the money out.
+All time	SpendingWindow		All time
+The transactions could not be loaded.	SpendingWindow		The transactions could not be loaded.
+Money in and out	SpendingWindow		Money in and out
+Statistics…	MainWindow		Statistics…
+{0, plural, one{# payment} other{# payments}}	SpendingWindow		{0, plural, one{# payment} other{# payments}}
+{0, plural, one{# transaction} other{# transactions}}	SpendingWindow		{0, plural, one{# transaction} other{# transactions}}
+Period	SpendingWindow		Period
+Last 30 days	SpendingWindow		Last 30 days
+Coins that expired	SpendingWindow		Coins that expired
+Fees	SpendingWindow		Fees
+Over time	SpendingWindow		Over time
+Money in	SpendingWindow		Money in
+Currency:	SpendingWindow		Currency:

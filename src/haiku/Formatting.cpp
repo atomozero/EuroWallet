@@ -50,6 +50,15 @@ InsertGroupSeparators(BString& integerPart, const BString& separator)
 BString
 FormatAmount(const Amount& amount)
 {
+	BString text(FormatAmountNumber(amount));
+	text << " " << amount.Currency().c_str();
+	return text;
+}
+
+
+BString
+FormatAmountNumber(const Amount& amount, int32 minDecimals)
+{
 	BNumberFormat numberFormat;
 	BString decimalSeparator = numberFormat.GetSeparator(B_DECIMAL_SEPARATOR);
 	BString groupSeparator = numberFormat.GetSeparator(B_GROUPING_SEPARATOR);
@@ -58,7 +67,7 @@ FormatAmount(const Amount& amount)
 
 	// FormatNumber() takes a single byte; the locale's separators may be
 	// longer (e.g. a narrow no-break space), so split and rebuild.
-	BString number(amount.FormatNumber(2, '.').c_str());
+	BString number(amount.FormatNumber(minDecimals, '.').c_str());
 	BString integerPart;
 	BString fractionPart;
 	int32 point = number.FindFirst('.');
@@ -73,7 +82,6 @@ FormatAmount(const Amount& amount)
 	BString text(integerPart);
 	if (!fractionPart.IsEmpty())
 		text << decimalSeparator << fractionPart;
-	text << " " << amount.Currency().c_str();
 	return text;
 }
 

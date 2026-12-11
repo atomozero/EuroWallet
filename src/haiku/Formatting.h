@@ -21,6 +21,8 @@ class JsonValue;
 
 // "1.234,50 EUR" with the separators of the user's locale.
 BString FormatAmount(const Amount& amount);
+// The number alone, with at least minDecimals decimals: "1.234,5".
+BString FormatAmountNumber(const Amount& amount, int32 minDecimals = 2);
 // As FormatAmount(), with "+" for incoming and "−" for outgoing money.
 BString FormatSignedAmount(const Amount& amount, bool incoming);
 // Formats a wallet-core AmountString, or returns it unchanged if invalid.

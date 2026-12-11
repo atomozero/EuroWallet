@@ -16,7 +16,8 @@
 // "prepareTemplatePay", "prepareWithdrawExchange", "bankWithdrawal",
 // "depositAccounts", "rememberAccount", "forgetAccount", "maxDeposit",
 // "maxSend" and "checkSend" go through WalletClient and WalletModels as the
-// app does.
+// app does. "spending" answers with the statistics of the whole history
+// (Spending.h), as the Statistics window computes them.
 //
 // Needs libtalerwalletcore (quickjs-tart, AGPL-3.0-or-later), which is not
 // part of this repository: "make demotest QTART=<quickjs-tart tree>".
@@ -24,12 +25,14 @@
 
 #include <pthread.h>
 #include <stdio.h>
+#include <time.h>
 
 #include <iostream>
 #include <string>
 #include <vector>
 
 #include "EmbeddedTransport.h"
+#include "Spending.h"
 #include "WalletClient.h"
 #include "WalletModels.h"
 
@@ -338,6 +341,51 @@ main(int argc, char** argv)
 				arguments.Get("currency").AsString(), waiter.Handler());
 			result = waiter.Wait();
 			PrintAnswer(result.ok, result.ok ? result.result : result.error);
+		} else if (operation == "spending") {
+			client.GetAllTransactions(waiter.Handler());
+			result = waiter.Wait();
+			std::vector<TransactionSummary> transactions;
+			SpendingReport report;
+			std::string currency = arguments.Get("currency").AsString();
+			bool ok = result.ok
+				&& ParseTransactions(result.result, transactions);
+			if (ok) {
+				int64 now = time(NULL);
+				int64 first = FirstSpendingTime(transactions, currency);
+				if (first == 0)
+					first = now;
+				ok = BuildSpendingReport(transactions, currency,
+					SpendingIntervalStart(first, kSpendingYear),
+					NextSpendingInterval(SpendingIntervalStart(now,
+						kSpendingYear), kSpendingYear),
+					kSpendingYear, 5, report);
+			}
+			JsonValue row = JsonValue::MakeObject();
+			if (ok) {
+				row.Set("in", String(report.in.ToString()));
+				row.Set("out", String(report.out.ToString()));
+				row.Set("fees", String(report.fees.ToString()));
+				row.Set("count", JsonValue::MakeNumber(
+					static_cast<int64>(report.count)));
+				int64 refreshes = 0;
+				for (size_t i = 0; i < transactions.size(); i++) {
+					if (transactions[i].type == "refresh")
+						refreshes++;
+				}
+				row.Set("refreshes", JsonValue::MakeNumber(refreshes));
+				JsonValue categories = JsonValue::MakeArray();
+				for (size_t i = 0; i < report.categories.size(); i++) {
+					JsonValue category = JsonValue::MakeObject();
+					category.Set("kind", JsonValue::MakeNumber(
+						static_cast<int64>(report.categories[i].kind)));
+					category.Set("name", String(report.categories[i].name));
+					category.Set("amount", String(
+						report.categories[i].amount.ToString()));
+					categories.Append(category);
+				}
+				row.Set("categories", categories);
+			}
+			PrintAnswer(ok, ok ? row : result.error);
 		} else if (operation == "checkSend") {
 			client.CheckPeerPushDebit(arguments.Get("amount").AsString(),
 				waiter.Handler());

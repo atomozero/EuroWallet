@@ -25,7 +25,7 @@ else
 endif
 
 CORE_SOURCES := $(CORE)/Amount.cpp $(CORE)/JsonValue.cpp $(CORE)/MarkdownText.cpp \
-	$(CORE)/Payto.cpp \
+	$(CORE)/Payto.cpp $(CORE)/Spending.cpp \
 	$(CORE)/TalerUri.cpp \
 	$(CORE)/WalletClient.cpp $(CORE)/WalletModels.cpp \
 	$(CORE)/WalletSocketCodec.cpp $(CORE)/SocketTransport.cpp

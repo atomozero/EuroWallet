@@ -26,6 +26,7 @@ If SkeiWallet saves you time, consider supporting development: [![Buy Me A Coffe
 * An **All** button fills in the most you can transfer or send, fees included
 * Identity checks (KYC): opens the exchange's verification page, or shows the small transfer that proves a bank account is yours
 * Refunds, from `taler://refund` links or on demand from a completed payment
+* Statistics: money in and out by day, week or month, where the money went (by shop, people, bank transfers, fees), and a table of the same figures
 * Exchange manager: add, read and accept terms, remove (with a warning when coins would be lost)
 * Wallet backup and restore
 * Opens `taler://` links from the menu or the clipboard
@@ -87,6 +88,21 @@ remember after a transfer: pick one, or **Another account…** to type a
 new one. **All** fills in the most you can transfer, fees included.
 **Wallet ▸ Bank accounts…** lists the remembered accounts and forgets
 those you no longer use.
+
+### Statistics
+
+**Wallet ▸ Statistics…** shows how much money came into the wallet and
+went out of it over the last 30 days, 3 months, 12 months or since the
+first transaction, and where it went: each shop, money sent to people,
+transfers to bank accounts, and the fees. Point at a column or a bar, or
+select it with the arrow keys, to read its figures; the **Table** tab
+lists them all. Money counts once it has arrived, and once it has left:
+a transfer still on its way to the bank has left. Failed and cancelled
+transactions count for nothing, and so do payments and requests you have
+not accepted yet. Refunds count as money in; they are not taken off what
+you spent at the shop.
+
+![Statistics](docs/screenshots/skeiwallet-statistics.png)
 
 The screenshots show test data from the fake wallet service in `tests/`,
 on Haiku R1/beta6 (x86_64, in QEMU).
@@ -196,8 +212,9 @@ transfer back to the bank, a withdrawal by bank transfer, a payment to
 the demo's sandbox shop with a partial refund, payments with
 `taler://pay-template` links (on templates it creates and removes), a
 `taler://withdraw-exchange` link, a withdrawal from the bank whose
-amount the wallet chooses, and the remembered bank accounts with the
-most that can be transferred or sent. It needs
+amount the wallet chooses, the remembered bank accounts with the most
+that can be transferred or sent, and the statistics, whose money in
+minus money out must give the balance. It needs
 internet access and libtalerwalletcore (`QTART_BUILD` if it is not in
 `<tree>/build`).
 
@@ -206,7 +223,7 @@ internet access and libtalerwalletcore (`QTART_BUILD` if it is not in
 Version 0.1, in development.
 
 * **Portable core** (`src/core`): builds without warnings with
-  `-Wall -Wextra -Werror` on Haiku R1/beta6 (gcc 15.3) and Linux; 371
+  `-Wall -Wextra -Werror` on Haiku R1/beta6 (gcc 15.3) and Linux; 421
   unit checks pass, clean under ASan/UBSan and TSan on Linux.
 * **Haiku x86_64** (R1/beta6, in QEMU), tested with real money from the
   GNU Taler demo (KUDOS) against wallet-core 1.2.1 and 1.6.52-187:
@@ -223,7 +240,7 @@ Version 0.1, in development.
   `make demotest` (built-in wallet-core 1.6.52-187 on Linux); in the
   Haiku window, with the fake service only. The same goes for a bank
   withdrawal whose amount the wallet chooses, the remembered bank
-  accounts and the **All** buttons.
+  accounts, the **All** buttons and the statistics.
 * **Built-in wallet-core**: tested on Haiku x86_64 with quickjs-tart and
   wallet-core 1.6.52-187. It opened the CLI's database and completed a
   real withdrawal by bank transfer, with no Node.js running.

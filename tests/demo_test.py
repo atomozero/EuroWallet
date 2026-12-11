@@ -396,6 +396,24 @@ def run(wallet, bank, merchant):
     for row in wallet.call("transactions"):
         check(not row["kycUrl"] and not row["kycPayto"],
             f"{row['type']}: no identity check")
+
+    print("9. statistics")
+    # once the refreshes are over, money in minus money out is the balance
+    def reconciles():
+        stats = wallet.call("spending", {"currency": "KUDOS"})
+        return (round(value(stats["in"]) - value(stats["out"]), 8)
+                == value(wallet.available()))
+    wait_for(reconciles, "money in minus money out to make the balance")
+    stats = wallet.call("spending", {"currency": "KUDOS"})
+    print(f"  in {stats['in']}, out {stats['out']}, fees {stats['fees']}, "
+          f"{stats['count']} transactions, {stats['refreshes']} refreshes")
+    print(f"  ok: money in minus money out is the balance, "
+          f"{wallet.available()}")
+    total = sum(value(c["amount"]) for c in stats["categories"])
+    check(round(total, 8) == value(stats["out"]),
+        "the destinations make up the money out")
+    shops = [c["name"] for c in stats["categories"] if c["kind"] == 0]
+    check(bool(shops), f"payments by shop: {', '.join(shops)}")
     # 100 - 20 - 7 - 3, plus the 5 transferred back once the exchange pays
     check(bank.balance() in ("KUDOS:70", "KUDOS:75"),
         "the bank account was charged for the three withdrawals")

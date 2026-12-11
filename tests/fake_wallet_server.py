@@ -18,6 +18,7 @@ Usage: fake_wallet_server.py SOCKET_PATH
 """
 import json
 import os
+import random
 import socket
 import sys
 import threading
@@ -135,6 +136,59 @@ def kyc_transactions():
 
 TRANSACTIONS = kyc_transactions() + TRANSACTIONS
 
+
+def older_history():
+    """About fourteen months of everyday use before the rows above, the
+    same at every start, for the statistics."""
+    rng = random.Random(7)
+    shops = [("Caff\u00e8 Aurora", "Colazione"),
+             ("Libreria Centrale", "Libri"),
+             ("Mercato Bio", "Spesa della settimana"),
+             ("Pizzeria da Gino", "Cena"),
+             ("Cinema Odeon", "Biglietti"),
+             ("Ferramenta Rossi", "Attrezzi"),
+             ("Musei Civici", "Ingresso mostra")]
+    weights = [9, 3, 6, 3, 2, 1, 1]
+    history = []
+    n = 0
+    for month in range(14):
+        base = 8 * 86400 + month * 30 * 86400
+        n += 1
+        amount = rng.choice([50, 80, 100, 120])
+        history.append(tx("txn:withdrawal:H%d" % n, "withdrawal",
+                          base + 27 * 86400, "done", "KUDOS:%d" % amount,
+                          "KUDOS:%.2f" % (amount - 0.2)))
+        for _ in range(rng.randint(4, 9)):
+            n += 1
+            shop, what = rng.choices(shops, weights)[0]
+            price = round(rng.uniform(1.5, 18), 2)
+            history.append(tx("txn:payment:H%d" % n, "payment",
+                              base + rng.randint(0, 26 * 86400), "done",
+                              "KUDOS:%.2f" % price,
+                              "KUDOS:%.2f" % (price + 0.02),
+                              summary=what, merchant=shop))
+        if month % 2 == 1:
+            n += 1
+            sent = rng.choice([5, 10, 15])
+            history.append(tx("txn:peer-push-debit:H%d" % n,
+                              "peer-push-debit",
+                              base + rng.randint(0, 26 * 86400), "done",
+                              "KUDOS:%d" % sent, "KUDOS:%d.01" % sent,
+                              summary="Regalo"))
+        if month % 4 == 2:
+            n += 1
+            history.append(tx("txn:deposit:H%d" % n, "deposit",
+                              base + 3 * 86400, "done", "KUDOS:40",
+                              "KUDOS:40.3"))
+        n += 1
+        history.append(tx("txn:refresh:H%d" % n, "refresh",
+                          base + 20 * 86400, "done", "KUDOS:0",
+                          "KUDOS:0.03"))
+    return history
+
+
+HISTORY = older_history()
+
 PENDING = {
     "txn:payment:NEW": tx("txn:payment:NEW", "payment", 0, "dialog",
         "KUDOS:12.5", "KUDOS:12.62", minor="proposed",
@@ -222,7 +276,14 @@ def answer(conn, req):
         reply(conn, {"type": "notification",
                      "payload": {"type": "balance-change"}})
     elif op == "getTransactionsV2":
-        result = {"transactions": TRANSACTIONS}
+        # newest first, as with a negative limit; refreshes only on request
+        rows = TRANSACTIONS + [t for t in HISTORY
+                               if t["type"] != "refresh"
+                               or args.get("includeRefreshes")]
+        rows = sorted(rows, key=lambda t: -t["timestamp"]["t_s"])
+        if args.get("limit"):
+            rows = rows[:abs(args["limit"])]
+        result = {"transactions": rows}
     elif op == "getTransactionById":
         tid = args.get("transactionId")
         # like newer wallet-cores: the order is claimed in the background

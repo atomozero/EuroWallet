@@ -116,6 +116,8 @@ private:
 									const JsonValue& accounts);
 			void				_ShowBankAccountsWindow();
 			void				_RefreshBankAccounts();
+			void				_ShowSpendingWindow();
+			void				_RefreshSpending();
 			void				_AnswerWindow(const BMessage* context,
 									BMessage& answer);
 			void				_HandleCheckDeposit(const BMessage* context,
@@ -140,6 +142,9 @@ private:
 				// from the last refresh
 			BMessenger			fExchangesWindow;
 			BMessenger			fBankAccountsWindow;
+			BMessenger			fSpendingWindow;
+			BString				fSpendingResult;
+				// the history last sent to it
 			BFilePanel*			fBackUpPanel;
 			BFilePanel*			fRestorePanel;
 

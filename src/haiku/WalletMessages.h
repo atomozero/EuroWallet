@@ -73,6 +73,7 @@ enum {
 	kMsgMaxAmount				= 'mxam',
 		// "amount" (wire form) or "error" string
 	kMsgShowBankAccountsWindow	= 'sbaw',
+	kMsgShowSpendingWindow		= 'sspw',
 	kMsgForgetBankAccount		= 'fgba',
 		// "id"
 	kMsgShowExchangesWindow		= 'exsw',
@@ -119,9 +120,13 @@ enum {
 		// in place of the history while not connected
 	kMsgExchangesUpdated		= 'exup',
 		// "result" string: listExchanges JSON result (to ExchangesWindow)
-	kMsgBankAccountsUpdated		= 'baup'
+	kMsgBankAccountsUpdated		= 'baup',
 		// "result" string: listBankAccounts JSON result (to
 		// BankAccountsWindow)
+	kMsgSpendingUpdated			= 'spup'
+		// "result" string: getTransactionsV2 JSON result with refreshes,
+		// "currency" strings: those of the balances, or "error" bool (to
+		// SpendingWindow)
 };
 
 
@@ -174,7 +179,8 @@ enum wallet_request {
 	kRequestMaxAmount,
 	kRequestAddBankAccount,
 	kRequestBankAccounts,
-	kRequestForgetBankAccount
+	kRequestForgetBankAccount,
+	kRequestSpending
 };
 
 

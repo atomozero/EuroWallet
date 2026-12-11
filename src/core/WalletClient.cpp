@@ -295,6 +295,15 @@ WalletClient::GetTransactions(int32 limit, ResultHandler handler)
 
 
 void
+WalletClient::GetAllTransactions(ResultHandler handler)
+{
+	JsonValue arguments = JsonValue::MakeObject();
+	arguments.Set("includeRefreshes", JsonValue::MakeBool(true));
+	Request("getTransactionsV2", arguments, handler);
+}
+
+
+void
 WalletClient::GetTransactionById(const std::string& transactionId,
 	ResultHandler handler)
 {

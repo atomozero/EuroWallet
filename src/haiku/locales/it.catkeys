@@ -1,4 +1,4 @@
-1	Italian	application/x-vnd.SkeiWallet	3728560083
+1	Italian	application/x-vnd.SkeiWallet	3176553838
 Show link…	TransactionWindow		Mostra link…
 IBAN:	DepositWindow		IBAN:
 Link:	ShareLinkWindow		Link:
@@ -403,3 +403,35 @@ Transfer to:	DepositWindow		Trasferisci a:
 Bank accounts…	MainWindow		Conti bancari…
 All	SendWindow		Tutto
 No money can be sent right now.	SendWindow		Al momento non si può inviare denaro.
+Money out	SpendingWindow		Uscite
+Sent to people	SpendingWindow		Inviati ad altre persone
+Transfers to bank accounts	SpendingWindow		Trasferimenti su conti bancari
+Statistics	SpendingWindow		Statistiche
+Week of %date%	SpendingWindow		Settimana del %date%
+Other shops	SpendingWindow		Altri negozi
+less than 1% of the money out	SpendingWindow		meno dell'1% delle uscite
+No money moved in this period.	SpendingWindow		Nessun movimento in questo periodo.
+Period:	SpendingWindow		Periodo:
+Last 3 months	SpendingWindow		Ultimi 3 mesi
+Table	SpendingWindow		Tabella
+{0, plural, =0{No transaction in this period} one{One transaction in this period} other{# transactions in this period}}	SpendingWindow		{0, plural, =0{Nessuna transazione in questo periodo} one{Una transazione in questo periodo} other{# transazioni in questo periodo}}
+Last 12 months	SpendingWindow		Ultimi 12 mesi
+Where the money went	SpendingWindow		Dove sono andati i soldi
+%percent%% of the money out	SpendingWindow		%percent%% delle uscite
+No money went out in this period.	SpendingWindow		Nessuna uscita in questo periodo.
+Loading…	SpendingWindow		Caricamento…
+Where it went	SpendingWindow		Destinazioni
+The fees on money coming in are taken before it arrives: they count in the fees above, not in the money out.	SpendingWindow		Le commissioni sulle entrate sono trattenute prima che il denaro arrivi: rientrano nelle commissioni qui sopra, non nelle uscite.
+All time	SpendingWindow		Da sempre
+The transactions could not be loaded.	SpendingWindow		Non è stato possibile caricare le transazioni.
+Money in and out	SpendingWindow		Entrate e uscite
+Statistics…	MainWindow		Statistiche…
+{0, plural, one{# payment} other{# payments}}	SpendingWindow		{0, plural, one{# pagamento} other{# pagamenti}}
+{0, plural, one{# transaction} other{# transactions}}	SpendingWindow		{0, plural, one{# transazione} other{# transazioni}}
+Period	SpendingWindow		Periodo
+Last 30 days	SpendingWindow		Ultimi 30 giorni
+Coins that expired	SpendingWindow		Monete scadute
+Fees	SpendingWindow		Commissioni
+Over time	SpendingWindow		Nel tempo
+Money in	SpendingWindow		Entrate
+Currency:	SpendingWindow		Valuta:

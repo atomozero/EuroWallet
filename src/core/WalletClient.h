@@ -254,6 +254,9 @@ public:
 			// paytoUri, label, currencies}]}. Adding an account with the
 			// same payto URI updates it; replaceId replaces another one.
 			void				ListBankAccounts(ResultHandler handler);
+			// The whole history, refreshes included: what they cost
+			// counts in the statistics.
+			void				GetAllTransactions(ResultHandler handler);
 			void				AddBankAccount(const std::string& paytoUri,
 									const std::string& label,
 									const std::string& currency,
