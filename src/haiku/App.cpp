@@ -8,6 +8,7 @@
 #include "App.h"
 
 #include <stdlib.h>
+#include <string.h>
 
 #include <AboutWindow.h>
 #include <Alert.h>
@@ -24,6 +25,7 @@
 #include <time.h>
 
 #include "Amount.h"
+#include "BankAccountsWindow.h"
 #include "BankTransferWindow.h"
 #include "ConfirmWindow.h"
 #include "ConnectionView.h"
@@ -47,6 +49,7 @@
 #include "TosWindow.h"
 #include "WalletMessages.h"
 #include "WalletModels.h"
+#include "WithdrawAmountWindow.h"
 #include "WithdrawWindow.h"
 
 
@@ -324,7 +327,29 @@ App::MessageReceived(BMessage* message)
 			_SetStatus(B_TRANSLATE("Starting the transfer…"));
 			fClient.CreateDepositGroup(message->GetString("payto", ""),
 				message->GetString("amount", ""),
-				_Reply(kRequestCreateDeposit));
+				_Reply(kRequestCreateDeposit, message));
+			break;
+
+		case kMsgAskMaxAmount:
+			if (strcmp(message->GetString("kind", ""), "deposit") == 0) {
+				fClient.GetMaxDepositAmount(
+					message->GetString("currency", ""),
+					message->GetString("payto", ""),
+					_Reply(kRequestMaxAmount, message));
+			} else {
+				fClient.GetMaxPeerPushDebitAmount(
+					message->GetString("currency", ""),
+					_Reply(kRequestMaxAmount, message));
+			}
+			break;
+
+		case kMsgShowBankAccountsWindow:
+			_ShowBankAccountsWindow();
+			break;
+
+		case kMsgForgetBankAccount:
+			fClient.ForgetBankAccount(message->GetString("id", ""),
+				_Reply(kRequestForgetBankAccount));
 			break;
 
 		case kMsgFlowCancelled:
@@ -480,6 +505,11 @@ App::MessageReceived(BMessage* message)
 				_Reply(kRequestAcceptTos, &context));
 			break;
 		}
+
+		case kMsgWithdrawalAmount:
+			_SetStatus(B_TRANSLATE("Asking the exchange…"));
+			_CheckWithdrawalTos(*message);
+			break;
 
 		case kMsgConfirmWithdrawal:
 			_SetStatus(B_TRANSLATE("Starting the withdrawal…"));
@@ -925,6 +955,29 @@ App::_HandleResult(BMessage* message)
 					message);
 				_Refresh();
 				break;
+			case kRequestDepositAccounts:
+				// the accounts are a convenience: without them the user
+				// types the account
+				_SetStatus("");
+				_ShowDepositWindow(message, JsonValue());
+				break;
+			case kRequestMaxAmount:
+			{
+				BMessage answer(kMsgMaxAmount);
+				answer.AddString("error", B_TRANSLATE("The wallet service "
+					"could not calculate the amount."));
+				_AnswerWindow(message, answer);
+				break;
+			}
+			case kRequestAddBankAccount:
+				// the transfer itself has started
+				_SetStatus(B_TRANSLATE("Transfer started, but the account "
+					"could not be remembered."));
+				break;
+			case kRequestBankAccounts:
+			case kRequestForgetBankAccount:
+				_ShowError(B_TRANSLATE("Bank accounts"), message);
+				break;
 			default:
 				_ShowError(B_TRANSLATE("SkeiWallet"), message);
 				break;
@@ -1061,6 +1114,43 @@ App::_HandleResult(BMessage* message)
 		case kRequestCreateDeposit:
 			_SetStatus(B_TRANSLATE("Transfer started."));
 			_Refresh();
+			if (message->GetBool("remember", false)) {
+				fClient.AddBankAccount(message->GetString("payto", ""),
+					message->GetString("holder", ""),
+					message->GetString("currency", ""),
+					message->GetString("replaceId", ""),
+					_Reply(kRequestAddBankAccount));
+			}
+			break;
+		case kRequestDepositAccounts:
+			_SetStatus("");
+			_ShowDepositWindow(message, result);
+			break;
+		case kRequestMaxAmount:
+		{
+			std::string amount
+				= strcmp(message->GetString("kind", ""), "deposit") == 0
+					? MaxDepositAmount(result)
+					: result.Get("rawAmount").AsString();
+			BMessage answer(kMsgMaxAmount);
+			answer.AddString("amount", amount.c_str());
+			_AnswerWindow(message, answer);
+			break;
+		}
+		case kRequestAddBankAccount:
+			_RefreshBankAccounts();
+			break;
+		case kRequestBankAccounts:
+		{
+			if (!fBankAccountsWindow.IsValid())
+				break;
+			BMessage update(kMsgBankAccountsUpdated);
+			update.AddString("result", message->GetString("result", "{}"));
+			fBankAccountsWindow.SendMessage(&update);
+			break;
+		}
+		case kRequestForgetBankAccount:
+			_RefreshBankAccounts();
 			break;
 		case kRequestWithdrawalTos:
 			_HandleWithdrawalTos(message, result);
@@ -1309,46 +1399,55 @@ App::_HandlePayDetails(const BMessage* message, const JsonValue& transaction,
 void
 App::_HandlePrepareWithdrawal(const JsonValue& result)
 {
-	const JsonValue& info = result.Get("info");
-	std::string status = info.Get("status").AsString();
-	if (status == "confirmed" || status == "aborted") {
-		_ShowInfo(B_TRANSLATE("Withdrawal"), status == "confirmed"
+	BankWithdrawal withdrawal;
+	if (!ParseBankWithdrawal(result, withdrawal)) {
+		_ShowInfo(B_TRANSLATE("Withdrawal"),
+			B_TRANSLATE("The details of this withdrawal could not be "
+				"loaded."));
+		return;
+	}
+	if (withdrawal.status == "confirmed" || withdrawal.status == "aborted") {
+		_ShowInfo(B_TRANSLATE("Withdrawal"), withdrawal.status == "confirmed"
 			? B_TRANSLATE("This withdrawal has already been confirmed.")
 			: B_TRANSLATE("The bank has cancelled this withdrawal."));
 		return;
 	}
 
-	std::string transactionId = result.Get("transactionId").AsString();
-	std::string exchange = info.Get("defaultExchangeBaseUrl").AsString();
-	if (exchange.empty()) {
-		exchange = info.Get("possibleExchanges").At(0).Get("exchangeBaseUrl")
-			.AsString();
-	}
-	std::string amount = info.Get("amount").AsString();
-
-	if (exchange.empty()) {
+	const char* transactionId = withdrawal.transactionId.c_str();
+	if (withdrawal.exchange.empty()) {
 		_ShowInfo(B_TRANSLATE("Withdrawal"),
 			B_TRANSLATE("The bank did not name an exchange for this "
 				"withdrawal, so it cannot be completed."));
-		_CancelTransaction(transactionId.c_str());
+		_CancelTransaction(transactionId);
 		return;
 	}
-	if (amount.empty()) {
-		// TODO: ask for the amount when the bank leaves it editable
+	if (withdrawal.askAmount) {
+		_SetStatus("");
+		(new WithdrawAmountWindow(BMessenger(this), withdrawal))->Show();
+		return;
+	}
+	if (withdrawal.amount.empty()) {
 		_ShowInfo(B_TRANSLATE("Withdrawal"),
 			B_TRANSLATE("Choose the amount on your bank's website first, then "
 				"open the link again."));
-		_CancelTransaction(transactionId.c_str());
+		_CancelTransaction(transactionId);
 		return;
 	}
 
 	BMessage context;
-	context.AddString("transactionId", transactionId.c_str());
-	context.AddString("exchange", exchange.c_str());
-	context.AddString("amount", amount.c_str());
-	context.AddString("wireFee", info.Get("wireFee").AsString().c_str());
+	context.AddString("transactionId", transactionId);
+	context.AddString("exchange", withdrawal.exchange.c_str());
+	context.AddString("amount", withdrawal.amount.c_str());
+	context.AddString("wireFee", withdrawal.wireFee.c_str());
+	_CheckWithdrawalTos(context);
+}
 
-	fClient.GetExchangeTos(exchange, _PreferredLanguage().String(),
+
+void
+App::_CheckWithdrawalTos(const BMessage& context)
+{
+	fClient.GetExchangeTos(context.GetString("exchange", ""),
+		_PreferredLanguage().String(),
 		_Reply(kRequestWithdrawalTos, &context));
 }
 
@@ -1392,6 +1491,7 @@ App::_HandleWithdrawalTos(BMessage* message, const JsonValue& result)
 void
 App::_AskConfirmWithdrawal(const BMessage* context)
 {
+	_SetStatus("");
 	std::string amount = context->GetString("amount", "");
 	BString exchange = HostOf(context->GetString("exchange", ""));
 
@@ -2218,7 +2318,78 @@ App::_HandleWireTypes(const BMessage* context, const JsonValue& result)
 				"bank account."));
 		return;
 	}
-	(new DepositWindow(BMessenger(this), *balance, bankHosts))->Show();
+
+	// then the accounts the wallet remembers
+	BMessage next;
+	next.AddString("currency", currency.c_str());
+	for (size_t i = 0; i < bankHosts.size(); i++)
+		next.AddString("bankHost", bankHosts[i].c_str());
+	fClient.ListBankAccounts(_Reply(kRequestDepositAccounts, &next));
+}
+
+
+void
+App::_ShowDepositWindow(const BMessage* context, const JsonValue& result)
+{
+	std::string currency = context->GetString("currency", "");
+	const Balance* balance = NULL;
+	for (size_t i = 0; i < fBalances.size(); i++) {
+		if (fBalances[i].currency == currency
+			&& !fBalances[i].available.IsZero()) {
+			balance = &fBalances[i];
+			break;
+		}
+	}
+	if (balance == NULL)
+		return;
+
+	std::vector<std::string> bankHosts;
+	const char* host;
+	for (int32 i = 0; context->FindString("bankHost", i, &host) == B_OK; i++)
+		bankHosts.push_back(host);
+
+	std::vector<BankAccount> accounts;
+	ParseBankAccounts(result, accounts);
+	(new DepositWindow(BMessenger(this), *balance, bankHosts,
+		DepositAccounts(accounts, currency, bankHosts)))->Show();
+}
+
+
+// #pragma mark - bank accounts
+
+
+// to the window that asked, in "window": it may have closed meanwhile
+void
+App::_AnswerWindow(const BMessage* context, BMessage& answer)
+{
+	BMessenger window;
+	if (context->FindMessenger("window", &window) == B_OK)
+		window.SendMessage(&answer);
+}
+
+
+void
+App::_ShowBankAccountsWindow()
+{
+	if (fBankAccountsWindow.IsValid()) {
+		BMessage activate(B_SET_PROPERTY);
+		activate.AddSpecifier("Active");
+		activate.AddBool("data", true);
+		fBankAccountsWindow.SendMessage(&activate);
+		return;
+	}
+	BankAccountsWindow* window = new BankAccountsWindow(BMessenger(this));
+	fBankAccountsWindow = BMessenger(window);
+	window->Show();
+	_RefreshBankAccounts();
+}
+
+
+void
+App::_RefreshBankAccounts()
+{
+	if (fReady && fBankAccountsWindow.IsValid())
+		fClient.ListBankAccounts(_Reply(kRequestBankAccounts));
 }
 
 

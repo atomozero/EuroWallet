@@ -32,6 +32,9 @@ enum {
 	kMsgPayTemplate				= 'ptpl',
 		// "uri", "amount", "summary": from PayTemplateWindow; empty
 		// strings for what the merchant fixed
+	kMsgWithdrawalAmount		= 'wdam',
+		// "transactionId", "exchange", "amount", "wireFee": from
+		// WithdrawAmountWindow
 	kMsgConfirmWithdrawal		= 'cwdr',
 	kMsgAcceptTos				= 'atos',
 	kMsgConfirmPeerPushCredit	= 'cppc',
@@ -59,8 +62,19 @@ enum {
 		// "transactionId": pay what someone asked for
 	kMsgShowDepositWindow		= 'depw',
 	kMsgDepositMoney			= 'depm',
-		// "payto", "amount", "holder" string: from DepositWindow
+		// "payto", "amount", "holder", "currency" string: from
+		// DepositWindow; "remember" bool, "replaceId" string: remember the
+		// account once the transfer has started
 	kMsgConfirmDeposit			= 'cdep',
+	kMsgAskMaxAmount			= 'amax',
+		// "kind" ("deposit" or "send"), "currency", "payto" (deposit,
+		// may be empty), "window" messenger: the most that can go; the
+		// answer is kMsgMaxAmount to that window
+	kMsgMaxAmount				= 'mxam',
+		// "amount" (wire form) or "error" string
+	kMsgShowBankAccountsWindow	= 'sbaw',
+	kMsgForgetBankAccount		= 'fgba',
+		// "id"
 	kMsgShowExchangesWindow		= 'exsw',
 	kMsgAddExchange				= 'exad',
 		// "exchange": base URL typed by the user
@@ -103,8 +117,11 @@ enum {
 		// "state" int32 (connection_state), "text" string; optional
 		// "noticeTitle", "noticeText", "noticeHint": what the window shows
 		// in place of the history while not connected
-	kMsgExchangesUpdated		= 'exup'
+	kMsgExchangesUpdated		= 'exup',
 		// "result" string: listExchanges JSON result (to ExchangesWindow)
+	kMsgBankAccountsUpdated		= 'baup'
+		// "result" string: listBankAccounts JSON result (to
+		// BankAccountsWindow)
 };
 
 
@@ -152,7 +169,12 @@ enum wallet_request {
 	kRequestAcceptManual,
 	kRequestBankTransfer,
 	kRequestCheckTemplate,
-	kRequestWithdrawExchange
+	kRequestWithdrawExchange,
+	kRequestDepositAccounts,
+	kRequestMaxAmount,
+	kRequestAddBankAccount,
+	kRequestBankAccounts,
+	kRequestForgetBankAccount
 };
 
 

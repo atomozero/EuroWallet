@@ -1,4 +1,4 @@
-1	Italian	application/x-vnd.SkeiWallet	216597473
+1	Italian	application/x-vnd.SkeiWallet	3728560083
 Show link…	TransactionWindow		Mostra link…
 IBAN:	DepositWindow		IBAN:
 Link:	ShareLinkWindow		Link:
@@ -130,7 +130,6 @@ Refund	Formatting		Rimborso
 Type	MainWindow		Tipo
 Cancel	App		Annulla
 Enter the name of the account holder, as the bank knows it.	DepositWindow		Inserisci il nome dell'intestatario del conto, come lo conosce la banca.
-Enter the amount to transfer, for example 12,50.	DepositWindow		Inserisci l'importo da trasferire, per esempio 12,50.
 Next you get a link to pass on to the recipient.	App		Subito dopo ricevi un link da mandare al destinatario.
 Request %amount%	App		Richiedi %amount%
 No funds	MainWindow		Nessun fondo
@@ -251,7 +250,6 @@ The wallet service could not restore the backup. This wallet was not changed.	Ap
 The account receives:	App		Arrivano sul conto:
 Refresh	MainWindow		Aggiorna
 Cancelling the transaction…	App		Annullamento della transazione…
-Enter the amount to ask for, for example 12,50.	SendWindow		Inserisci l'importo da richiedere, per esempio 12,50.
 Checking the transfer…	App		Verifica del trasferimento…
 This is the first time you use the exchange %exchange%. Please read and accept its terms of service to continue the withdrawal.	App		È la prima volta che usi l'exchange %exchange%. Leggi e accetta le sue condizioni di servizio per continuare il prelievo.
 Cancel	DepositWindow		Annulla
@@ -312,7 +310,6 @@ Amount	MainWindow		Importo
 Price:	App		Prezzo:
 Received:	TransactionWindow		Ricevuto:
 Can be paid until:	TransactionWindow		Pagabile fino al:
-Enter the amount to send, for example 12,50.	SendWindow		Inserisci l'importo da inviare, per esempio 12,50.
 Money sent	Formatting		Denaro inviato
 Cancel transaction	TransactionWindow		Annulla transazione
 Withdraw by bank transfer	App		Preleva con un bonifico
@@ -372,3 +369,37 @@ Order:	PayTemplateWindow		Ordine:
 Payment	PayTemplateWindow		Pagamento
 The merchant	PayTemplateWindow		L'esercente
 The exchange named in this link could not be reached. Try again later, or ask for a new link.	App		Non è stato possibile contattare l'exchange indicato in questo link. Riprova più tardi, oppure chiedi un nuovo link.
+Withdrawal	WithdrawAmountWindow		Prelievo
+Withdraw from your bank	WithdrawAmountWindow		Prelievo dalla tua banca
+Exchange:	WithdrawAmountWindow		Exchange:
+Amount:	WithdrawAmountWindow		Importo:
+From %min% to %max%	WithdrawAmountWindow		Da %min% a %max%
+At most %max%	WithdrawAmountWindow		Al massimo %max%
+At least %min%	WithdrawAmountWindow		Almeno %min%
+Continue…	WithdrawAmountWindow		Continua…
+Cancel	WithdrawAmountWindow		Annulla
+Enter the amount to withdraw, for example 20.	WithdrawAmountWindow		Inserisci l'importo da prelevare, per esempio 20.
+Your bank asks for at least %min%.	WithdrawAmountWindow		La tua banca chiede almeno %min%.
+Your bank allows at most %max%.	WithdrawAmountWindow		La tua banca consente al massimo %max%.
+The details of this withdrawal could not be loaded.	App		Non è stato possibile caricare i dettagli di questo prelievo.
+Your bank lets you choose how much to withdraw into this wallet. Next you check the details and confirm the withdrawal.	WithdrawAmountWindow		La tua banca ti lascia scegliere quanto prelevare in questo portafoglio. Poi controllerai i dettagli e confermerai il prelievo.
+Enter the amount to transfer, for example %example%.	DepositWindow		Inserisci l'importo da trasferire, per esempio %example%.
+Enter the amount to ask for, for example %example%.	SendWindow		Inserisci l'importo da richiedere, per esempio %example%.
+Enter the amount to send, for example %example%.	SendWindow		Inserisci l'importo da inviare, per esempio %example%.
+Bank accounts	App		Conti bancari
+The wallet service could not calculate the amount.	App		Il servizio del portafoglio non è riuscito a calcolare l'importo.
+Transfer started, but the account could not be remembered.	App		Trasferimento avviato, ma non è stato possibile ricordare il conto.
+Bank accounts	BankAccountsWindow		Conti bancari
+Close	BankAccountsWindow		Chiudi
+Forget	BankAccountsWindow		Dimentica
+No bank account is remembered yet.	BankAccountsWindow		Non è ancora stato ricordato nessun conto bancario.
+SkeiWallet offers these accounts when you transfer money to a bank account. The accounts you withdraw from are remembered too. Forgetting an account does not change any transfer.	BankAccountsWindow		SkeiWallet propone questi conti quando trasferisci denaro a un conto bancario. Vengono ricordati anche i conti da cui prelevi. Dimenticare un conto non cambia nessun trasferimento.
+All	DepositWindow		Tutto
+Another account…	DepositWindow		Un altro conto…
+Enter the account first: the fees depend on it.	DepositWindow		Inserisci prima il conto: le commissioni dipendono da questo.
+No money can be transferred right now.	DepositWindow		Al momento non si può trasferire denaro.
+Remember this account for the next transfers	DepositWindow		Ricorda questo conto per i prossimi trasferimenti
+Transfer to:	DepositWindow		Trasferisci a:
+Bank accounts…	MainWindow		Conti bancari…
+All	SendWindow		Tutto
+No money can be sent right now.	SendWindow		Al momento non si può inviare denaro.

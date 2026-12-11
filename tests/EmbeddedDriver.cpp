@@ -13,8 +13,10 @@
 // WalletModels: "transactions" and "balances". "preparePay" goes through
 // WalletClient::PreparePayForUri(), and "payOffer" answers with what the
 // payment dialog shows (ParsePaymentOffer). "templateOffer",
-// "prepareTemplatePay" and "prepareWithdrawExchange" go through WalletClient
-// as the app does.
+// "prepareTemplatePay", "prepareWithdrawExchange", "bankWithdrawal",
+// "depositAccounts", "rememberAccount", "forgetAccount", "maxDeposit",
+// "maxSend" and "checkSend" go through WalletClient and WalletModels as the
+// app does.
 //
 // Needs libtalerwalletcore (quickjs-tart, AGPL-3.0-or-later), which is not
 // part of this repository: "make demotest QTART=<quickjs-tart tree>".
@@ -206,6 +208,26 @@ TemplateOfferAsShown(const JsonValue& result)
 }
 
 
+static JsonValue
+BankWithdrawalAsShown(const JsonValue& result)
+{
+	JsonValue row = JsonValue::MakeObject();
+	BankWithdrawal withdrawal;
+	if (!ParseBankWithdrawal(result, withdrawal))
+		return row;
+	row.Set("transactionId", String(withdrawal.transactionId));
+	row.Set("status", String(withdrawal.status));
+	row.Set("exchange", String(withdrawal.exchange));
+	row.Set("amount", String(withdrawal.amount));
+	row.Set("askAmount", JsonValue::MakeBool(withdrawal.askAmount));
+	row.Set("currency", String(withdrawal.currency));
+	row.Set("minAmount", String(withdrawal.minAmount));
+	row.Set("maxAmount", String(withdrawal.maxAmount));
+	row.Set("wireFee", String(withdrawal.wireFee));
+	return row;
+}
+
+
 int
 main(int argc, char** argv)
 {
@@ -258,6 +280,69 @@ main(int argc, char** argv)
 			result = waiter.Wait();
 			PrintAnswer(result.ok, result.ok
 				? TemplateOfferAsShown(result.result) : result.error);
+		} else if (operation == "bankWithdrawal") {
+			client.PrepareBankIntegratedWithdrawal(
+				arguments.Get("talerWithdrawUri").AsString(),
+				waiter.Handler());
+			result = waiter.Wait();
+			PrintAnswer(result.ok, result.ok
+				? BankWithdrawalAsShown(result.result) : result.error);
+		} else if (operation == "depositAccounts") {
+			// the accounts the transfer window offers
+			client.ListBankAccounts(waiter.Handler());
+			result = waiter.Wait();
+			if (!result.ok) {
+				PrintAnswer(false, result.error);
+				continue;
+			}
+			std::vector<std::string> hosts;
+			const JsonValue& list = arguments.Get("bankHosts");
+			for (size_t i = 0; i < list.Size(); i++)
+				hosts.push_back(list.At(i).AsString());
+			std::vector<BankAccount> all;
+			ParseBankAccounts(result.result, all);
+			std::vector<BankAccount> usable = DepositAccounts(all,
+				arguments.Get("currency").AsString(), hosts);
+			JsonValue rows = JsonValue::MakeArray();
+			for (size_t i = 0; i < usable.size(); i++) {
+				JsonValue row = JsonValue::MakeObject();
+				row.Set("id", String(usable[i].id));
+				row.Set("paytoUri", String(usable[i].paytoUri));
+				row.Set("label", String(usable[i].label));
+				row.Set("holder", String(usable[i].holder));
+				rows.Append(row);
+			}
+			PrintAnswer(true, rows);
+		} else if (operation == "rememberAccount") {
+			client.AddBankAccount(arguments.Get("paytoUri").AsString(),
+				arguments.Get("label").AsString(),
+				arguments.Get("currency").AsString(),
+				arguments.Get("replaceId").AsString(), waiter.Handler());
+			result = waiter.Wait();
+			PrintAnswer(result.ok, result.ok ? result.result : result.error);
+		} else if (operation == "forgetAccount") {
+			client.ForgetBankAccount(arguments.Get("id").AsString(),
+				waiter.Handler());
+			result = waiter.Wait();
+			PrintAnswer(result.ok, result.ok ? result.result : result.error);
+		} else if (operation == "maxDeposit") {
+			client.GetMaxDepositAmount(arguments.Get("currency").AsString(),
+				arguments.Get("paytoUri").AsString(), waiter.Handler());
+			result = waiter.Wait();
+			JsonValue row = JsonValue::MakeObject();
+			if (result.ok)
+				row.Set("amount", String(MaxDepositAmount(result.result)));
+			PrintAnswer(result.ok, result.ok ? row : result.error);
+		} else if (operation == "maxSend") {
+			client.GetMaxPeerPushDebitAmount(
+				arguments.Get("currency").AsString(), waiter.Handler());
+			result = waiter.Wait();
+			PrintAnswer(result.ok, result.ok ? result.result : result.error);
+		} else if (operation == "checkSend") {
+			client.CheckPeerPushDebit(arguments.Get("amount").AsString(),
+				waiter.Handler());
+			result = waiter.Wait();
+			PrintAnswer(result.ok, result.ok ? result.result : result.error);
 		} else if (operation == "prepareTemplatePay") {
 			client.PreparePayForTemplate(
 				arguments.Get("talerPayTemplateUri").AsString(),

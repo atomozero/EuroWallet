@@ -28,12 +28,15 @@ BString FormatAmountString(const std::string& text);
 BString FormatAmountField(const JsonValue& value);
 // Reads an amount typed by the user in the locale's notation ("1.234,50"
 // in Italian); false unless it is a positive number with at most eight
-// decimals.
+// decimals and its grouping separators, if any, sit between groups of
+// three digits.
 bool ParseAmountInput(const char* text, const std::string& currency,
 	Amount& _amount);
 // The number of an AmountString as the user would type it ("1,5" in
 // Italian), to fill in an amount field; empty if invalid.
 BString AmountInputText(const std::string& amount);
+// "12.50" or "12,50": an amount as the user types it, for error messages.
+BString AmountInputExample();
 
 BString FormatDateTime(time_t time);
 

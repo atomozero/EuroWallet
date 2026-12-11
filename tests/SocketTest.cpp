@@ -191,6 +191,14 @@ main(int argc, char** argv)
 		"KUDOS:1", signal);
 	success &= CallKnown("getWithdrawalDetailsForAmount", waiter);
 
+	// remembered bank accounts and the most that can go
+	client.ListBankAccounts(signal);
+	success &= Call("listBankAccounts", waiter, true);
+	client.GetMaxDepositAmount("KUDOS", "", signal);
+	success &= CallKnown("getMaxDepositAmount", waiter);
+	client.GetMaxPeerPushDebitAmount("KUDOS", signal);
+	success &= CallKnown("getMaxPeerPushDebitAmount", waiter);
+
 	client.Disconnect();
 	printf("%d notifications\n", static_cast<int>(notifications));
 	printf(success ? "PASS\n" : "FAILED\n");

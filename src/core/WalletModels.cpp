@@ -7,6 +7,8 @@
 
 #include "WalletModels.h"
 
+#include <algorithm>
+
 #include "Payto.h"
 
 
@@ -371,6 +373,125 @@ ParseTemplateOffer(const JsonValue& result, TemplateOffer& _offer)
 
 	_offer = offer;
 	return true;
+}
+
+
+BankWithdrawal::BankWithdrawal()
+	:
+	askAmount(false)
+{
+}
+
+
+bool
+ParseBankWithdrawal(const JsonValue& result, BankWithdrawal& _withdrawal)
+{
+	const JsonValue& info = result.Get("info");
+	if (!info.IsObject() || result.Get("transactionId").AsString().empty())
+		return false;
+
+	BankWithdrawal withdrawal;
+	withdrawal.transactionId = result.Get("transactionId").AsString();
+	withdrawal.status = info.Get("status").AsString();
+	withdrawal.exchange = info.Get("defaultExchangeBaseUrl").AsString();
+	if (withdrawal.exchange.empty()) {
+		withdrawal.exchange = info.Get("possibleExchanges").At(0)
+			.Get("exchangeBaseUrl").AsString();
+	}
+	withdrawal.amount = info.Get("amount").AsString();
+	withdrawal.askAmount = info.Get("editableAmount").AsBool();
+	withdrawal.currency = info.Get("currency").AsString();
+	if (withdrawal.currency.empty())
+		withdrawal.currency = CurrencyOf(withdrawal.amount);
+	withdrawal.minAmount = info.Get("minAmount").AsString();
+	// libeufin-bank names a minimum of 0
+	Amount minimum;
+	if (Amount::Parse(withdrawal.minAmount, minimum) && minimum.IsZero())
+		withdrawal.minAmount.clear();
+	withdrawal.maxAmount = info.Get("maxAmount").AsString();
+	withdrawal.wireFee = info.Get("wireFee").AsString();
+
+	_withdrawal = withdrawal;
+	return true;
+}
+
+
+bool
+ParseBankAccounts(const JsonValue& result, std::vector<BankAccount>& _accounts)
+{
+	const JsonValue& list = result.Get("accounts");
+	if (!list.IsArray())
+		return false;
+
+	std::vector<BankAccount> accounts;
+	for (size_t i = 0; i < list.Size(); i++) {
+		const JsonValue& entry = list.At(i);
+		BankAccount account;
+		account.id = entry.Get("bankAccountId").AsString();
+		account.paytoUri = entry.Get("paytoUri").AsString();
+		if (account.id.empty() || account.paytoUri.empty())
+			continue;
+		account.label = entry.Get("label").AsString();
+		account.holder = PaytoParameter(account.paytoUri, "receiver-name");
+		const JsonValue& currencies = entry.Get("currencies");
+		for (size_t j = 0; j < currencies.Size(); j++)
+			account.currencies.push_back(currencies.At(j).AsString());
+		accounts.push_back(account);
+	}
+	_accounts = accounts;
+	return true;
+}
+
+
+std::vector<BankAccount>
+DepositAccounts(const std::vector<BankAccount>& accounts,
+	const std::string& currency, const std::vector<std::string>& bankHosts)
+{
+	std::vector<BankAccount> usable;
+	std::vector<std::string> keys;
+	for (size_t i = 0; i < accounts.size(); i++) {
+		const BankAccount& account = accounts[i];
+		if (!account.currencies.empty()
+			&& std::find(account.currencies.begin(), account.currencies.end(),
+				currency) == account.currencies.end()) {
+			continue;
+		}
+		std::string key = PaytoAccountKey(account.paytoUri);
+		if (bankHosts.empty()) {
+			if (key.compare(0, 5, "iban:") != 0)
+				continue;
+		} else {
+			std::string host = PaytoTalerBankHost(account.paytoUri);
+			if (host.empty() || std::find(bankHosts.begin(), bankHosts.end(),
+					host) == bankHosts.end()) {
+				continue;
+			}
+		}
+
+		std::vector<std::string>::iterator known
+			= std::find(keys.begin(), keys.end(), key);
+		if (known == keys.end()) {
+			keys.push_back(key);
+			usable.push_back(account);
+		} else if (usable[known - keys.begin()].label.empty()
+			&& !account.label.empty()) {
+			usable[known - keys.begin()] = account;
+		}
+	}
+	return usable;
+}
+
+
+std::string
+MaxDepositAmount(const JsonValue& result)
+{
+	// wallet-core 1.6: what can be transferred now; before, the amount
+	// left after the deposit fees (read from its sources, not run)
+	std::string amount = result.Get("material").Get("instructedAmount")
+		.AsString();
+	if (amount.empty())
+		amount = result.Get("rawAmount").AsString();
+	return amount;
 }
 
 

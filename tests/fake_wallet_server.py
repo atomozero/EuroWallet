@@ -10,8 +10,9 @@ emits notifications. It does NOT implement Taler: it exercises the client's
 protocol handling and gives the user interface varied data (pending,
 failed and long rows) and canned answers for the pay, withdraw (with terms
 of service) and peer-to-peer flows. A taler://pay-template link whose
-template id starts with "open" leaves amount and summary to the buyer. Serves any number of clients until
-killed.
+template id starts with "open" leaves amount and summary to the buyer, and
+so does a taler://withdraw link whose id starts with "open" with the
+amount. Serves any number of clients until killed.
 
 Usage: fake_wallet_server.py SOCKET_PATH
 """
@@ -163,6 +164,22 @@ CLAIM_POLLS = [0]
 PAY_V2 = [False]
 PURSE_POLLS = [0]
 SENT = {}
+# as wallet-core keeps them: the account withdrawn from without a label, one
+# the user remembered, and one at a demo bank the deposit cannot go to
+BANK_ACCOUNTS = [
+    {"bankAccountId": "acct:1", "currencies": ["KUDOS"],
+     "kycCompleted": False,
+     "paytoUri": "payto://iban/DE02120300000000202051"
+                 "?receiver-name=Anna%20Bianchi"},
+    {"bankAccountId": "acct:2", "currencies": ["KUDOS"],
+     "kycCompleted": False, "label": "Conto di casa",
+     "paytoUri": "payto://iban/IT60X0542811101000000123456"
+                 "?receiver-name=Anna+Bianchi"},
+    {"bankAccountId": "acct:3", "currencies": ["KUDOS"],
+     "kycCompleted": False,
+     "paytoUri": "payto://x-taler-bank/bank.demo.taler.net/anna"
+                 "?receiver-name=Anna+Bianchi"},
+]
 
 # hard-wrapped Markdown, as the demo exchange serves even for text/plain
 TERMS = """# Terms of Service
@@ -281,6 +298,13 @@ def answer(conn, req):
             "amount": "KUDOS:100", "editableAmount": False,
             "wireFee": "KUDOS:0", "defaultExchangeBaseUrl": EXCHANGE,
             "editableExchange": False, "possibleExchanges": []}}
+        # a withdrawal whose id starts with "open" leaves the amount to
+        # the wallet
+        if "/open" in args.get("talerWithdrawUri", ""):
+            info = result["info"]
+            del info["amount"]
+            info["editableAmount"] = True
+            info["maxAmount"] = "KUDOS:500"
     elif op == "getExchangeTos":
         entry = EXCHANGES.get(args.get("exchangeBaseUrl"), {})
         result = {"tosStatus": entry.get("tosStatus", "proposed"),
@@ -393,6 +417,36 @@ def answer(conn, req):
                   "effectiveDepositAmount": "KUDOS:%g" % (value - 0.1),
                   "fees": {"coin": "KUDOS:0.03", "wire": "KUDOS:0.1",
                            "refresh": "KUDOS:0"}}
+    elif op == "getMaxDepositAmount":
+        best = {"instructedAmount": "KUDOS:142.12",
+                "effectiveAmount": "KUDOS:142.25",
+                "rawAmount": "KUDOS:142.02",
+                "fees": {"coin": "KUDOS:0.13", "wire": "KUDOS:0.1",
+                         "refresh": "KUDOS:0"}}
+        result = {"material": best, "available": best,
+                  "exchangeDiagnostics": {}}
+    elif op == "getMaxPeerPushDebitAmount":
+        result = {"rawAmount": "KUDOS:142.23",
+                  "effectiveAmount": "KUDOS:142.25",
+                  "exchangeBaseUrl": EXCHANGE}
+    elif op == "listBankAccounts":
+        result = {"accounts": BANK_ACCOUNTS}
+    elif op == "addBankAccount":
+        same = [a for a in BANK_ACCOUNTS
+                if a["paytoUri"] == args["paytoUri"]
+                or a["bankAccountId"] == args.get("replaceBankAccountId")]
+        account = same[0] if same else {
+            "bankAccountId": "acct:%d" % (len(BANK_ACCOUNTS) + 10),
+            "kycCompleted": False}
+        account.update({"paytoUri": args["paytoUri"], "label": args["label"],
+                        "currencies": args.get("currencies") or []})
+        if not same:
+            BANK_ACCOUNTS.append(account)
+        result = {"bankAccountId": account["bankAccountId"]}
+    elif op == "forgetBankAccount":
+        BANK_ACCOUNTS[:] = [a for a in BANK_ACCOUNTS
+                            if a["bankAccountId"] != args["bankAccountId"]]
+        result = {}
     elif op == "createDepositGroup":
         result = {"transactionId": "txn:deposit:NEW", "depositGroupId": "D",
                   "txState": {"major": "pending", "minor": "deposit"}}

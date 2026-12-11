@@ -85,36 +85,16 @@ ParseAmountInput(const char* text, const std::string& currency,
 	BNumberFormat numberFormat;
 	BString decimalSeparator = numberFormat.GetSeparator(B_DECIMAL_SEPARATOR);
 	BString groupSeparator = numberFormat.GetSeparator(B_GROUPING_SEPARATOR);
-	if (decimalSeparator.IsEmpty())
-		decimalSeparator = ".";
-
-	BString number(text);
-	number.Trim();
-	if (!groupSeparator.IsEmpty() && groupSeparator != decimalSeparator)
-		number.ReplaceAll(groupSeparator.String(), "");
-	number.ReplaceAll(" ", "");
-	number.ReplaceAll(decimalSeparator.String(), ".");
-
-	int32 points = 0;
-	int32 decimals = 0;
-	for (int32 i = 0; i < number.Length(); i++) {
-		char c = number[i];
-		if (c == '.')
-			points++;
-		else if (c < '0' || c > '9')
-			return false;
-		else if (points > 0)
-			decimals++;
-	}
-	if (number.IsEmpty() || number == "." || points > 1 || decimals > 8)
+	// "12,5" in English or "1.5" in Italian is refused rather than read
+	// as 125 or 15
+	std::string number;
+	if (!NormalizeAmountInput(text, decimalSeparator.String(),
+			groupSeparator.String(), number)) {
 		return false;
-	if (number[0] == '.')
-		number.Prepend("0");
-	if (number[number.Length() - 1] == '.')
-		number.Truncate(number.Length() - 1);
+	}
 
 	Amount amount;
-	if (!Amount::Parse(currency + ":" + number.String(), amount)
+	if (!Amount::Parse(currency + ":" + number, amount)
 		|| amount.IsZero())
 		return false;
 	_amount = amount;
@@ -134,6 +114,19 @@ AmountInputText(const std::string& amount)
 	BString text(parsed.FormatNumber(0).c_str());
 	if (!decimalSeparator.IsEmpty())
 		text.ReplaceAll(".", decimalSeparator.String());
+	return text;
+}
+
+
+BString
+AmountInputExample()
+{
+	BNumberFormat numberFormat;
+	BString decimalSeparator = numberFormat.GetSeparator(B_DECIMAL_SEPARATOR);
+	if (decimalSeparator.IsEmpty())
+		decimalSeparator = ".";
+	BString text("12");
+	text << decimalSeparator << "50";
 	return text;
 }
 

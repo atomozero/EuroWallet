@@ -150,9 +150,19 @@ Prima `initWallet`, poi:
 - `taler://withdraw-exchange`: `prepareWithdrawExchange` → prelievo per
   bonifico (`getWithdrawalDetailsForAmount` → `acceptManualWithdrawal`)
   dall'exchange e con l'importo del link;
-- prelievo: `prepareBankIntegratedWithdrawal` → `getExchangeTos` /
-  `setExchangeTosAccepted` → `confirmWithdrawal`;
+- prelievo: `prepareBankIntegratedWithdrawal` → (se la banca lascia
+  l'importo al wallet, `editableAmount`: lo chiede `WithdrawAmountWindow`,
+  entro `minAmount`/`maxAmount`) → `getExchangeTos` /
+  `setExchangeTosAccepted` → `confirmWithdrawal` con l'importo scelto;
 - P2P: `preparePeerPushCredit` → `confirmPeerPushCredit`;
+- trasferimento al conto: `getDepositWireTypes` → `listBankAccounts`
+  (senza valuta: con la valuta wallet-core scarta i conti di valuta
+  ignota; filtro e doppioni in `DepositAccounts`) → `checkDeposit` →
+  `createDepositGroup` → `addBankAccount` se l'utente lo chiede.
+  Wallet-core ricorda da solo i conti da cui si è prelevato (senza
+  etichetta), non quelli di destinazione. "Tutto": `getMaxDepositAmount`
+  (1.6: `material.instructedAmount`; 1.2: `rawAmount`, letto dai
+  sorgenti) e `getMaxPeerPushDebitAmount` (`rawAmount`);
 - `startRefundQueryForUri`, `addExchange`.
 
 Le varianti deprecate (`preparePayForUri`, `acceptBankIntegratedWithdrawal`,
@@ -189,7 +199,9 @@ commit a821326 del 03/12/2026).
    reale.
 2. Leggere la pagina delle notifiche di wallet-core: oggi ogni notifica
    provoca solo un refresh.
-3. Prelievo con importo modificabile e scelta dell'exchange.
+3. ~~Prelievo con importo modificabile~~ Fatto (provato con `make
+   demotest`). Resta la scelta dell'exchange quando la banca la lascia
+   aperta (`editableExchange`): oggi si usa quello proposto.
 4. ~~Pagamento con `getChoicesForPayment` per mostrare in anticipo un
    saldo insufficiente.~~ Fatto. Restano gli ordini con più scelte
    (contratti v1), oggi rifiutati.

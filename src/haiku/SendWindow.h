@@ -15,6 +15,7 @@
 #include "WalletModels.h"
 
 
+class BButton;
 class BMenuField;
 class BStringView;
 class BTextControl;
@@ -29,7 +30,8 @@ enum send_window_mode {
 // Asks how much to send, or to ask for, and why. On Continue it sends
 // kMsgSendMoney or kMsgRequestMoney with "amount" (wire form), "summary"
 // and "days" (validity) to the target; wallet-core then quotes the fees
-// before anything is reserved.
+// before anything is reserved. "All" asks the target for the most that
+// can be sent (kMsgAskMaxAmount).
 class SendWindow : public BWindow {
 public:
 								SendWindow(const BMessenger& target,
@@ -48,6 +50,7 @@ private:
 			send_window_mode	fMode;
 			std::vector<Balance> fBalances;
 			BTextControl*		fAmountControl;
+			BButton*			fAllButton;
 			BMenuField*			fCurrencyField;
 			BStringView*		fAvailableView;
 			BTextControl*		fSummaryControl;

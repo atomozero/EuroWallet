@@ -152,6 +152,45 @@ struct TemplateOffer {
 };
 
 
+// A withdrawal started at the bank (taler://withdraw), from
+// prepareBankIntegratedWithdrawal.
+struct BankWithdrawal {
+								BankWithdrawal();
+
+			std::string			transactionId;
+			std::string			status;
+				// "pending", "selected", "confirmed", "aborted"
+			std::string			exchange;
+				// proposed by the bank, else the first possible one
+			std::string			amount;
+				// AmountString; the bank's suggestion if askAmount, may be
+				// empty
+			bool				askAmount;
+				// the bank leaves the amount to the wallet
+			std::string			currency;
+			std::string			minAmount;
+			std::string			maxAmount;
+				// AmountStrings, empty if the bank sets no limit (or a
+				// minimum of 0)
+			std::string			wireFee;
+};
+
+
+// A bank account the wallet remembers (listBankAccounts).
+struct BankAccount {
+			std::string			id;
+			std::string			paytoUri;
+				// to be used as it is: identity checks are tied to it
+			std::string			label;
+				// may be empty: wallet-core adds the accounts the user
+				// withdrew from without one
+			std::string			holder;
+				// receiver-name of the payto URI, may be empty
+			std::vector<std::string> currencies;
+				// empty if unknown
+};
+
+
 bool ParseBalances(const JsonValue& result, std::vector<Balance>& _balances);
 bool ParseTransactions(const JsonValue& result,
 	std::vector<TransactionSummary>& _transactions);
@@ -162,6 +201,18 @@ bool ParsePaymentOffer(const JsonValue& transaction,
 	PaymentOffer& _offer);
 	// choices: the result of getChoicesForPayment, or null
 bool ParseTemplateOffer(const JsonValue& result, TemplateOffer& _offer);
+bool ParseBankWithdrawal(const JsonValue& result, BankWithdrawal& _withdrawal);
+bool ParseBankAccounts(const JsonValue& result,
+	std::vector<BankAccount>& _accounts);
+// The accounts a transfer of this currency can go to: IBANs, or accounts
+// at one of bankHosts if it is not empty; one per account, labelled ones
+// first among duplicates.
+std::vector<BankAccount> DepositAccounts(
+	const std::vector<BankAccount>& accounts, const std::string& currency,
+	const std::vector<std::string>& bankHosts);
+// The amount to pass to checkDeposit for the most that can be transferred
+// (getMaxDepositAmount); empty if unknown.
+std::string MaxDepositAmount(const JsonValue& result);
 bool ParseExchanges(const JsonValue& result,
 	std::vector<ExchangeSummary>& _exchanges);
 

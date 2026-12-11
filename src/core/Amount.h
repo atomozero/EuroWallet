@@ -56,4 +56,15 @@ private:
 };
 
 
+// The number of an amount typed by the user, in the notation of their
+// locale, as Amount::Parse() reads it: "1.234,5" with "," as decimal and
+// "." as grouping separator gives "1234.5". Grouping separators (or
+// spaces) count only between groups of three digits before the decimal
+// separator: "12,5" where "," groups digits is refused, not read as 125.
+// At most eight decimals; false if the text is not such a number.
+bool NormalizeAmountInput(const std::string& text,
+	const std::string& decimalSeparator, const std::string& groupSeparator,
+	std::string& _number);
+
+
 #endif	// AMOUNT_H

@@ -127,6 +127,56 @@ TestAmount()
 }
 
 
+static bool
+Normalized(const char* text, const char* decimal, const char* group,
+	const char* expected)
+{
+	std::string number;
+	if (!NormalizeAmountInput(text, decimal, group, number))
+		return expected == NULL;
+	return expected != NULL && number == expected;
+}
+
+
+static void
+TestAmountInput()
+{
+	// English: "," groups digits
+	CHECK(Normalized("20", ".", ",", "20"));
+	CHECK(Normalized("  20 ", ".", ",", "20"));
+	CHECK(Normalized("1,234.5", ".", ",", "1234.5"));
+	CHECK(Normalized("1,234,567", ".", ",", "1234567"));
+	CHECK(Normalized(".5", ".", ",", "0.5"));
+	CHECK(Normalized("5.", ".", ",", "5"));
+	CHECK(Normalized("1 000", ".", ",", "1000"));
+	CHECK(Normalized("12,5", ".", ",", NULL));
+		// a decimal comma, not 125
+	CHECK(Normalized("1,23", ".", ",", NULL));
+	CHECK(Normalized(",123", ".", ",", NULL));
+	CHECK(Normalized("1234,567", ".", ",", NULL));
+	CHECK(Normalized("1.2.3", ".", ",", NULL));
+	CHECK(Normalized("1.123456789", ".", ",", NULL));
+	CHECK(Normalized("1.12345678", ".", ",", "1.12345678"));
+	CHECK(Normalized(".", ".", ",", NULL));
+	CHECK(Normalized("", ".", ",", NULL));
+	CHECK(Normalized("-5", ".", ",", NULL));
+	CHECK(Normalized("5 KUDOS", ".", ",", NULL));
+
+	// Italian: "." groups digits
+	CHECK(Normalized("12,5", ",", ".", "12.5"));
+	CHECK(Normalized("1.500", ",", ".", "1500"));
+	CHECK(Normalized("1.234.567,89", ",", ".", "1234567.89"));
+	CHECK(Normalized("1.5", ",", ".", NULL));
+		// a decimal point, not 15
+	CHECK(Normalized("1,5,0", ",", ".", NULL));
+
+	// French: a no-break space groups digits; no grouping at all
+	CHECK(Normalized("1\xc2\xa0" "000,5", ",", "\xc2\xa0", "1000.5"));
+	CHECK(Normalized("1,5", ",", "", "1.5"));
+	CHECK(Normalized("1,5", ",", ",", "1.5"));
+}
+
+
 static void
 TestJson()
 {
@@ -321,6 +371,123 @@ TestClient()
 	CHECK(!pendingResult.ok);
 	CHECK(pendingResult.errorCode == kTransportErrorCode);
 	CHECK_EQUAL(pendingResult.errorHint, "gone");
+}
+
+
+static void
+TestBankAccountRequests()
+{
+	WalletClient client;
+	FakeTransport* transport = new FakeTransport;
+	std::string error;
+	CHECK(client.Connect(transport, error));
+
+	JsonValue request;
+	client.AddBankAccount("payto://iban/DE89370400440532013000?receiver-name=A",
+		"A", "EUR", "", WalletClient::ResultHandler());
+	CHECK(JsonValue::Parse(transport->sent.back(), request));
+	CHECK_EQUAL(request.Get("operation").AsString(), "addBankAccount");
+	CHECK_EQUAL(request.Get("args").Get("label").AsString(), "A");
+	CHECK_EQUAL(request.Get("args").Get("currencies").At(0).AsString(), "EUR");
+	CHECK(request.Get("args").Get("replaceBankAccountId").IsNull());
+
+	client.AddBankAccount("payto://iban/DE89370400440532013000?receiver-name=B",
+		"B", "EUR", "acct:1", WalletClient::ResultHandler());
+	CHECK(JsonValue::Parse(transport->sent.back(), request));
+	CHECK_EQUAL(request.Get("args").Get("replaceBankAccountId").AsString(),
+		"acct:1");
+
+	client.ListBankAccounts(WalletClient::ResultHandler());
+	CHECK(JsonValue::Parse(transport->sent.back(), request));
+	CHECK_EQUAL(request.Get("operation").AsString(), "listBankAccounts");
+	CHECK(request.Get("args").Get("currency").IsNull());
+
+	client.GetMaxDepositAmount("EUR", "", WalletClient::ResultHandler());
+	CHECK(JsonValue::Parse(transport->sent.back(), request));
+	CHECK_EQUAL(request.Get("operation").AsString(), "getMaxDepositAmount");
+	CHECK(request.Get("args").Get("depositPaytoUri").IsNull());
+	client.GetMaxDepositAmount("EUR", "payto://iban/X",
+		WalletClient::ResultHandler());
+	CHECK(JsonValue::Parse(transport->sent.back(), request));
+	CHECK_EQUAL(request.Get("args").Get("depositPaytoUri").AsString(),
+		"payto://iban/X");
+}
+
+
+static void
+TestBankAccounts()
+{
+	CHECK_EQUAL(PaytoAccountKey("payto://iban/de89 3704 0044 0532 0130 00"
+		"?receiver-name=A"), "iban:DE89370400440532013000");
+	CHECK_EQUAL(PaytoAccountKey("payto://iban/COBADEFFXXX/DE89370400440532013000"),
+		"iban:DE89370400440532013000");
+	CHECK_EQUAL(PaytoAccountKey("payto://x-taler-bank/Bank.Demo.Taler.Net/al%20ice"
+		"?receiver-name=A"), "x-taler-bank:bank.demo.taler.net:al ice");
+	CHECK_EQUAL(PaytoAccountKey("payto://void/x"), "");
+	CHECK_EQUAL(PaytoTalerBankHost("payto://x-taler-bank/bank.demo.taler.net/a"),
+		"bank.demo.taler.net");
+	CHECK_EQUAL(PaytoTalerBankHost("payto://x-taler-bank/bank.demo.taler.net/"),
+		"");
+	CHECK_EQUAL(PaytoTalerBankHost("payto://iban/DE89370400440532013000"), "");
+
+	// as the demo answers: the account withdrawn from, added by wallet-core
+	// without a label, and the same account added again with another
+	// encoding of the name
+	JsonValue result;
+	CHECK(JsonValue::Parse("{\"accounts\": [{\"bankAccountId\": \"acct:B\", "
+		"\"currencies\": [\"KUDOS\"], \"kycCompleted\": false, \"paytoUri\": "
+		"\"payto://x-taler-bank/bank.demo.taler.net/alice?receiver-name="
+		"Alice%20Doe\"}, {\"bankAccountId\": \"acct:N\", \"currencies\": [], "
+		"\"kycCompleted\": false, \"label\": \"Mine\", \"paytoUri\": "
+		"\"payto://x-taler-bank/bank.demo.taler.net/alice?receiver-name="
+		"Alice+Doe\"}, {\"bankAccountId\": \"acct:I\", \"paytoUri\": "
+		"\"payto://iban/DE89370400440532013000?receiver-name=Alice%20Doe\", "
+		"\"currencies\": [\"EUR\"]}, {\"bankAccountId\": \"acct:O\", "
+		"\"paytoUri\": \"payto://x-taler-bank/other.example/bob\"}, "
+		"{\"paytoUri\": \"payto://iban/nothing\"}]}", result));
+	std::vector<BankAccount> accounts;
+	CHECK(ParseBankAccounts(result, accounts));
+	CHECK(accounts.size() == 4);
+	CHECK_EQUAL(accounts[0].id, "acct:B");
+	CHECK_EQUAL(accounts[0].label, "");
+	CHECK_EQUAL(accounts[0].holder, "Alice Doe");
+	CHECK(accounts[0].currencies.size() == 1);
+	CHECK_EQUAL(accounts[1].label, "Mine");
+	CHECK_EQUAL(accounts[1].holder, "Alice Doe");
+
+	std::vector<std::string> demo;
+	demo.push_back("bank.demo.taler.net");
+	std::vector<BankAccount> usable = DepositAccounts(accounts, "KUDOS", demo);
+	CHECK(usable.size() == 1);
+	if (usable.size() == 1) {
+		// the labelled one of the two
+		CHECK_EQUAL(usable[0].id, "acct:N");
+	}
+	CHECK(DepositAccounts(accounts, "CHF", demo).size() == 1);
+		// the one without currencies
+
+	std::vector<std::string> none;
+	usable = DepositAccounts(accounts, "EUR", none);
+	CHECK(usable.size() == 1);
+	if (usable.size() == 1)
+		CHECK_EQUAL(usable[0].id, "acct:I");
+	CHECK(DepositAccounts(accounts, "CHF", none).empty());
+
+	CHECK(JsonValue::Parse("{\"rawAmount\": \"KUDOS:1\"}", result));
+	CHECK(!ParseBankAccounts(result, accounts));
+
+	// wallet-core 1.6, as the demo answers
+	CHECK(JsonValue::Parse("{\"available\": {\"instructedAmount\": "
+		"\"KUDOS:19\"}, \"material\": {\"effectiveAmount\": \"KUDOS:18\", "
+		"\"instructedAmount\": \"KUDOS:18\", \"rawAmount\": \"KUDOS:17.9\"}}",
+		result));
+	CHECK_EQUAL(MaxDepositAmount(result), "KUDOS:18");
+	// wallet-core 1.2
+	CHECK(JsonValue::Parse("{\"effectiveAmount\": \"KUDOS:18\", "
+		"\"rawAmount\": \"KUDOS:17.5\"}", result));
+	CHECK_EQUAL(MaxDepositAmount(result), "KUDOS:17.5");
+	CHECK(JsonValue::Parse("{}", result));
+	CHECK_EQUAL(MaxDepositAmount(result), "");
 }
 
 
@@ -563,6 +730,69 @@ TestPaymentOffer()
 
 
 static void
+TestBankWithdrawal()
+{
+	// the bank fixed the amount and proposes an exchange
+	JsonValue result;
+	CHECK(JsonValue::Parse("{\"transactionId\": \"txn:withdrawal:A\", "
+		"\"info\": {\"status\": \"pending\", \"currency\": \"KUDOS\", "
+		"\"amount\": \"KUDOS:20\", \"editableAmount\": false, "
+		"\"maxAmount\": \"KUDOS:100\", \"wireFee\": \"KUDOS:0\", "
+		"\"defaultExchangeBaseUrl\": \"https://exchange.demo.taler.net/\", "
+		"\"editableExchange\": false, \"possibleExchanges\": []}}", result));
+	BankWithdrawal withdrawal;
+	CHECK(ParseBankWithdrawal(result, withdrawal));
+	CHECK_EQUAL(withdrawal.transactionId, "txn:withdrawal:A");
+	CHECK_EQUAL(withdrawal.status, "pending");
+	CHECK_EQUAL(withdrawal.exchange, "https://exchange.demo.taler.net/");
+	CHECK_EQUAL(withdrawal.amount, "KUDOS:20");
+	CHECK(!withdrawal.askAmount);
+	CHECK_EQUAL(withdrawal.currency, "KUDOS");
+	CHECK_EQUAL(withdrawal.minAmount, "");
+	CHECK_EQUAL(withdrawal.maxAmount, "KUDOS:100");
+	CHECK_EQUAL(withdrawal.wireFee, "KUDOS:0");
+
+	// the wallet chooses the amount; the exchange comes from the list
+	CHECK(JsonValue::Parse("{\"transactionId\": \"txn:withdrawal:B\", "
+		"\"info\": {\"status\": \"pending\", \"currency\": \"KUDOS\", "
+		"\"editableAmount\": true, \"minAmount\": \"KUDOS:1\", "
+		"\"editableExchange\": true, \"possibleExchanges\": "
+		"[{\"exchangeBaseUrl\": \"https://exchange.example/\"}]}}", result));
+	CHECK(ParseBankWithdrawal(result, withdrawal));
+	CHECK(withdrawal.askAmount);
+	CHECK_EQUAL(withdrawal.amount, "");
+	CHECK_EQUAL(withdrawal.exchange, "https://exchange.example/");
+	CHECK_EQUAL(withdrawal.minAmount, "KUDOS:1");
+	CHECK_EQUAL(withdrawal.maxAmount, "");
+
+	// an editable amount with the bank's suggestion, to fill in the field
+	CHECK(JsonValue::Parse("{\"transactionId\": \"txn:withdrawal:E\", "
+		"\"info\": {\"status\": \"pending\", \"currency\": \"KUDOS\", "
+		"\"amount\": \"KUDOS:10\", \"editableAmount\": true, "
+		"\"defaultExchangeBaseUrl\": \"https://exchange.demo.taler.net/\"}}",
+		result));
+	CHECK(ParseBankWithdrawal(result, withdrawal));
+	CHECK(withdrawal.askAmount);
+	CHECK_EQUAL(withdrawal.amount, "KUDOS:10");
+
+	// as the demo bank answers: a minimum of 0 is no minimum
+	CHECK(JsonValue::Parse("{\"transactionId\": \"txn:withdrawal:D\", "
+		"\"info\": {\"status\": \"pending\", \"currency\": \"KUDOS\", "
+		"\"editableAmount\": true, \"minAmount\": \"KUDOS:0\", "
+		"\"maxAmount\": \"KUDOS:573\", \"defaultExchangeBaseUrl\": "
+		"\"https://exchange.demo.taler.net/\"}}", result));
+	CHECK(ParseBankWithdrawal(result, withdrawal));
+	CHECK_EQUAL(withdrawal.minAmount, "");
+	CHECK_EQUAL(withdrawal.maxAmount, "KUDOS:573");
+
+	// not a withdrawal
+	CHECK(JsonValue::Parse("{\"transactionId\": \"txn:withdrawal:C\"}",
+		result));
+	CHECK(!ParseBankWithdrawal(result, withdrawal));
+}
+
+
+static void
 TestTemplateOffer()
 {
 	// shapes captured from the GNU Taler demo (wallet-core 1.6)
@@ -780,6 +1010,7 @@ int
 main()
 {
 	TestAmount();
+	TestAmountInput();
 	TestJson();
 	TestTalerUri();
 	TestCodec();
@@ -787,6 +1018,9 @@ main()
 	TestModels();
 	TestPaymentOffer();
 	TestTemplateOffer();
+	TestBankWithdrawal();
+	TestBankAccounts();
+	TestBankAccountRequests();
 	TestPayto();
 	TestBankTransfer();
 	TestIdentityCheck();

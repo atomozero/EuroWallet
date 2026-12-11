@@ -66,6 +66,7 @@ private:
 									const JsonValue& transaction,
 									const JsonValue& choices);
 			void				_HandlePrepareWithdrawal(const JsonValue& result);
+			void				_CheckWithdrawalTos(const BMessage& context);
 			void				_HandleWithdrawalTos(BMessage* message,
 									const JsonValue& result);
 			void				_AskConfirmWithdrawal(const BMessage* context);
@@ -111,6 +112,12 @@ private:
 			void				_ShowDepositWindow();
 			void				_HandleWireTypes(const BMessage* context,
 									const JsonValue& result);
+			void				_ShowDepositWindow(const BMessage* context,
+									const JsonValue& accounts);
+			void				_ShowBankAccountsWindow();
+			void				_RefreshBankAccounts();
+			void				_AnswerWindow(const BMessage* context,
+									BMessage& answer);
 			void				_HandleCheckDeposit(const BMessage* context,
 									const JsonValue& result);
 
@@ -132,6 +139,7 @@ private:
 			std::vector<Balance> fBalances;
 				// from the last refresh
 			BMessenger			fExchangesWindow;
+			BMessenger			fBankAccountsWindow;
 			BFilePanel*			fBackUpPanel;
 			BFilePanel*			fRestorePanel;
 

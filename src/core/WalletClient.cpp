@@ -524,6 +524,60 @@ WalletClient::ConfirmWithdrawal(const std::string& transactionId,
 
 
 void
+WalletClient::GetMaxDepositAmount(const std::string& currency,
+	const std::string& paytoUri, ResultHandler handler)
+{
+	JsonValue arguments = ArgumentsWith("currency", currency);
+	if (!paytoUri.empty())
+		arguments.Set("depositPaytoUri", StringValue(paytoUri));
+	Request("getMaxDepositAmount", arguments, handler);
+}
+
+
+void
+WalletClient::GetMaxPeerPushDebitAmount(const std::string& currency,
+	ResultHandler handler)
+{
+	Request("getMaxPeerPushDebitAmount", ArgumentsWith("currency", currency),
+		handler);
+}
+
+
+void
+WalletClient::ListBankAccounts(ResultHandler handler)
+{
+	// all of them: with a currency, wallet-core leaves out the accounts
+	// whose currencies it does not know
+	Request("listBankAccounts", JsonValue::MakeObject(), handler);
+}
+
+
+void
+WalletClient::AddBankAccount(const std::string& paytoUri,
+	const std::string& label, const std::string& currency,
+	const std::string& replaceId, ResultHandler handler)
+{
+	JsonValue arguments = ArgumentsWith("paytoUri", paytoUri);
+	arguments.Set("label", StringValue(label));
+	if (!currency.empty()) {
+		JsonValue currencies = JsonValue::MakeArray();
+		currencies.Append(StringValue(currency));
+		arguments.Set("currencies", currencies);
+	}
+	if (!replaceId.empty())
+		arguments.Set("replaceBankAccountId", StringValue(replaceId));
+	Request("addBankAccount", arguments, handler);
+}
+
+
+void
+WalletClient::ForgetBankAccount(const std::string& id, ResultHandler handler)
+{
+	Request("forgetBankAccount", ArgumentsWith("bankAccountId", id), handler);
+}
+
+
+void
 WalletClient::CheckPeerPushDebit(const std::string& amount, ResultHandler handler)
 {
 	// wallet-cores before 0.14 know only the first version

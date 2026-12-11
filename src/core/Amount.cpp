@@ -9,6 +9,8 @@
 
 #include <stdio.h>
 
+#include <vector>
+
 
 static const size_t kMaxCurrencyLength = 11;
 static const int32 kMaxFractionDigits = 8;
@@ -169,4 +171,82 @@ Amount::Compare(const Amount& first, const Amount& second)
 	if (first.fFraction != second.fFraction)
 		return first.fFraction < second.fFraction ? -1 : 1;
 	return 0;
+}
+
+
+static bool
+AllDigits(const std::string& text)
+{
+	for (size_t i = 0; i < text.size(); i++) {
+		if (text[i] < '0' || text[i] > '9')
+			return false;
+	}
+	return true;
+}
+
+
+bool
+NormalizeAmountInput(const std::string& text,
+	const std::string& decimalSeparator, const std::string& groupSeparator,
+	std::string& _number)
+{
+	std::string decimal = decimalSeparator.empty() ? "." : decimalSeparator;
+	std::string group = groupSeparator == decimal ? "" : groupSeparator;
+
+	size_t start = text.find_first_not_of(" \t");
+	if (start == std::string::npos)
+		return false;
+	size_t end = text.find_last_not_of(" \t");
+	std::string number = text.substr(start, end - start + 1);
+
+	std::string integer = number;
+	std::string fraction;
+	size_t point = number.find(decimal);
+	if (point != std::string::npos) {
+		integer = number.substr(0, point);
+		fraction = number.substr(point + decimal.size());
+	}
+	if (!AllDigits(fraction) || fraction.size() > (size_t)kMaxFractionDigits)
+		return false;
+
+	// the integer part in groups: the first of one to three digits, the
+	// others of exactly three
+	std::string digits;
+	std::vector<std::string> groups;
+	size_t position = 0;
+	while (true) {
+		size_t next = std::string::npos;
+		size_t length = 0;
+		if (!group.empty()) {
+			next = integer.find(group, position);
+			length = group.size();
+		}
+		size_t space = integer.find(' ', position);
+		if (space < next) {
+			next = space;
+			length = 1;
+		}
+		groups.push_back(integer.substr(position,
+			next == std::string::npos ? std::string::npos : next - position));
+		if (next == std::string::npos)
+			break;
+		position = next + length;
+	}
+	for (size_t i = 0; i < groups.size(); i++) {
+		if (!AllDigits(groups[i]))
+			return false;
+		if (groups.size() > 1 && (i == 0
+				? groups[i].empty() || groups[i].size() > 3
+				: groups[i].size() != 3)) {
+			return false;
+		}
+		digits += groups[i];
+	}
+
+	if (digits.empty() && fraction.empty())
+		return false;
+	if (digits.empty())
+		digits = "0";
+	_number = fraction.empty() ? digits : digits + "." + fraction;
+	return true;
 }

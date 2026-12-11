@@ -29,6 +29,7 @@
 
 static const uint32 kMsgContinue = 'cont';
 static const uint32 kMsgCurrencyChanged = 'curc';
+static const uint32 kMsgAll = 'all ';
 static const float kTextWidth = 34;
 	// in ems
 static const float kHeadingFontScale = 1.3f;
@@ -111,6 +112,9 @@ SendWindow::SendWindow(const BMessenger& target,
 		currencyView = fCurrencyField;
 	}
 
+	// what can be sent, fees included; a request has no such limit
+	fAllButton = new BButton("all", B_TRANSLATE("All"), new BMessage(kMsgAll));
+
 	fAvailableView = new BStringView("available", "");
 	fAvailableView->SetHighUIColor(B_PANEL_TEXT_COLOR, B_LIGHTEN_1_TINT);
 	SetSmallFont(fAvailableView);
@@ -166,6 +170,7 @@ SendWindow::SendWindow(const BMessenger& target,
 			.AddGroup(B_HORIZONTAL, B_USE_SMALL_SPACING, 1, 0)
 				.Add(fAmountControl->CreateTextViewLayoutItem())
 				.Add(currencyView)
+				.Add(fAllButton)
 				.AddGlue()
 			.End()
 			.Add(fAvailableView, 1, 1)
@@ -184,8 +189,10 @@ SendWindow::SendWindow(const BMessenger& target,
 			.Add(continueButton)
 		.End();
 
-	if (fMode == kRequestMoneyMode)
+	if (fMode == kRequestMoneyMode) {
 		fAvailableView->Hide();
+		fAllButton->Hide();
+	}
 	_UpdateAvailable();
 	SetDefaultButton(continueButton);
 	fAmountControl->MakeFocus(true);
@@ -202,6 +209,38 @@ SendWindow::MessageReceived(BMessage* message)
 			_UpdateAvailable();
 			break;
 
+		case kMsgAll:
+		{
+			const Balance* balance = _SelectedBalance();
+			if (balance == NULL)
+				break;
+			_ShowError("");
+			fAllButton->SetEnabled(false);
+			BMessage ask(kMsgAskMaxAmount);
+			ask.AddString("kind", "send");
+			ask.AddString("currency", balance->currency.c_str());
+			ask.AddMessenger("window", BMessenger(this));
+			fTarget.SendMessage(&ask);
+			break;
+		}
+
+		case kMsgMaxAmount:
+		{
+			fAllButton->SetEnabled(true);
+			Amount amount;
+			if (message->HasString("error")) {
+				_ShowError(message->GetString("error", ""));
+			} else if (!Amount::Parse(message->GetString("amount", ""), amount)
+				|| amount.IsZero()) {
+				_ShowError(B_TRANSLATE("No money can be sent right now."));
+			} else {
+				fAmountControl->SetText(
+					AmountInputText(amount.ToString()).String());
+				_ShowError("");
+			}
+			break;
+		}
+
 		case kMsgContinue:
 		{
 			const Balance* balance = _SelectedBalance();
@@ -211,11 +250,13 @@ SendWindow::MessageReceived(BMessage* message)
 			Amount amount;
 			if (!ParseAmountInput(fAmountControl->Text(), balance->currency,
 					amount)) {
-				_ShowError(fMode == kRequestMoneyMode
+				BString error(fMode == kRequestMoneyMode
 					? B_TRANSLATE("Enter the amount to ask for, for example "
-						"12,50.")
+						"%example%.")
 					: B_TRANSLATE("Enter the amount to send, for example "
-						"12,50."));
+						"%example%."));
+				error.ReplaceFirst("%example%", AmountInputExample());
+				_ShowError(error.String());
 				fAmountControl->MakeFocus(true);
 				break;
 			}

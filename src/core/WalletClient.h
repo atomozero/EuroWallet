@@ -238,6 +238,29 @@ public:
 			void				CreateDepositGroup(const std::string& paytoUri,
 									const std::string& amount,
 									ResultHandler handler);
+			// The most that can be transferred, fees included; paytoUri
+			// may be empty, but then the wire fee is not reflected.
+			void				GetMaxDepositAmount(const std::string& currency,
+									const std::string& paytoUri,
+									ResultHandler handler);
+			// The most that can be sent with a link -> {rawAmount,
+			// effectiveAmount}.
+			void				GetMaxPeerPushDebitAmount(
+									const std::string& currency,
+									ResultHandler handler);
+
+			// Bank accounts the wallet remembers: wallet-core adds those
+			// the user withdrew from itself -> {accounts: [{bankAccountId,
+			// paytoUri, label, currencies}]}. Adding an account with the
+			// same payto URI updates it; replaceId replaces another one.
+			void				ListBankAccounts(ResultHandler handler);
+			void				AddBankAccount(const std::string& paytoUri,
+									const std::string& label,
+									const std::string& currency,
+									const std::string& replaceId,
+									ResultHandler handler);
+			void				ForgetBankAccount(const std::string& id,
+									ResultHandler handler);
 
 			// Asks the merchant of a payment whether it granted a refund;
 			// one shows up as a refund transaction.

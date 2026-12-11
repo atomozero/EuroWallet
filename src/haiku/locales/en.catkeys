@@ -1,4 +1,4 @@
-1	English	application/x-vnd.SkeiWallet	216597473
+1	English	application/x-vnd.SkeiWallet	3728560083
 Show link…	TransactionWindow		Show link…
 IBAN:	DepositWindow		IBAN:
 Link:	ShareLinkWindow		Link:
@@ -130,7 +130,6 @@ Refund	Formatting		Refund
 Type	MainWindow		Type
 Cancel	App		Cancel
 Enter the name of the account holder, as the bank knows it.	DepositWindow		Enter the name of the account holder, as the bank knows it.
-Enter the amount to transfer, for example 12,50.	DepositWindow		Enter the amount to transfer, for example 12,50.
 Next you get a link to pass on to the recipient.	App		Next you get a link to pass on to the recipient.
 Request %amount%	App		Request %amount%
 No funds	MainWindow		No funds
@@ -251,7 +250,6 @@ The wallet service could not restore the backup. This wallet was not changed.	Ap
 The account receives:	App		The account receives:
 Refresh	MainWindow		Refresh
 Cancelling the transaction…	App		Cancelling the transaction…
-Enter the amount to ask for, for example 12,50.	SendWindow		Enter the amount to ask for, for example 12,50.
 Checking the transfer…	App		Checking the transfer…
 This is the first time you use the exchange %exchange%. Please read and accept its terms of service to continue the withdrawal.	App		This is the first time you use the exchange %exchange%. Please read and accept its terms of service to continue the withdrawal.
 Cancel	DepositWindow		Cancel
@@ -312,7 +310,6 @@ Amount	MainWindow		Amount
 Price:	App		Price:
 Received:	TransactionWindow		Received:
 Can be paid until:	TransactionWindow		Can be paid until:
-Enter the amount to send, for example 12,50.	SendWindow		Enter the amount to send, for example 12,50.
 Money sent	Formatting		Money sent
 Cancel transaction	TransactionWindow		Cancel transaction
 Withdraw by bank transfer	App		Withdraw by bank transfer
@@ -372,3 +369,37 @@ Order:	PayTemplateWindow		Order:
 Payment	PayTemplateWindow		Payment
 The merchant	PayTemplateWindow		The merchant
 The exchange named in this link could not be reached. Try again later, or ask for a new link.	App		The exchange named in this link could not be reached. Try again later, or ask for a new link.
+Withdrawal	WithdrawAmountWindow		Withdrawal
+Withdraw from your bank	WithdrawAmountWindow		Withdraw from your bank
+Exchange:	WithdrawAmountWindow		Exchange:
+Amount:	WithdrawAmountWindow		Amount:
+From %min% to %max%	WithdrawAmountWindow		From %min% to %max%
+At most %max%	WithdrawAmountWindow		At most %max%
+At least %min%	WithdrawAmountWindow		At least %min%
+Continue…	WithdrawAmountWindow		Continue…
+Cancel	WithdrawAmountWindow		Cancel
+Enter the amount to withdraw, for example 20.	WithdrawAmountWindow		Enter the amount to withdraw, for example 20.
+Your bank asks for at least %min%.	WithdrawAmountWindow		Your bank asks for at least %min%.
+Your bank allows at most %max%.	WithdrawAmountWindow		Your bank allows at most %max%.
+The details of this withdrawal could not be loaded.	App		The details of this withdrawal could not be loaded.
+Your bank lets you choose how much to withdraw into this wallet. Next you check the details and confirm the withdrawal.	WithdrawAmountWindow		Your bank lets you choose how much to withdraw into this wallet. Next you check the details and confirm the withdrawal.
+Enter the amount to transfer, for example %example%.	DepositWindow		Enter the amount to transfer, for example %example%.
+Enter the amount to ask for, for example %example%.	SendWindow		Enter the amount to ask for, for example %example%.
+Enter the amount to send, for example %example%.	SendWindow		Enter the amount to send, for example %example%.
+Bank accounts	App		Bank accounts
+The wallet service could not calculate the amount.	App		The wallet service could not calculate the amount.
+Transfer started, but the account could not be remembered.	App		Transfer started, but the account could not be remembered.
+Bank accounts	BankAccountsWindow		Bank accounts
+Close	BankAccountsWindow		Close
+Forget	BankAccountsWindow		Forget
+No bank account is remembered yet.	BankAccountsWindow		No bank account is remembered yet.
+SkeiWallet offers these accounts when you transfer money to a bank account. The accounts you withdraw from are remembered too. Forgetting an account does not change any transfer.	BankAccountsWindow		SkeiWallet offers these accounts when you transfer money to a bank account. The accounts you withdraw from are remembered too. Forgetting an account does not change any transfer.
+All	DepositWindow		All
+Another account…	DepositWindow		Another account…
+Enter the account first: the fees depend on it.	DepositWindow		Enter the account first: the fees depend on it.
+No money can be transferred right now.	DepositWindow		No money can be transferred right now.
+Remember this account for the next transfers	DepositWindow		Remember this account for the next transfers
+Transfer to:	DepositWindow		Transfer to:
+Bank accounts…	MainWindow		Bank accounts…
+All	SendWindow		All
+No money can be sent right now.	SendWindow		No money can be sent right now.

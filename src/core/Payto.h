@@ -54,4 +54,13 @@ std::string TalerBankPayto(const std::string& host, const std::string& account,
 std::string PaytoDisplayName(const std::string& payto);
 
 
+// What identifies the account of a payto URI, whatever its parameters
+// and their encoding: "iban:DE89370400440532013000" or
+// "x-taler-bank:bank.demo.taler.net:alice"; empty for other types.
+std::string PaytoAccountKey(const std::string& payto);
+
+// The host of a payto://x-taler-bank URI; empty for other types.
+std::string PaytoTalerBankHost(const std::string& payto);
+
+
 #endif	// PAYTO_H

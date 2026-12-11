@@ -17,7 +17,12 @@ client and parsers, and a new account at the demo bank. Checks:
      part of it;
   6. paying with taler://pay-template links: a fixed order, and one where
      the buyer chooses amount and summary (the templates are removed at
-     the end).
+     the end);
+  7. a withdrawal started at the bank without an amount, which the wallet
+     chooses;
+  8. the bank accounts the wallet remembers (the one withdrawn from, one
+     remembered, replaced and forgotten), and the most that can be
+     transferred or sent, which wallet-core then accepts.
 
 Usage: demo_test.py <EmbeddedDriver> <wallet database>
 Needs internet access; takes a few minutes. The bank account's password is
@@ -325,12 +330,75 @@ def run(wallet, bank, merchant):
     pay_template(wallet, free, "KUDOS:1.5", "SkeiWallet test, open",
         "KUDOS:1.5", "SkeiWallet test, open")
 
+    print("7. a withdrawal whose amount the wallet chooses")
+    withdrawal = bank.call("POST", f"accounts/{bank.user}/withdrawals", {})
+    shown = wallet.call("bankWithdrawal",
+        {"talerWithdrawUri": withdrawal["taler_withdraw_uri"]})
+    check(shown["askAmount"] and not shown["amount"],
+        "the bank leaves the amount to the wallet")
+    check(shown["currency"] == "KUDOS", "the currency to ask for")
+    check(shown["exchange"] == EXCHANGE, "the exchange of the bank")
+    print(f"  limits: {shown['minAmount'] or '-'} to "
+        f"{shown['maxAmount'] or '-'}")
+    before = value(wallet.available())
+    wallet.call("confirmWithdrawal", {"transactionId": shown["transactionId"],
+        "exchangeBaseUrl": shown["exchange"], "amount": "KUDOS:3"})
+    path = f"withdrawals/{withdrawal['withdrawal_id']}"
+    wait_for(lambda: bank.call("GET", path, authed=False)["status"]
+        == "selected", "the bank to learn the exchange and amount")
+    check(bank.call("GET", path, authed=False)["amount"] == "KUDOS:3",
+        "the bank got the amount from the wallet")
+    bank.call("POST", f"accounts/{bank.user}/{path}/confirm", {})
+    wait_for(lambda: wallet.transaction(shown["transactionId"])["major"]
+        == "done", "the coins")
+    check(value(wallet.available()) == before + 3, "3 more KUDOS")
+
+    print("8. remembered bank accounts, and the most that can go")
+    own = f"payto://x-taler-bank/bank.demo.taler.net/{bank.user}"
+    banks = {"currency": "KUDOS", "bankHosts": ["bank.demo.taler.net"]}
+    shown = wallet.call("depositAccounts", banks)
+    check([a for a in shown if a["paytoUri"].startswith(own + "?")],
+        "the account withdrawn from is offered")
+    other = (f"payto://x-taler-bank/bank.demo.taler.net/{bank.user}-other"
+        "?receiver-name=Someone+else")
+    added = wallet.call("rememberAccount", {"paytoUri": other,
+        "label": "Someone else", "currency": "KUDOS", "replaceId": ""})
+    renamed = other.replace("Someone+else", "Someone%20Else")
+    wallet.call("rememberAccount", {"paytoUri": renamed,
+        "label": "Someone Else", "currency": "KUDOS",
+        "replaceId": added["bankAccountId"]})
+    shown = wallet.call("depositAccounts", banks)
+    mine = [a for a in shown if "-other" in a["paytoUri"]]
+    check(len(mine) == 1 and mine[0]["holder"] == "Someone Else",
+        "a remembered account, replaced with a new holder")
+    check(not wallet.call("depositAccounts", {"currency": "KUDOS",
+        "bankHosts": []}), "no IBAN account to offer")
+    wallet.call("forgetAccount", {"id": mine[0]["id"]})
+    check(not [a for a in wallet.call("depositAccounts", banks)
+        if "-other" in a["paytoUri"]], "the account forgotten")
+
+    payto = own + "?receiver-name=SkeiWallet+test"
+    available = value(wallet.available())
+    most = wallet.call("maxDeposit", {"currency": "KUDOS", "paytoUri": payto})
+    check(0 < value(most["amount"]) <= available,
+        f"the most that can be transferred: {most['amount']}")
+    quote = wallet.call("checkDeposit", {"depositPaytoUri": payto,
+        "amount": most["amount"]})
+    check(value(quote["totalDepositCost"]) <= available,
+        "wallet-core accepts it, fees included")
+    most = wallet.call("maxSend", {"currency": "KUDOS"})
+    check(0 < value(most["rawAmount"]) <= available,
+        f"the most that can be sent: {most['rawAmount']}")
+    quote = wallet.call("checkSend", {"amount": most["rawAmount"]})
+    check(value(quote["amountEffective"]) <= available,
+        "wallet-core accepts it, fees included")
+
     for row in wallet.call("transactions"):
         check(not row["kycUrl"] and not row["kycPayto"],
             f"{row['type']}: no identity check")
-    # 100 - 20 - 7, plus the 5 transferred back once the exchange pays
-    check(bank.balance() in ("KUDOS:73", "KUDOS:78"),
-        "the bank account was charged for both withdrawals")
+    # 100 - 20 - 7 - 3, plus the 5 transferred back once the exchange pays
+    check(bank.balance() in ("KUDOS:70", "KUDOS:75"),
+        "the bank account was charged for the three withdrawals")
 
 
 def main():

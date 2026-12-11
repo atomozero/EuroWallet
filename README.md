@@ -18,11 +18,12 @@ If SkeiWallet saves you time, consider supporting development: [![Buy Me A Coffe
 * Balance and transaction history, with pending items highlighted
 * Pay for orders with `taler://pay` links, with fees shown before you confirm
 * Pay with a shop's `taler://pay-template` link, opened from the menu or the clipboard, choosing the amount and the purpose when the shop leaves them open
-* Withdraw from banks that offer GNU Taler, accepting the exchange's terms in the app
+* Withdraw from banks that offer GNU Taler, accepting the exchange's terms in the app, and choosing the amount when the bank leaves it to the wallet
 * Withdraw by bank transfer from any bank: recipient, account, amount, and subject, each with a Copy button; a `taler://withdraw-exchange` link picks the exchange and the amount
 * Send money to a person with a `taler://pay-push` link and QR code; it comes back if nobody accepts it in time
 * Request money with a `taler://pay-pull` link, and pay requests you receive
-* Transfer coins back to a bank account (IBAN checked before sending)
+* Transfer coins back to a bank account (IBAN checked before sending), choosing from the accounts the wallet remembers
+* An **All** button fills in the most you can transfer or send, fees included
 * Identity checks (KYC): opens the exchange's verification page, or shows the small transfer that proves a bank account is yours
 * Refunds, from `taler://refund` links or on demand from a completed payment
 * Exchange manager: add, read and accept terms, remove (with a warning when coins would be lost)
@@ -63,7 +64,8 @@ Click **Send money…**, enter the amount and a purpose, and choose how
 long the offer stays valid. SkeiWallet gives you a link and a QR code to
 pass on, for example by e-mail or in a chat. Whoever opens it first with
 a GNU Taler wallet receives the money; if nobody does, it comes back to
-you. **Request money…** works the same way the other way round.
+you. **All** fills in the most you can send, fees included. **Request
+money…** works the same way the other way round.
 
 ![The link to send to the recipient](docs/screenshots/skeiwallet-send-money.png)
 
@@ -76,6 +78,15 @@ account. Copy the subject exactly: it tells the exchange which wallet the
 money is for. The details stay in the transaction until the coins arrive.
 
 ![Bank transfer details](docs/screenshots/skeiwallet-bank-transfer.png)
+
+### Transfer to a bank account
+
+**Transfer to bank…** turns coins back into money on a bank account. The
+wallet remembers the accounts you withdrew from, and those you ask it to
+remember after a transfer: pick one, or **Another account…** to type a
+new one. **All** fills in the most you can transfer, fees included.
+**Wallet ▸ Bank accounts…** lists the remembered accounts and forgets
+those you no longer use.
 
 The screenshots show test data from the fake wallet service in `tests/`,
 on Haiku R1/beta6 (x86_64, in QEMU).
@@ -183,8 +194,10 @@ through SkeiWallet's client against the public GNU Taler demo, with a new
 demo bank account: a withdrawal from the bank, money sent by link, a
 transfer back to the bank, a withdrawal by bank transfer, a payment to
 the demo's sandbox shop with a partial refund, payments with
-`taler://pay-template` links (on templates it creates and removes), and a
-`taler://withdraw-exchange` link. It needs
+`taler://pay-template` links (on templates it creates and removes), a
+`taler://withdraw-exchange` link, a withdrawal from the bank whose
+amount the wallet chooses, and the remembered bank accounts with the
+most that can be transferred or sent. It needs
 internet access and libtalerwalletcore (`QTART_BUILD` if it is not in
 `<tree>/build`).
 
@@ -193,7 +206,7 @@ internet access and libtalerwalletcore (`QTART_BUILD` if it is not in
 Version 0.1, in development.
 
 * **Portable core** (`src/core`): builds without warnings with
-  `-Wall -Wextra -Werror` on Haiku R1/beta6 (gcc 15.3) and Linux; 271
+  `-Wall -Wextra -Werror` on Haiku R1/beta6 (gcc 15.3) and Linux; 371
   unit checks pass, clean under ASan/UBSan and TSan on Linux.
 * **Haiku x86_64** (R1/beta6, in QEMU), tested with real money from the
   GNU Taler demo (KUDOS) against wallet-core 1.2.1 and 1.6.52-187:
@@ -208,7 +221,9 @@ Version 0.1, in development.
   only. Payments, refunds, `taler://pay-template` and
   `taler://withdraw-exchange` links were tested against the demo with
   `make demotest` (built-in wallet-core 1.6.52-187 on Linux); in the
-  Haiku window, with the fake service only.
+  Haiku window, with the fake service only. The same goes for a bank
+  withdrawal whose amount the wallet chooses, the remembered bank
+  accounts and the **All** buttons.
 * **Built-in wallet-core**: tested on Haiku x86_64 with quickjs-tart and
   wallet-core 1.6.52-187. It opened the CLI's database and completed a
   real withdrawal by bank transfer, with no Node.js running.

@@ -191,3 +191,35 @@ PaytoDisplayName(const std::string& payto)
 	}
 	return payto;
 }
+
+
+std::string
+PaytoAccountKey(const std::string& payto)
+{
+	std::string target = payto.substr(0, payto.find('?'));
+	if (target.compare(0, sizeof("payto://iban/") - 1, kIbanPrefix) == 0)
+		return "iban:" + NormalizeIban(PaytoAccount(payto));
+	std::string host = PaytoTalerBankHost(payto);
+	if (!host.empty())
+		return "x-taler-bank:" + host + ":" + PercentDecode(PaytoAccount(payto));
+	return std::string();
+}
+
+
+std::string
+PaytoTalerBankHost(const std::string& payto)
+{
+	std::string target = payto.substr(0, payto.find('?'));
+	if (target.compare(0, sizeof("payto://x-taler-bank/") - 1,
+			kTalerBankPrefix) != 0) {
+		return std::string();
+	}
+	std::string rest = target.substr(sizeof("payto://x-taler-bank/") - 1);
+	size_t slash = rest.find('/');
+	if (slash == std::string::npos || slash == 0 || slash + 1 == rest.size())
+		return std::string();
+	std::string host = rest.substr(0, slash);
+	for (size_t i = 0; i < host.size(); i++)
+		host[i] = tolower((unsigned char)host[i]);
+	return host;
+}
