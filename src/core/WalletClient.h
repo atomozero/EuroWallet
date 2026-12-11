@@ -156,6 +156,12 @@ public:
 									const std::string& summary,
 									ResultHandler handler);
 									// amount, summary: empty to leave out
+			// An order with choices (contract v1): pays the one chosen, and
+			// only if the total is still what the user saw.
+			void				ConfirmPayChoice(const std::string& transactionId,
+									int32 choiceIndex,
+									const std::string& expectedTotal,
+									ResultHandler handler);
 			void				ConfirmPay(const std::string& transactionId,
 									ResultHandler handler);
 
@@ -254,9 +260,10 @@ public:
 			// paytoUri, label, currencies}]}. Adding an account with the
 			// same payto URI updates it; replaceId replaces another one.
 			void				ListBankAccounts(ResultHandler handler);
-			// The whole history, refreshes included: what they cost
-			// counts in the statistics.
-			void				GetAllTransactions(ResultHandler handler);
+			// The whole history. Refreshes are left out unless asked for:
+			// what they cost counts in the statistics and the export.
+			void				GetAllTransactions(ResultHandler handler,
+									bool includeRefreshes = true);
 			void				AddBankAccount(const std::string& paytoUri,
 									const std::string& label,
 									const std::string& currency,

@@ -22,7 +22,13 @@ client and parsers, and a new account at the demo bank. Checks:
      chooses;
   8. the bank accounts the wallet remembers (the one withdrawn from, one
      remembered, replaced and forgotten), and the most that can be
-     transferred or sent, which wallet-core then accepts.
+     transferred or sent, which wallet-core then accepts;
+  9. the statistics: money in minus money out is the balance;
+ 10. an order with two choices (contract v1), paid with the second as the
+     payment dialog does, a total other than the one shown refused, and
+     the payment told as finished;
+ 11. a backup (exportDbToFile) that opens as a wallet with the same
+     balance and history, as a restore by replacing the database needs.
 
 Usage: demo_test.py <EmbeddedDriver> <wallet database>
 Needs internet access; takes a few minutes. The bank account's password is
@@ -32,9 +38,12 @@ random and never printed.
 import base64
 import decimal
 import json
+import os
 import secrets
+import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.request
 
@@ -418,10 +427,70 @@ def run(wallet, bank, merchant):
     check(bank.balance() in ("KUDOS:70", "KUDOS:75"),
         "the bank account was charged for the three withdrawals")
 
+    print("10. an order with choices, and what finished")
+    wallet.call("notifications")
+    created = merchant.call("POST", "private/orders", {"order": {
+        "version": 1, "summary": "SkeiWallet test, choices",
+        "choices": [
+            {"amount": "KUDOS:2", "description": "Espresso"},
+            {"amount": "KUDOS:3.5", "description": "Cappuccino"}]}})
+    order_id = created["order_id"]
+    pay_uri = merchant.order(order_id)["taler_pay_uri"]
+    transaction_id = wallet.call("preparePay",
+        {"talerPayUri": pay_uri})["transactionId"]
+    wait_for(lambda: wallet.call("payOffer", {"transactionId":
+        transaction_id})["major"] != "pending", "the order", 60)
+    shown = wallet.call("payOffer", {"transactionId": transaction_id})
+    choices = shown["choiceList"]
+    check([c["description"] for c in choices] == ["Espresso", "Cappuccino"],
+        "both choices, with the merchant's descriptions")
+    check(all(c["payable"] for c in choices), "both can be paid")
+    chosen = choices[1]
+    check(value(chosen["total"]) >= 3.5, f"the total: {chosen['total']}")
+    try:
+        wallet.call("confirmChoice", {"transactionId": transaction_id,
+            "choiceIndex": 1, "expectedTotal": "KUDOS:0.01"})
+        raise Failure("a total other than the one shown was paid")
+    except Failure as error:
+        check("other than" not in str(error),
+            "a total other than the one shown is refused")
+    before = value(wallet.available())
+    wallet.call("confirmChoice", {"transactionId": transaction_id,
+        "choiceIndex": 1, "expectedTotal": chosen["total"]})
+    wait_for(lambda: merchant.order(order_id)["order_status"] == "paid",
+        "the merchant to see the payment")
+    wait_for(lambda: value(wallet.available()) == before
+        - value(chosen["total"]), "the second choice's total to leave")
+    finished = wallet.call("notifications")["finished"]
+    check(any(f["transactionId"] == transaction_id and f["state"] == "done"
+        for f in finished), "the payment was told as finished")
+    check(not any(f["type"] == "refresh" for f in finished),
+        "refreshes are not told")
+
+    print("11. a backup opens as a wallet")
+    directory = tempfile.mkdtemp(prefix="skeiwallet-demotest-")
+    exported = wallet.call("exportDbToFile", {"directory": directory,
+        "stem": "backup"})["path"]
+    with open(exported, "rb") as file:
+        check(file.read(16) == b"SQLite format 3\0", "an SQLite file")
+    copy = os.path.join(directory, "restored.sqlite3")
+    shutil.copyfile(exported, copy)
+    restored = Wallet(DRIVER, copy)
+    try:
+        check(restored.available() == wallet.available(),
+            f"the backup holds the balance, {restored.available()}")
+        check(len(restored.call("transactions"))
+            == len(wallet.call("transactions")), "and the history")
+    finally:
+        restored.close()
+        shutil.rmtree(directory)
+
 
 def main():
     if len(sys.argv) != 3:
         sys.exit(__doc__)
+    global DRIVER
+    DRIVER = sys.argv[1]
     bank = Bank()
     merchant = Merchant()
     wallet = Wallet(sys.argv[1], sys.argv[2])

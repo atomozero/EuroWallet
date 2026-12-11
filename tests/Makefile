@@ -28,6 +28,8 @@ CORE_SOURCES := $(CORE)/Amount.cpp $(CORE)/JsonValue.cpp $(CORE)/MarkdownText.cp
 	$(CORE)/Payto.cpp $(CORE)/Spending.cpp \
 	$(CORE)/TalerUri.cpp \
 	$(CORE)/WalletClient.cpp $(CORE)/WalletModels.cpp \
+	$(CORE)/HistoryCsv.cpp $(CORE)/Notifications.cpp \
+	$(CORE)/WalletFiles.cpp \
 	$(CORE)/WalletSocketCodec.cpp $(CORE)/SocketTransport.cpp
 CORE_OBJECTS := $(patsubst $(CORE)/%.cpp,$(OBJDIR)/%.o,$(CORE_SOURCES))
 

@@ -74,6 +74,23 @@ enum {
 		// "amount" (wire form) or "error" string
 	kMsgShowBankAccountsWindow	= 'sbaw',
 	kMsgShowSpendingWindow		= 'sspw',
+	kMsgShowSettingsWindow		= 'sstw',
+	kMsgSettingsChanged			= 'stch',
+		// the AppSettings fields (Settings.h)
+	kMsgBackUpNow				= 'bkno',
+		// an automatic backup now, from the Settings window
+	kMsgBackupStatus			= 'bkst',
+		// "text": the last automatic backup, to the Settings window
+	kMsgAutoBackup				= 'bkat',
+		// time for an automatic backup
+	kMsgWithdrawalExchangeChosen = 'wxch',
+		// "exchange": for the withdrawal in App::fPendingWithdrawal
+	kMsgHistoryScope			= 'hisc',
+		// "whole" bool: list the whole history (a search is on) or the
+		// latest transactions
+	kMsgExportHistory			= 'exhi',
+	kMsgExportPathChosen		= 'expc',
+		// "directory" ref, "name"
 	kMsgForgetBankAccount		= 'fgba',
 		// "id"
 	kMsgShowExchangesWindow		= 'exsw',
@@ -180,7 +197,10 @@ enum wallet_request {
 	kRequestAddBankAccount,
 	kRequestBankAccounts,
 	kRequestForgetBankAccount,
-	kRequestSpending
+	kRequestSpending,
+	kRequestAutoBackup,
+	kRequestFinished,
+	kRequestExportHistory
 };
 
 

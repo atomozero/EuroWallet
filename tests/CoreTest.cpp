@@ -10,18 +10,24 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <dirent.h>
+#include <string.h>
 #include <time.h>
+#include <unistd.h>
 
 #include <string>
 #include <vector>
 
 #include "Amount.h"
+#include "HistoryCsv.h"
 #include "JsonValue.h"
 #include "MarkdownText.h"
+#include "Notifications.h"
 #include "Payto.h"
 #include "Spending.h"
 #include "TalerUri.h"
 #include "WalletClient.h"
+#include "WalletFiles.h"
 #include "WalletModels.h"
 #include "WalletSocketCodec.h"
 
@@ -627,6 +633,27 @@ TestSpending()
 		CHECK_EQUAL(report.categories[5].amount.ToString(), "KUDOS:1.5");
 		CHECK(report.categories[5].count == 2);
 	}
+	// by kind: payments, people, bank and fees go out; withdrawals and
+	// refunds come in
+	CHECK(report.outTypes.size() == 4u);
+	if (report.outTypes.size() == 4) {
+		CHECK(report.outTypes[0].kind == kSpendingPayments);
+		CHECK_EQUAL(report.outTypes[0].amount.ToString(), "KUDOS:16.5");
+		CHECK(report.outTypes[0].count == 5);
+		CHECK(report.outTypes[1].kind == kSpendingPeople);
+		CHECK(report.outTypes[2].kind == kSpendingBank);
+		CHECK(report.outTypes[3].kind == kSpendingFees);
+		CHECK_EQUAL(report.outTypes[3].amount.ToString(), "KUDOS:0.36");
+	}
+	CHECK(report.inTypes.size() == 2u);
+	if (report.inTypes.size() == 2) {
+		CHECK(report.inTypes[0].kind == kSpendingWithdrawn);
+		CHECK_EQUAL(report.inTypes[0].amount.ToString(), "KUDOS:49.9");
+		CHECK(report.inTypes[1].kind == kSpendingRefunds);
+		CHECK_EQUAL(report.inTypes[1].amount.ToString(), "KUDOS:1.99");
+		CHECK(report.inTypes[1].count == 1);
+	}
+
 	// the categories make up the money out
 	Amount sum = Amount::Zero("KUDOS");
 	for (size_t i = 0; i < report.categories.size(); i++)
@@ -642,6 +669,24 @@ TestSpending()
 	CHECK(report.buckets.size() == 5u);
 		// from Sunday March 1: Feb 23 is not included, the weeks start at
 		// the period's start
+
+	// money received from people, and coins paid back by the exchange
+	std::vector<TransactionSummary> received;
+	received.push_back(SpendingTransaction("peer-push-credit", kMarch + 1,
+		"done", "KUDOS:5", "KUDOS:4.99"));
+	received.push_back(SpendingTransaction("peer-pull-credit", kMarch + 2,
+		"done", "KUDOS:2", "KUDOS:2"));
+	received.push_back(SpendingTransaction("recoup", kMarch + 3,
+		"done", "KUDOS:1", "KUDOS:1"));
+	CHECK(BuildSpendingReport(received, "KUDOS", kMarch, kApril,
+		kSpendingMonth, 5, report));
+	CHECK(report.inTypes.size() == 2u && report.outTypes.empty());
+	if (report.inTypes.size() == 2) {
+		CHECK(report.inTypes[0].kind == kSpendingReceived);
+		CHECK_EQUAL(report.inTypes[0].amount.ToString(), "KUDOS:6.99");
+		CHECK(report.inTypes[0].count == 2);
+		CHECK(report.inTypes[1].kind == kSpendingRecouped);
+	}
 
 	if (oldZone != NULL)
 		setenv("TZ", savedZone.c_str(), 1);
@@ -867,6 +912,47 @@ TestPaymentOffer()
 	CHECK(ParsePaymentOffer(transaction, "", choices, offer));
 	CHECK(offer.choiceCount == 2);
 
+	// each choice with what the contract says about it, as the demo
+	// merchant sends a v1 order
+	CHECK(JsonValue::Parse("{\"automaticExecution\": false, "
+		"\"defaultChoiceIndex\": 1, \"choices\": ["
+		"{\"amountRaw\": \"KUDOS:2\", \"amountEffective\": \"KUDOS:2.01\", "
+		"\"status\": \"payment-possible\", \"tokenDetails\": "
+		"{\"tokensRequested\": 0, \"tokensAvailable\": 0}}, "
+		"{\"amountRaw\": \"KUDOS:30\", \"amountEffective\": \"KUDOS:30.1\", "
+		"\"status\": \"payment-possible\"}, "
+		"{\"amountRaw\": \"KUDOS:0\", \"status\": \"insufficient-balance\", "
+		"\"tokenDetails\": {\"tokensRequested\": 1, \"tokensAvailable\": 0}}], "
+		"\"contractTerms\": {\"token_families\": {\"month\": {\"name\": "
+		"\"Monthly pass\"}}, \"choices\": ["
+		"{\"amount\": \"KUDOS:2\", \"description\": \"One coffee\", "
+		"\"inputs\": [], \"outputs\": []}, "
+		"{\"amount\": \"KUDOS:30\", \"description\": \"A month\", "
+		"\"inputs\": [], \"outputs\": [{\"type\": \"token\", "
+		"\"token_family_slug\": \"month\", \"count\": 1}, {\"type\": "
+		"\"token\", \"token_family_slug\": \"cup\", \"count\": 3}]}, "
+		"{\"amount\": \"KUDOS:0\", \"inputs\": [{\"type\": \"token\", "
+		"\"token_family_slug\": \"month\"}], \"outputs\": []}]}}",
+		choices));
+	CHECK(ParsePaymentOffer(transaction, "", choices, offer));
+	CHECK(offer.choices.size() == 3u && offer.defaultChoice == 1);
+	if (offer.choices.size() == 3) {
+		CHECK(offer.choices[0].index == 0);
+		CHECK_EQUAL(offer.choices[0].description, "One coffee");
+		CHECK_EQUAL(offer.choices[0].total, "KUDOS:2.01");
+		CHECK(offer.choices[0].Payable());
+		CHECK_EQUAL(offer.choices[1].price, "KUDOS:30");
+		CHECK(offer.choices[1].receives.size() == 2u);
+		if (offer.choices[1].receives.size() == 2) {
+			CHECK_EQUAL(offer.choices[1].receives[0], "Monthly pass");
+			CHECK_EQUAL(offer.choices[1].receives[1], "3 × cup");
+		}
+		CHECK(!offer.choices[2].Payable());
+		CHECK(offer.choices[2].tokensRequested == 1
+			&& offer.choices[2].tokensAvailable == 0);
+		CHECK_EQUAL(offer.choices[2].description, "");
+	}
+
 	// wallet-core 1.2.x: status from the prepare result, total in the
 	// transaction
 	CHECK(JsonValue::Parse("{\"type\": \"payment\", \"transactionId\": "
@@ -924,6 +1010,35 @@ TestBankWithdrawal()
 	CHECK_EQUAL(withdrawal.exchange, "https://exchange.example/");
 	CHECK_EQUAL(withdrawal.minAmount, "KUDOS:1");
 	CHECK_EQUAL(withdrawal.maxAmount, "");
+	// one exchange is no choice
+	CHECK(withdrawal.exchanges.empty());
+
+	// the bank leaves the exchange open: those of its currency, once each
+	CHECK(JsonValue::Parse("{\"transactionId\": \"txn:withdrawal:C\", "
+		"\"info\": {\"status\": \"pending\", \"currency\": \"KUDOS\", "
+		"\"amount\": \"KUDOS:5\", \"defaultExchangeBaseUrl\": "
+		"\"https://b.example/\", \"editableExchange\": true, "
+		"\"possibleExchanges\": [{\"exchangeBaseUrl\": \"https://a.example/\", "
+		"\"currency\": \"KUDOS\"}, {\"exchangeBaseUrl\": "
+		"\"https://b.example/\", \"currency\": \"KUDOS\"}, "
+		"{\"exchangeBaseUrl\": \"https://a.example/\", \"currency\": "
+		"\"KUDOS\"}, {\"exchangeBaseUrl\": \"https://chf.example/\", "
+		"\"currency\": \"CHF\"}]}}", result));
+	CHECK(ParseBankWithdrawal(result, withdrawal));
+	CHECK_EQUAL(withdrawal.exchange, "https://b.example/");
+	CHECK(withdrawal.exchanges.size() == 2u);
+	if (withdrawal.exchanges.size() == 2) {
+		CHECK_EQUAL(withdrawal.exchanges[0], "https://a.example/");
+		CHECK_EQUAL(withdrawal.exchanges[1], "https://b.example/");
+	}
+	// the same list when the bank fixes the exchange: no choice
+	CHECK(JsonValue::Parse("{\"transactionId\": \"txn:withdrawal:D\", "
+		"\"info\": {\"status\": \"pending\", \"currency\": \"KUDOS\", "
+		"\"amount\": \"KUDOS:5\", \"editableExchange\": false, "
+		"\"possibleExchanges\": [{\"exchangeBaseUrl\": \"https://a.example/\"}, "
+		"{\"exchangeBaseUrl\": \"https://b.example/\"}]}}", result));
+	CHECK(ParseBankWithdrawal(result, withdrawal));
+	CHECK(withdrawal.exchanges.empty());
 
 	// an editable amount with the bank's suggestion, to fill in the field
 	CHECK(JsonValue::Parse("{\"transactionId\": \"txn:withdrawal:E\", "
@@ -1166,6 +1281,292 @@ TestMarkdown()
 }
 
 
+static void
+WriteFile(const std::string& path, const std::string& content)
+{
+	FILE* file = fopen(path.c_str(), "wb");
+	if (file != NULL) {
+		fwrite(content.data(), 1, content.size(), file);
+		fclose(file);
+	}
+}
+
+
+static std::string
+ReadFile(const std::string& path)
+{
+	std::string content;
+	FILE* file = fopen(path.c_str(), "rb");
+	if (file == NULL)
+		return "(missing)";
+	char buffer[256];
+	size_t length;
+	while ((length = fread(buffer, 1, sizeof(buffer), file)) > 0)
+		content.append(buffer, length);
+	fclose(file);
+	return content;
+}
+
+
+static bool
+FileExists(const std::string& path)
+{
+	return access(path.c_str(), F_OK) == 0;
+}
+
+
+static void
+TestWalletFiles()
+{
+	char pattern[] = "/tmp/skeiwallet-files-XXXXXX";
+	const char* made = mkdtemp(pattern);
+	CHECK(made != NULL);
+	if (made == NULL)
+		return;
+	std::string directory(made);
+	std::string database = directory + "/wallet.sqlite3";
+	std::string backup = directory + "/backup.sqlite3";
+	std::string sqlite("SQLite format 3", 16);
+
+	WriteFile(database, sqlite + "current");
+	WriteFile(database + "-journal", "journal");
+	WriteFile(backup, sqlite + "backup");
+	WriteFile(directory + "/corrupt.sqlite3", "\x8f\x12random bytes, no header");
+	CHECK(IsSqliteFile(backup));
+	CHECK(!IsSqliteFile(directory + "/corrupt.sqlite3"));
+	CHECK(!IsSqliteFile(directory + "/none.sqlite3"));
+
+	// only one with wallet-core's tables is a wallet
+	WriteFile(directory + "/other.sqlite3",
+		sqlite + "CREATE TABLE recipes(name TEXT)");
+	WriteFile(directory + "/wallet-like.sqlite3", sqlite
+		+ "CREATE TABLE object_stores(id) CREATE TABLE object_data(id)");
+	CHECK(!IsWalletDatabase(directory + "/other.sqlite3"));
+	CHECK(IsWalletDatabase(directory + "/wallet-like.sqlite3"));
+	CHECK(!IsWalletDatabase(directory + "/corrupt.sqlite3"));
+
+	// a file that is no database is refused, and nothing moves
+	DatabaseSwap swap;
+	std::string error;
+	CHECK(!ReplaceDatabase(database, directory + "/corrupt.sqlite3", ".old",
+		swap, error));
+	CHECK(!error.empty());
+	CHECK_EQUAL(ReadFile(database), sqlite + "current");
+	CHECK(FileExists(database + "-journal"));
+
+	// the database and its journal are set aside, the backup copied
+	CHECK(ReplaceDatabase(database, backup, ".old", swap, error));
+	CHECK_EQUAL(ReadFile(database), sqlite + "backup");
+	CHECK_EQUAL(ReadFile(database + ".old"), sqlite + "current");
+	CHECK_EQUAL(ReadFile(database + ".old-journal"), "journal");
+	CHECK(!FileExists(database + "-journal"));
+	CHECK_EQUAL(ReadFile(backup), sqlite + "backup");
+	CHECK(swap.moved.size() == 2u);
+
+	// a name already taken stops it before anything moves
+	DatabaseSwap again;
+	CHECK(!ReplaceDatabase(database, backup, ".old", again, error));
+	CHECK_EQUAL(ReadFile(database), sqlite + "backup");
+
+	// undone: the old files are back, the restored one is kept aside
+	WriteFile(database + "-wal", "made by wallet-core");
+	CHECK(UndoReplaceDatabase(swap, error));
+	CHECK_EQUAL(ReadFile(database), sqlite + "current");
+	CHECK_EQUAL(ReadFile(database + "-journal"), "journal");
+	CHECK_EQUAL(ReadFile(database + ".failed"), sqlite + "backup");
+	CHECK_EQUAL(ReadFile(database + "-wal.failed"), "made by wallet-core");
+	CHECK(!FileExists(database + "-wal"));
+	CHECK(!FileExists(database + ".old"));
+
+	// automatic backups: only their own names are listed and pruned
+	time_t now = 1796990000;
+	std::string stem = AutoBackupStem(now);
+	CHECK(stem.compare(0, 16, "SkeiWallet-auto-") == 0 && stem.size() == 31);
+	CHECK(IsAutoBackupName(stem + ".sqlite3"));
+	CHECK(!IsAutoBackupName(stem));
+	CHECK(!IsAutoBackupName("SkeiWallet-2026-12-11.sqlite3"));
+	CHECK(!IsAutoBackupName("SkeiWallet-auto-2026121-1530001.sqlite3"));
+	const char* names[] = { "SkeiWallet-auto-20261201-100000.sqlite3",
+		"SkeiWallet-auto-20261203-100000.sqlite3",
+		"SkeiWallet-auto-20261202-100000.sqlite3",
+		"SkeiWallet-2026-12-01.sqlite3", "notes.txt" };
+	for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++)
+		WriteFile(directory + "/" + names[i], sqlite);
+	std::vector<std::string> listed = ListAutoBackups(directory);
+	CHECK(listed.size() == 3u);
+	if (listed.size() == 3)
+		CHECK_EQUAL(listed[0], names[0]);
+	CHECK(PruneAutoBackups(directory, 2) == 1);
+	CHECK(!FileExists(directory + "/" + names[0]));
+	CHECK(FileExists(directory + "/" + names[1]));
+	CHECK(FileExists(directory + "/SkeiWallet-2026-12-01.sqlite3"));
+	CHECK(PruneAutoBackups(directory, 5) == 0);
+
+	DIR* dir = opendir(directory.c_str());
+	if (dir != NULL) {
+		while (struct dirent* entry = readdir(dir)) {
+			if (strcmp(entry->d_name, ".") != 0
+				&& strcmp(entry->d_name, "..") != 0)
+				unlink((directory + "/" + entry->d_name).c_str());
+		}
+		closedir(dir);
+	}
+	rmdir(directory.c_str());
+}
+
+
+static JsonValue
+Notification(const char* json)
+{
+	JsonValue value;
+	JsonValue::Parse(json, value);
+	return value;
+}
+
+
+static void
+TestNotifications()
+{
+	// what each notification refreshes; progress refreshes nothing, an
+	// unknown type everything
+	CHECK(NotificationRefresh(Notification("{\"type\":\"idle\"}"))
+		== kRefreshNothing);
+	CHECK(NotificationRefresh(Notification(
+		"{\"type\":\"balance-refresh-info-changed\"}")) == kRefreshNothing);
+	CHECK(NotificationRefresh(Notification(
+		"{\"type\":\"task-observability-event\"}")) == kRefreshNothing);
+	CHECK(NotificationRefresh(Notification(
+		"{\"type\":\"balance-change\"}"))
+		== (kRefreshBalances | kRefreshTransactions));
+	CHECK((NotificationRefresh(Notification(
+		"{\"type\":\"exchange-state-transition\"}")) & kRefreshExchanges)
+		!= 0);
+	CHECK(NotificationRefresh(Notification(
+		"{\"type\":\"bank-account-change\"}")) == kRefreshBankAccounts);
+	CHECK(NotificationRefresh(Notification(
+		"{\"type\":\"something-new\"}")) == kRefreshEverything);
+	CHECK(NotificationRefresh(Notification("{}")) == kRefreshEverything);
+
+	CHECK_EQUAL(TransactionTypeOfId("txn:peer-push-credit:ABC"),
+		"peer-push-credit");
+	CHECK_EQUAL(TransactionTypeOfId("txn:withdrawal"), "");
+	CHECK_EQUAL(TransactionTypeOfId("withdrawal:ABC"), "");
+
+	// a withdrawal that has just finished, as wallet-core 1.6 tells it
+	FinishedTransaction finished;
+	CHECK(ParseFinishedTransaction(Notification("{\"type\":"
+		"\"transaction-state-transition\",\"transactionId\":"
+		"\"txn:withdrawal:4Z2F\",\"oldTxState\":{\"major\":\"pending\","
+		"\"minor\":\"withdraw-coins\"},\"newTxState\":{\"major\":"
+		"\"done\"}}"), finished));
+	CHECK_EQUAL(finished.type, "withdrawal");
+	CHECK_EQUAL(finished.state, "done");
+	CHECK_EQUAL(finished.transactionId, "txn:withdrawal:4Z2F");
+	CHECK(ShouldAnnounce(finished));
+
+	// not finished, finished before, or housekeeping
+	CHECK(!ParseFinishedTransaction(Notification("{\"type\":"
+		"\"transaction-state-transition\",\"transactionId\":"
+		"\"txn:payment:X\",\"oldTxState\":{\"major\":\"dialog\"},"
+		"\"newTxState\":{\"major\":\"pending\"}}"), finished));
+	CHECK(!ParseFinishedTransaction(Notification("{\"type\":"
+		"\"transaction-state-transition\",\"transactionId\":"
+		"\"txn:payment:X\",\"oldTxState\":{\"major\":\"done\"},"
+		"\"newTxState\":{\"major\":\"done\"}}"), finished));
+	CHECK(!ParseFinishedTransaction(Notification("{\"type\":"
+		"\"transaction-state-transition\",\"transactionId\":"
+		"\"txn:refresh:X\",\"oldTxState\":{\"major\":\"pending\"},"
+		"\"newTxState\":{\"major\":\"done\"}}"), finished));
+	CHECK(!ParseFinishedTransaction(Notification(
+		"{\"type\":\"balance-change\"}"), finished));
+
+	// what is announced
+	FinishedTransaction payment;
+	payment.type = "payment";
+	payment.state = "done";
+	CHECK(!ShouldAnnounce(payment));
+	payment.state = "failed";
+	CHECK(ShouldAnnounce(payment));
+	payment.state = "aborted";
+	CHECK(!ShouldAnnounce(payment));
+	FinishedTransaction sent;
+	sent.type = "peer-push-debit";
+	sent.state = "done";
+	CHECK(!ShouldAnnounce(sent));
+	sent.state = "expired";
+	CHECK(ShouldAnnounce(sent));
+	FinishedTransaction deposit;
+	deposit.type = "deposit";
+	deposit.state = "done";
+	CHECK(ShouldAnnounce(deposit));
+}
+
+
+static void
+TestHistoryCsv()
+{
+	TransactionSummary filtered;
+	filtered.incoming = true;
+	filtered.stateMajor = "pending";
+	CHECK(MatchesHistoryFilter(filtered, kHistoryAll));
+	CHECK(MatchesHistoryFilter(filtered, kHistoryIn));
+	CHECK(!MatchesHistoryFilter(filtered, kHistoryOut));
+	CHECK(MatchesHistoryFilter(filtered, kHistoryUnfinished));
+	filtered.stateMajor = "dialog";
+	CHECK(MatchesHistoryFilter(filtered, kHistoryUnfinished));
+	filtered.stateMajor = "done";
+	CHECK(!MatchesHistoryFilter(filtered, kHistoryUnfinished));
+	filtered.stateMajor = "expired";
+	CHECK(!MatchesHistoryFilter(filtered, kHistoryUnfinished));
+
+	CHECK_EQUAL(CsvField("plain"), "plain");
+	CHECK_EQUAL(CsvField("a, b"), "\"a, b\"");
+	CHECK_EQUAL(CsvField("say \"hi\""), "\"say \"\"hi\"\"\"");
+	CHECK_EQUAL(CsvField("two\nlines"), "\"two\nlines\"");
+	// formulas from a merchant's text stay text
+	CHECK_EQUAL(CsvField("=HYPERLINK(1)"), "'=HYPERLINK(1)");
+	CHECK_EQUAL(CsvField("+39 123"), "'+39 123");
+	CHECK_EQUAL(CsvField("-5"), "'-5");
+	CHECK_EQUAL(CsvField("@sum"), "'@sum");
+	CHECK_EQUAL(CsvField("=a,b"), "\"'=a,b\"");
+
+	const char* savedZone = getenv("TZ");
+	std::string oldZone(savedZone != NULL ? savedZone : "");
+	setenv("TZ", "UTC", 1);
+	tzset();
+
+	std::vector<TransactionSummary> rows(2);
+	rows[0].transactionId = "txn:payment:A";
+	rows[0].type = "payment";
+	rows[0].stateMajor = "done";
+	rows[0].timestamp = 1796990000;
+	rows[0].incoming = false;
+	Amount::Parse("KUDOS:4", rows[0].amountRaw);
+	Amount::Parse("KUDOS:4.25", rows[0].amountEffective);
+	rows[0].summary = "Demo shop – Book, \"used\"";
+	rows[1].transactionId = "txn:withdrawal:B";
+	rows[1].type = "withdrawal";
+	rows[1].stateMajor = "done";
+	rows[1].timestamp = 1796980000;
+	rows[1].incoming = true;
+	Amount::Parse("KUDOS:20", rows[1].amountRaw);
+	Amount::Parse("KUDOS:19.9", rows[1].amountEffective);
+	rows[1].summary = "exchange.demo.taler.net";
+	CHECK_EQUAL(HistoryCsv(rows),
+		"date,type,state,description,amount,fees,currency,transaction id\r\n"
+		"2026-12-11 11:53:20,payment,done,\"Demo shop – Book, \"\"used\"\"\","
+			"-4.25,0.25,KUDOS,txn:payment:A\r\n"
+		"2026-12-11 09:06:40,withdrawal,done,exchange.demo.taler.net,"
+			"19.90,0.10,KUDOS,txn:withdrawal:B\r\n");
+
+	if (savedZone != NULL)
+		setenv("TZ", oldZone.c_str(), 1);
+	else
+		unsetenv("TZ");
+	tzset();
+}
+
+
 int
 main()
 {
@@ -1186,6 +1587,9 @@ main()
 	TestBankTransfer();
 	TestIdentityCheck();
 	TestMarkdown();
+	TestWalletFiles();
+	TestNotifications();
+	TestHistoryCsv();
 
 	printf("%d checks, %d failures\n", static_cast<int>(sChecks),
 		static_cast<int>(sFailures));

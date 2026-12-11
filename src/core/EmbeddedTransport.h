@@ -12,6 +12,8 @@
 #include <pthread.h>
 
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "WalletTransport.h"
 
@@ -48,6 +50,16 @@ private:
 			pthread_cond_t		fCondition;
 			bool				fStopping;
 			bool				fShutdownAcknowledged;
+
+			// wallet-core answers nothing before "init": if it fails, the
+			// requests sent meanwhile are failed here instead
+			enum {
+				kInitWaiting,
+				kInitDone,
+				kInitFailed
+			}					fInitState;
+			std::vector<std::pair<std::string, std::string> >
+								fWaiting;	// id, operation
 };
 
 #endif	// EW_WITH_EMBEDDED

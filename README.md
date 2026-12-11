@@ -15,10 +15,11 @@ If SkeiWallet saves you time, consider supporting development: [![Buy Me A Coffe
 ## Features
 
 * Native Haiku GUI built entirely with the Be API
-* Balance and transaction history, with pending items highlighted
-* Pay for orders with `taler://pay` links, with fees shown before you confirm
+* Balance and transaction history, with pending items highlighted; search it, filter money in, out or not finished, and export it as CSV
+* Pay for orders with `taler://pay` links, with fees shown before you confirm; when the shop offers several ways to pay (a single item or a subscription, say), choose one
+
 * Pay with a shop's `taler://pay-template` link, opened from the menu or the clipboard, choosing the amount and the purpose when the shop leaves them open
-* Withdraw from banks that offer GNU Taler, accepting the exchange's terms in the app, and choosing the amount when the bank leaves it to the wallet
+* Withdraw from banks that offer GNU Taler, accepting the exchange's terms in the app, and choosing the amount and the exchange when the bank leaves them to the wallet
 * Withdraw by bank transfer from any bank: recipient, account, amount, and subject, each with a Copy button; a `taler://withdraw-exchange` link picks the exchange and the amount
 * Send money to a person with a `taler://pay-push` link and QR code; it comes back if nobody accepts it in time
 * Request money with a `taler://pay-pull` link, and pay requests you receive
@@ -28,7 +29,8 @@ If SkeiWallet saves you time, consider supporting development: [![Buy Me A Coffe
 * Refunds, from `taler://refund` links or on demand from a completed payment
 * Statistics: money in and out by day, week or month, where the money went (by shop, people, bank transfers, fees), and a table of the same figures
 * Exchange manager: add, read and accept terms, remove (with a warning when coins would be lost)
-* Wallet backup and restore
+* Wallet backup and restore, and automatic backups shortly after money moves
+* Desktop notifications when money arrives, a transfer to the bank completes, money sent comes back, or a transaction fails
 * Opens `taler://` links from the menu or the clipboard
 * Talks to wallet-core as a separate service (`taler-wallet-cli`), or runs it built in, without Node.js
 * Localized: English and Italian
@@ -94,15 +96,49 @@ those you no longer use.
 **Wallet ▸ Statistics…** shows how much money came into the wallet and
 went out of it over the last 30 days, 3 months, 12 months or since the
 first transaction, and where it went: each shop, money sent to people,
-transfers to bank accounts, and the fees. Point at a column or a bar, or
-select it with the arrow keys, to read its figures; the **Table** tab
-lists them all. Money counts once it has arrived, and once it has left:
+transfers to bank accounts, and the fees. The **By type** tab splits the
+money in (withdrawals, money received, refunds) and the money out
+(payments, money sent, transfers, fees) into two rings. Point at a
+column, a bar or a slice, or select it with the arrow keys, to read its
+figures; the **Table** tab lists them all. Money counts once it has arrived, and once it has left:
 a transfer still on its way to the bank has left. Failed and cancelled
 transactions count for nothing, and so do payments and requests you have
 not accepted yet. Refunds count as money in; they are not taken off what
 you spent at the shop.
 
 ![Statistics](docs/screenshots/skeiwallet-statistics.png)
+
+The **By type** tab splits the same money in and out into two rings, by
+kind of transaction.
+
+![Money in and out by type](docs/screenshots/skeiwallet-statistics-by-type.png)
+
+### Backups
+
+**SkeiWallet ▸ Settings…** turns on automatic backups (they are on from
+the start): a minute after money arrives or leaves, the wallet is saved
+to a folder, `~/config/settings/SkeiWallet/Backups` unless you choose
+another, and only the latest ones are kept (10 unless you choose).
+Empty wallets are not backed up, so a new empty wallet never pushes the
+backups of the old one out of the folder. The backups contain the coins:
+whoever has the files can spend them.
+
+**Wallet ▸ Restore from a backup…** puts a backup in place of the wallet.
+With the built-in wallet-core, SkeiWallet stops it, sets the wallet's
+database aside (renamed `….before-restore-<date>`, never deleted), copies
+the backup in its place and starts it again; if the backup cannot be
+opened, the old database is put back. With a separate wallet service,
+the service imports the backup itself.
+
+The same window turns the desktop notifications on or off.
+
+### Export the history
+
+**Wallet ▸ Export the history…** saves the whole history as a CSV file
+for a spreadsheet: date, type, state, description, amount (negative when
+money left), fees, currency and transaction ID. It also lists the
+refreshes the list leaves out (wallet-core renewing coins, at a small
+fee), whose amounts are part of what the wallet spent.
 
 The screenshots show test data from the fake wallet service in `tests/`,
 on Haiku R1/beta6 (x86_64, in QEMU).
@@ -213,8 +249,11 @@ the demo's sandbox shop with a partial refund, payments with
 `taler://pay-template` links (on templates it creates and removes), a
 `taler://withdraw-exchange` link, a withdrawal from the bank whose
 amount the wallet chooses, the remembered bank accounts with the most
-that can be transferred or sent, and the statistics, whose money in
-minus money out must give the balance. It needs
+that can be transferred or sent, the statistics, whose money in
+minus money out must give the balance, an order with two choices paid
+with the second (a total other than the one shown is refused), the
+notifications of what finished, and a backup that must open as a wallet
+with the same balance and history. It needs
 internet access and libtalerwalletcore (`QTART_BUILD` if it is not in
 `<tree>/build`).
 
@@ -223,7 +262,7 @@ internet access and libtalerwalletcore (`QTART_BUILD` if it is not in
 Version 0.1, in development.
 
 * **Portable core** (`src/core`): builds without warnings with
-  `-Wall -Wextra -Werror` on Haiku R1/beta6 (gcc 15.3) and Linux; 421
+  `-Wall -Wextra -Werror` on Haiku R1/beta6 (gcc 15.3) and Linux; 544
   unit checks pass, clean under ASan/UBSan and TSan on Linux.
 * **Haiku x86_64** (R1/beta6, in QEMU), tested with real money from the
   GNU Taler demo (KUDOS) against wallet-core 1.2.1 and 1.6.52-187:
@@ -241,16 +280,34 @@ Version 0.1, in development.
   Haiku window, with the fake service only. The same goes for a bank
   withdrawal whose amount the wallet chooses, the remembered bank
   accounts, the **All** buttons and the statistics.
+
+  Orders with several choices and backups were tested against the demo
+  with `make demotest`; in the Haiku window, with the fake service, like
+  the choice of the exchange (the demo bank offers only one), the
+  search, the CSV export, the settings and a desktop notification for
+  money received. Which wallet-core events trigger the notifications
+  was measured against the demo.
 * **Built-in wallet-core**: tested on Haiku x86_64 with quickjs-tart and
   wallet-core 1.6.52-187. It opened the CLI's database and completed a
   real withdrawal by bank transfer, with no Node.js running.
 * **RenkuOS ARM**: cross-compiled with the RenkuOS ARM toolchain and run
-  on a Toshiba AC100 against the fake service.
-* **Known issue**: with wallet-core 1.6.52-187, restoring a backup fails
-  inside wallet-core (`FOREIGN KEY constraint failed`). wallet-core leaves
-  the wallet unchanged and SkeiWallet says so. The backup file itself is
-  valid: until the bug is fixed, run the wallet service on a copy of it
+  on a Toshiba AC100, against the fake service and with the built-in
+  wallet-core on real demo money. There, restoring a backup over a
+  copy of a wallet replaced the database and kept the old one; a
+  backup wallet-core could not open was set aside and the old wallet put
+  back; files that are not wallets were refused.
+* **Known issue**: with a separate wallet service, restoring goes through
+  wallet-core's `importDbFromFile`. With `taler-wallet-cli` 1.6.52-187 on
+  Haiku that failed for one wallet (`FOREIGN KEY constraint failed`);
+  wallet-core left the wallet unchanged and SkeiWallet says so. The
+  built-in wallet-core of the same version imported other wallets
+  without error, and with it SkeiWallet restores by replacing the
+  database instead. With the service, the backup file is valid as a
+  wallet: run the service on a copy of it
   (`taler-wallet-cli --wallet-db=<copy> advanced serve …`).
+* **Not supported**: shop links for carts and paywalls
+  (`inventory-cart` and `paivana` templates), and templates that offer
+  choices (the demo merchant refuses them without an amount).
 
 ## Documentation
 

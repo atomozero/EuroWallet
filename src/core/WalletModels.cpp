@@ -7,6 +7,8 @@
 
 #include "WalletModels.h"
 
+#include <stdio.h>
+
 #include <algorithm>
 
 #include "Payto.h"
@@ -264,10 +266,77 @@ ParseTransactions(const JsonValue& result,
 }
 
 
+bool
+MatchesHistoryFilter(const TransactionSummary& transaction,
+	HistoryFilter filter)
+{
+	switch (filter) {
+		case kHistoryIn:
+			return transaction.incoming;
+		case kHistoryOut:
+			return !transaction.incoming;
+		case kHistoryUnfinished:
+		{
+			const std::string& major = transaction.stateMajor;
+			return major != "done" && major != "failed" && major != "aborted"
+				&& major != "expired" && major != "deleted";
+		}
+		case kHistoryAll:
+		default:
+			return true;
+	}
+}
+
+
+PaymentChoice::PaymentChoice()
+	:
+	index(0),
+	tokensRequested(0),
+	tokensAvailable(0)
+{
+}
+
+
+bool
+PaymentChoice::Payable() const
+{
+	return status == "payment-possible" && !total.empty();
+}
+
+
 PaymentOffer::PaymentOffer()
 	:
-	choiceCount(0)
+	choiceCount(0),
+	defaultChoice(-1)
 {
+}
+
+
+// "2 × Monthly subscription" for the token outputs of a choice
+static std::vector<std::string>
+ChoiceOutputs(const JsonValue& outputs, const JsonValue& families)
+{
+	std::vector<std::string> receives;
+	for (size_t i = 0; i < outputs.Size(); i++) {
+		const JsonValue& output = outputs.At(i);
+		if (output.Get("type").AsString() != "token")
+			continue;
+		std::string slug = output.Get("token_family_slug").AsString();
+		std::string name = families.Get(slug).Get("name").AsString();
+		if (name.empty())
+			name = slug;
+		int64 count = output.Get("count").AsInt(1);
+		if (count < 1)
+			count = 1;
+		std::string text;
+		if (count > 1) {
+			char number[24];
+			snprintf(number, sizeof(number), "%lld × ", (long long)count);
+			text = number;
+		}
+		receives.push_back(text + name);
+	}
+	return receives;
 }
 
 
@@ -300,14 +369,38 @@ ParsePaymentOffer(const JsonValue& transaction, const std::string& prepareStatus
 	}
 
 	const JsonValue& list = choices.Get("choices");
-	if (list.IsArray() && list.Size() > 0) {
-		const JsonValue& choice = list.At(0);
-		offer.choiceCount = (int32)list.Size();
-		offer.status = choice.Get("status").AsString();
-		if (!choice.Get("amountRaw").AsString().empty())
-			offer.price = choice.Get("amountRaw").AsString();
+	const JsonValue& contract = choices.Get("contractTerms");
+	for (size_t i = 0; list.IsArray() && i < list.Size(); i++) {
+		const JsonValue& entry = list.At(i);
+		const JsonValue& terms = contract.Get("choices").At(i);
+		PaymentChoice choice;
+		choice.index = (int32)i;
+		choice.description = terms.Get("description").AsString();
+		choice.price = entry.Get("amountRaw").AsString();
+		if (choice.price.empty())
+			choice.price = terms.Get("amount").AsString();
 		// missing when the balance does not suffice
-		offer.total = choice.Get("amountEffective").AsString();
+		choice.total = entry.Get("amountEffective").AsString();
+		choice.status = entry.Get("status").AsString();
+		const JsonValue& tokens = entry.Get("tokenDetails");
+		choice.tokensRequested = (int32)tokens.Get("tokensRequested").AsInt();
+		choice.tokensAvailable = (int32)tokens.Get("tokensAvailable").AsInt();
+		choice.receives = ChoiceOutputs(terms.Get("outputs"),
+			contract.Get("token_families"));
+		offer.choices.push_back(choice);
+	}
+	if (!offer.choices.empty()) {
+		const PaymentChoice& first = offer.choices[0];
+		offer.choiceCount = (int32)offer.choices.size();
+		offer.status = first.status;
+		if (!first.price.empty())
+			offer.price = first.price;
+		offer.total = first.total;
+		const JsonValue& index = choices.Get("defaultChoiceIndex");
+		if (!index.IsNull() && index.AsInt(-1) >= 0
+			&& index.AsInt(-1) < (int64)offer.choices.size()) {
+			offer.defaultChoice = (int32)index.AsInt();
+		}
 	}
 
 	_offer = offer;
@@ -403,6 +496,27 @@ ParseBankWithdrawal(const JsonValue& result, BankWithdrawal& _withdrawal)
 	withdrawal.currency = info.Get("currency").AsString();
 	if (withdrawal.currency.empty())
 		withdrawal.currency = CurrencyOf(withdrawal.amount);
+
+	// a choice only when the bank leaves it open and there is one to make
+	const JsonValue& possible = info.Get("possibleExchanges");
+	if (info.Get("editableExchange").AsBool()) {
+		for (size_t i = 0; i < possible.Size(); i++) {
+			const JsonValue& entry = possible.At(i);
+			std::string url = entry.Get("exchangeBaseUrl").AsString();
+			std::string currency = entry.Get("currency").AsString();
+			if (url.empty() || (!withdrawal.currency.empty()
+					&& !currency.empty() && currency != withdrawal.currency)) {
+				continue;
+			}
+			if (std::find(withdrawal.exchanges.begin(),
+					withdrawal.exchanges.end(), url)
+					== withdrawal.exchanges.end()) {
+				withdrawal.exchanges.push_back(url);
+			}
+		}
+		if (withdrawal.exchanges.size() < 2)
+			withdrawal.exchanges.clear();
+	}
 	withdrawal.minAmount = info.Get("minAmount").AsString();
 	// libeufin-bank names a minimum of 0
 	Amount minimum;

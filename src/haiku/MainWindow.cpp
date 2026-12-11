@@ -21,11 +21,15 @@
 #include <LayoutBuilder.h>
 #include <Menu.h>
 #include <MenuBar.h>
+#include <MenuField.h>
 #include <MenuItem.h>
 #include <Mime.h>
+#include <PopUpMenu.h>
 #include <Resources.h>
 #include <SeparatorView.h>
+#include <StringFormat.h>
 #include <StringView.h>
+#include <TextControl.h>
 #include <TimeFormat.h>
 
 #include <vector>
@@ -44,6 +48,8 @@
 
 
 static const uint32 kMsgShowTransaction = 'shtx';
+static const uint32 kMsgSearchChanged = 'srch';
+static const uint32 kMsgFilterChanged = 'fltr';
 
 static const float kBalanceFontScale = 2.2f;
 static const float kNoticeTitleFontScale = 1.2f;
@@ -118,6 +124,8 @@ MainWindow::MainWindow()
 			100 + kWindowHeightEms * be_plain_font->Size()),
 		B_TRANSLATE_SYSTEM_NAME("SkeiWallet"), B_TITLED_WINDOW,
 		B_AUTO_UPDATE_SIZE_LIMITS | B_QUIT_ON_WINDOW_CLOSE),
+	fWholeHistory(false),
+	fFilter(kHistoryAll),
 	fConnected(false),
 	fHaveBalances(false)
 {
@@ -125,6 +133,7 @@ MainWindow::MainWindow()
 		.Add(_BuildMenuBar())
 		.Add(_BuildHeader())
 		.Add(new BSeparatorView(B_HORIZONTAL))
+		.Add(_BuildSearchBar())
 		.Add(_BuildList(), 1.0f)
 		.Add(new BSeparatorView(B_HORIZONTAL))
 		.Add(_BuildStatusBar());
@@ -146,6 +155,11 @@ MainWindow::_BuildMenuBar()
 	BMenu* appMenu = new BMenu(B_TRANSLATE_SYSTEM_NAME("SkeiWallet"));
 	BMenuItem* item = new BMenuItem(B_TRANSLATE("About SkeiWallet…"),
 		new BMessage(B_ABOUT_REQUESTED));
+	item->SetTarget(be_app);
+	appMenu->AddItem(item);
+	appMenu->AddSeparatorItem();
+	item = new BMenuItem(B_TRANSLATE("Settings…"),
+		new BMessage(kMsgShowSettingsWindow), ',');
 	item->SetTarget(be_app);
 	appMenu->AddItem(item);
 	appMenu->AddSeparatorItem();
@@ -188,6 +202,10 @@ MainWindow::_BuildMenuBar()
 	walletMenu->AddItem(item);
 	item = new BMenuItem(B_TRANSLATE("Restore from a backup…"),
 		new BMessage(kMsgRestoreWallet));
+	item->SetTarget(be_app);
+	walletMenu->AddItem(item);
+	item = new BMenuItem(B_TRANSLATE("Export the history…"),
+		new BMessage(kMsgExportHistory));
 	item->SetTarget(be_app);
 	walletMenu->AddItem(item);
 	walletMenu->AddSeparatorItem();
@@ -274,6 +292,43 @@ MainWindow::_BuildHeader()
 			.End()
 		.End();
 	return header;
+}
+
+
+BView*
+MainWindow::_BuildSearchBar()
+{
+	fSearchControl = new BTextControl("search", B_TRANSLATE("Search:"), "",
+		NULL);
+	fSearchControl->SetModificationMessage(new BMessage(kMsgSearchChanged));
+	fSearchControl->SetToolTip(B_TRANSLATE("Shops, descriptions, amounts, "
+		"types and states"));
+
+	BPopUpMenu* filterMenu = new BPopUpMenu("filter");
+	const char* labels[] = {
+		B_TRANSLATE("All transactions"),
+		B_TRANSLATE("Money in"),
+		B_TRANSLATE("Money out"),
+		B_TRANSLATE("Not finished")
+	};
+	for (int32 i = 0; i < 4; i++) {
+		BMessage* message = new BMessage(kMsgFilterChanged);
+		message->AddInt32("filter", i);
+		filterMenu->AddItem(new BMenuItem(labels[i], message));
+	}
+	filterMenu->ItemAt(0)->SetMarked(true);
+	fFilterField = new BMenuField("filter", B_TRANSLATE("Show:"), filterMenu);
+
+	fFoundView = MutedLabel("found", "", false);
+
+	BGroupView* bar = new BGroupView(B_HORIZONTAL, B_USE_DEFAULT_SPACING);
+	BLayoutBuilder::Group<>(bar)
+		.SetInsets(B_USE_WINDOW_INSETS, B_USE_SMALL_INSETS,
+			B_USE_WINDOW_INSETS, B_USE_SMALL_INSETS)
+		.Add(fSearchControl, 2.0f)
+		.Add(fFilterField, 0.0f)
+		.Add(fFoundView, 1.0f);
+	return bar;
 }
 
 
@@ -368,8 +423,25 @@ MainWindow::MessageReceived(BMessage* message)
 			_UpdateBalances(message->GetString("result", "{}"));
 			break;
 		case kMsgTransactionsUpdated:
-			_UpdateTransactions(message->GetString("result", "{}"));
+			_UpdateTransactions(message);
 			break;
+		case kMsgSearchChanged:
+		case kMsgFilterChanged:
+		{
+			if (message->what == kMsgFilterChanged)
+				fFilter = message->GetInt32("filter", kHistoryAll);
+			bool searching = fFilter != kHistoryAll
+				|| strlen(fSearchControl->Text()) > 0;
+			// a search goes through the whole history, which App then
+			// lists instead of the latest transactions only
+			if (searching != fWholeHistory) {
+				BMessage scope(kMsgHistoryScope);
+				scope.AddBool("whole", searching);
+				be_app->PostMessage(&scope);
+			}
+			_FillList();
+			break;
+		}
 		case kMsgSetStatus:
 			_SetActivity(message->GetString("text", ""));
 			break;
@@ -447,14 +519,74 @@ MainWindow::_UpdateBalances(const char* json)
 
 
 void
-MainWindow::_UpdateTransactions(const char* json)
+MainWindow::_UpdateTransactions(const BMessage* message)
 {
 	JsonValue result;
 	std::vector<TransactionSummary> transactions;
-	if (!JsonValue::Parse(json, result)
+	if (!JsonValue::Parse(message->GetString("result", "{}"), result)
 		|| !ParseTransactions(result, transactions)) {
 		return;
 	}
+	fTransactions = transactions;
+	fWholeHistory = message->GetBool("whole", false);
+
+	// the search started or stopped while this list was on its way
+	bool searching = fFilter != kHistoryAll
+		|| strlen(fSearchControl->Text()) > 0;
+	if (searching != fWholeHistory) {
+		BMessage scope(kMsgHistoryScope);
+		scope.AddBool("whole", searching);
+		be_app->PostMessage(&scope);
+	}
+	_FillList();
+	_MarkUpdated();
+}
+
+
+bool
+MainWindow::_Matches(const TransactionSummary& transaction,
+	const BString& query) const
+{
+	if (!MatchesHistoryFilter(transaction,
+			static_cast<HistoryFilter>(fFilter))) {
+		return false;
+	}
+	if (query.IsEmpty())
+		return true;
+
+	// what the row shows, and the order behind it
+	BString text(transaction.summary.c_str());
+	text << "\n" << transaction.description.c_str()
+		<< "\n" << transaction.merchant.c_str()
+		<< "\n" << TransactionTypeLabel(transaction.type)
+		<< "\n" << TransactionStateLabel(transaction)
+		<< "\n" << FormatAmount(transaction.amountEffective)
+		<< "\n" << FormatAmount(transaction.amountRaw);
+	if (transaction.timestamp > 0)
+		text << "\n" << FormatDateTime((time_t)transaction.timestamp);
+
+	// every word somewhere, in any case
+	int32 start = 0;
+	while (start < query.Length()) {
+		int32 end = query.FindFirst(' ', start);
+		if (end < 0)
+			end = query.Length();
+		BString word;
+		query.CopyInto(word, start, end - start);
+		start = end + 1;
+		if (!word.IsEmpty() && text.IFindFirst(word) < 0)
+			return false;
+	}
+	return true;
+}
+
+
+void
+MainWindow::_FillList()
+{
+	BString query(fSearchControl->Text());
+	query.Trim();
+	bool searching = fFilter != kHistoryAll || !query.IsEmpty();
 
 	// keep the selection across refreshes
 	std::string selectedId;
@@ -464,14 +596,28 @@ MainWindow::_UpdateTransactions(const char* json)
 		selectedId = selected->Transaction().transactionId;
 
 	fTransactionList->Clear();
-	for (size_t i = 0; i < transactions.size(); i++) {
-		TransactionRow* row = new TransactionRow(transactions[i]);
+	int32 shown = 0;
+	for (size_t i = 0; i < fTransactions.size(); i++) {
+		if (searching && !_Matches(fTransactions[i], query))
+			continue;
+		TransactionRow* row = new TransactionRow(fTransactions[i]);
 		fTransactionList->AddRow(row);
-		if (!selectedId.empty() && transactions[i].transactionId == selectedId)
+		shown++;
+		if (!selectedId.empty() && fTransactions[i].transactionId == selectedId)
 			fTransactionList->AddToSelection(row);
 	}
 
-	_MarkUpdated();
+	BString found;
+	if (searching && fWholeHistory) {
+		BStringFormat format(B_TRANSLATE("{0, plural, one{# found} "
+			"other{# found}}"));
+		format.Format(found, shown);
+	} else if (searching) {
+		// until the whole history has arrived
+		found = B_TRANSLATE("Searching…");
+	}
+	fFoundView->SetText(found.String());
+
 	_UpdateNotice();
 }
 
@@ -545,11 +691,17 @@ MainWindow::_UpdateNotice()
 		return;
 	}
 
-	if (fConnected) {
+	if (fConnected && !fTransactions.empty()) {
+		fNoticeTitleView->SetText(B_TRANSLATE("No matching transactions"));
+		fNoticeTextView->SetText(B_TRANSLATE("No transaction matches the "
+			"search and what is shown."));
+		fNoticeHintView->SetText(B_TRANSLATE("Change the search, or show "
+			"all transactions."));
+	} else if (fConnected) {
 		fNoticeTitleView->SetText(B_TRANSLATE("No transactions yet"));
 		fNoticeTextView->SetText(B_TRANSLATE("To add money, start a withdrawal "
 			"on your bank's website and open the Taler link it gives you, or "
-			"choose Wallet ▸ Withdraw by bank transfer."));
+			"choose Withdraw by bank transfer… in the Wallet menu."));
 		fNoticeHintView->SetText(B_TRANSLATE("Payments, refunds and money "
 			"received will be listed here."));
 	} else if (!fNoticeTitle.IsEmpty()) {

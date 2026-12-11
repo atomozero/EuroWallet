@@ -28,6 +28,8 @@ SRCS = \
 	QrCodeView.cpp \
 	ResultForwarder.cpp \
 	SendWindow.cpp \
+	Settings.cpp \
+	SettingsWindow.cpp \
 	ShareLinkWindow.cpp \
 	SpendingCharts.cpp \
 	SpendingWindow.cpp \
@@ -40,13 +42,16 @@ SRCS = \
 	WithdrawWindow.cpp \
 	WrappedText.cpp \
 	$(CORE)/Amount.cpp \
+	$(CORE)/HistoryCsv.cpp \
 	$(CORE)/JsonValue.cpp \
 	$(CORE)/MarkdownText.cpp \
+	$(CORE)/Notifications.cpp \
 	$(CORE)/Payto.cpp \
 	$(CORE)/Spending.cpp \
 	$(CORE)/SocketTransport.cpp \
 	$(CORE)/TalerUri.cpp \
 	$(CORE)/WalletClient.cpp \
+	$(CORE)/WalletFiles.cpp \
 	$(CORE)/WalletModels.cpp \
 	$(CORE)/WalletSocketCodec.cpp \
 	../thirdparty/qrcodegen/qrcodegen.cpp

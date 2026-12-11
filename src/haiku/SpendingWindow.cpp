@@ -166,6 +166,20 @@ SpendingWindow::SpendingWindow()
 		.Add(Heading(B_TRANSLATE("Money in and out")))
 		.Add(fInOutChart);
 
+	fInTypesChart = new DonutChartView("inTypes");
+	fInTypesChart->SetEmptyText(B_TRANSLATE("No money came in."));
+	fOutTypesChart = new DonutChartView("outTypes");
+	fOutTypesChart->SetEmptyText(B_TRANSLATE("No money went out."));
+	BGroupView* types = new BGroupView(B_VERTICAL, B_USE_SMALL_SPACING);
+	types->SetName(B_TRANSLATE("By type"));
+	BLayoutBuilder::Group<>(types)
+		.SetInsets(B_USE_DEFAULT_SPACING)
+		.Add(Heading(B_TRANSLATE("Money in and out by type")))
+		.AddGroup(B_HORIZONTAL, B_USE_DEFAULT_SPACING)
+			.Add(fInTypesChart)
+			.Add(fOutTypesChart)
+		.End();
+
 	BGroupView* destinations = new BGroupView(B_VERTICAL,
 		B_USE_SMALL_SPACING);
 	destinations->SetName(B_TRANSLATE("Where it went"));
@@ -192,6 +206,7 @@ SpendingWindow::SpendingWindow()
 
 	BTabView* tabs = new BTabView("tabs", B_WIDTH_FROM_LABEL);
 	tabs->AddTab(overTime);
+	tabs->AddTab(types);
 	tabs->AddTab(destinations);
 	tabs->AddTab(fTable);
 	tabs->SetBorder(B_NO_BORDER);
@@ -506,7 +521,62 @@ SpendingWindow::_Update()
 	else if (!feesDiffer && !fFeesNote->IsHidden(fFeesNote))
 		fFeesNote->Hide();
 
+	_FillTypes(fInTypesChart, report.inTypes, B_TRANSLATE("Money in"),
+		report.in);
+	_FillTypes(fOutTypesChart, report.outTypes, B_TRANSLATE("Money out"),
+		report.out);
 	_FillTable(report);
+}
+
+
+void
+SpendingWindow::_FillTypes(DonutChartView* chart,
+	const std::vector<SpendingCategory>& types, const char* title,
+	const Amount& total)
+{
+	std::vector<DonutSlice> slices;
+	for (size_t i = 0; i < types.size(); i++) {
+		const SpendingCategory& type = types[i];
+		DonutSlice slice;
+		slice.name = _CategoryName(type);
+		slice.value = AmountValue(type.amount);
+		slice.valueText = FormatAmount(type.amount);
+		slice.legendText = FormatAmountNumber(type.amount);
+		if (type.kind == kSpendingPayments) {
+			BStringFormat format(B_TRANSLATE("{0, plural, one{# payment} "
+				"other{# payments}}"));
+			format.Format(slice.details, type.count);
+		} else if (type.count > 0) {
+			BStringFormat format(B_TRANSLATE("{0, plural, one{# transaction} "
+				"other{# transactions}}"));
+			format.Format(slice.details, type.count);
+		}
+		// each kind keeps its color, whatever else is there
+		switch (type.kind) {
+			case kSpendingPayments:
+			case kSpendingWithdrawn:
+				slice.color = 0;
+				break;
+			case kSpendingPeople:
+			case kSpendingReceived:
+				slice.color = 1;
+				break;
+			case kSpendingBank:
+			case kSpendingRefunds:
+				slice.color = 2;
+				break;
+			case kSpendingFees:
+			case kSpendingRecouped:
+				slice.color = 3;
+				break;
+			default:
+				slice.color = 4;
+				break;
+		}
+		slices.push_back(slice);
+	}
+	chart->SetData(slices, title, fCurrency.empty() ? "–"
+		: FormatAmount(total).String());
 }
 
 
@@ -569,6 +639,16 @@ SpendingWindow::_CategoryName(const SpendingCategory& category)
 			return B_TRANSLATE("Fees");
 		case kSpendingLost:
 			return B_TRANSLATE("Coins that expired");
+		case kSpendingPayments:
+			return B_TRANSLATE("Payments");
+		case kSpendingWithdrawn:
+			return B_TRANSLATE("Withdrawals");
+		case kSpendingReceived:
+			return B_TRANSLATE("Money received");
+		case kSpendingRefunds:
+			return B_TRANSLATE("Refunds");
+		case kSpendingRecouped:
+			return B_TRANSLATE("Coins paid back");
 	}
 	return BString();
 }

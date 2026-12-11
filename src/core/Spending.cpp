@@ -231,6 +231,13 @@ BuildSpendingReport(const std::vector<TransactionSummary>& transactions,
 	}
 
 	std::map<std::string, SpendingCategory> merchants;
+	SpendingCategory incoming[4];
+	const SpendingKind kIncomingKinds[4] = { kSpendingWithdrawn,
+		kSpendingReceived, kSpendingRefunds, kSpendingRecouped };
+	for (int32 i = 0; i < 4; i++) {
+		incoming[i].kind = kIncomingKinds[i];
+		incoming[i].amount = zero;
+	}
 	SpendingCategory fixed[4];
 	const SpendingKind kFixedKinds[4] = { kSpendingPeople, kSpendingBank,
 		kSpendingFees, kSpendingLost };
@@ -264,9 +271,16 @@ BuildSpendingReport(const std::vector<TransactionSummary>& transactions,
 			return false;
 
 		if (movement.incoming) {
+			const std::string& type = transaction.type;
+			SpendingCategory& kind = incoming[type == "refund" ? 2
+				: type == "recoup" ? 3
+				: type == "peer-push-credit" || type == "peer-pull-credit"
+					? 1 : 0];
 			if (!AddTo(report.in, movement.amount)
-				|| !AddTo(bucket->in, movement.amount))
+				|| !AddTo(bucket->in, movement.amount)
+				|| !AddTo(kind.amount, movement.amount))
 				return false;
+			kind.count++;
 			continue;
 		}
 
@@ -335,6 +349,25 @@ BuildSpendingReport(const std::vector<TransactionSummary>& transactions,
 	}
 	std::sort(report.categories.begin(), report.categories.end(),
 		CategoryLess);
+
+	SpendingCategory payments;
+	payments.kind = kSpendingPayments;
+	payments.amount = zero;
+	for (size_t i = 0; i < named.size(); i++) {
+		if (!AddTo(payments.amount, named[i].amount))
+			return false;
+		payments.count += named[i].count;
+	}
+	if (!payments.amount.IsZero())
+		report.outTypes.push_back(payments);
+	for (int32 i = 0; i < 4; i++) {
+		if (!fixed[i].amount.IsZero())
+			report.outTypes.push_back(fixed[i]);
+	}
+	for (int32 i = 0; i < 4; i++) {
+		if (!incoming[i].amount.IsZero())
+			report.inTypes.push_back(incoming[i]);
+	}
 
 	_report = report;
 	return true;

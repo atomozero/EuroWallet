@@ -14,7 +14,10 @@
 
 #include <vector>
 
+#include "Notifications.h"
+#include "Settings.h"
 #include "WalletClient.h"
+#include "WalletFiles.h"
 #include "WalletModels.h"
 #include "WalletService.h"
 
@@ -41,7 +44,10 @@ private:
 			// userRequest: Reconnect was clicked, so try everything again
 			void				_Connect(bool userRequest);
 			void				_ScheduleConnectRetry(bigtime_t delay);
-			void				_Refresh();
+			void				_Refresh(int parts = kRefreshEverything);
+			void				_HandleNotification(const BMessage* message);
+			void				_Announce(const BMessage* context,
+									const JsonValue& result);
 			void				_ScheduleRefresh();
 			void				_OpenUri(const BString& uri);
 			void				_PasteUri();
@@ -103,6 +109,17 @@ private:
 			void				_ShowBackUpPanel();
 			void				_ShowRestorePanel();
 			void				_AskRestore(const char* path);
+			void				_AskWithdrawalExchange(
+									const BankWithdrawal& withdrawal);
+			void				_ContinueBankWithdrawal(
+									const BankWithdrawal& withdrawal);
+			void				_AskPayChoice(const PaymentOffer& offer,
+									const BString& merchant);
+			void				_ShowExportPanel();
+			void				_WriteHistory(const BMessage* context,
+									const JsonValue& result);
+			void				_RestoreByReplacing(const char* path);
+			void				_UndoRestore(const char* reason);
 			void				_ShowExchangesWindow();
 			void				_RefreshExchanges();
 			void				_HandleExchangeTos(const BMessage* context,
@@ -118,6 +135,12 @@ private:
 			void				_RefreshBankAccounts();
 			void				_ShowSpendingWindow();
 			void				_RefreshSpending();
+
+			void				_ShowSettingsWindow();
+			void				_ScheduleAutoBackup(bigtime_t delay);
+			void				_AutoBackup(bool asked);
+			void				_AutoBackupDone(const JsonValue& result);
+			BString				_LastAutoBackupText(time_t* _when = NULL);
 			void				_AnswerWindow(const BMessage* context,
 									BMessage& answer);
 			void				_HandleCheckDeposit(const BMessage* context,
@@ -138,8 +161,20 @@ private:
 			bool				fRefreshScheduled;
 			BStringList			fPendingUris;
 
+			BankWithdrawal		fPendingWithdrawal;
+				// while the user chooses its exchange
 			std::vector<Balance> fBalances;
 				// from the last refresh
+			int32				fHistoryCount;
+				// transactions listed by the last refresh, -1 if unknown
+			bool				fWholeHistory;
+				// the main window searches: list all, not the latest
+			int					fRefreshParts;
+				// what the notifications since the last refresh changed
+			AppSettings			fSettings;
+			BMessenger			fSettingsWindow;
+			bool				fAutoBackupScheduled;
+			bool				fAutoBackupRunning;
 			BMessenger			fExchangesWindow;
 			BMessenger			fBankAccountsWindow;
 			BMessenger			fSpendingWindow;
@@ -147,6 +182,11 @@ private:
 				// the history last sent to it
 			BFilePanel*			fBackUpPanel;
 			BFilePanel*			fRestorePanel;
+			BFilePanel*			fExportPanel;
+			DatabaseSwap		fRestoreSwap;
+			bool				fRestoreSwapped;
+				// the database was replaced by a backup and wallet-core
+				// has not opened it yet
 
 			WalletService		fService;
 			int32				fServiceStarts;

@@ -10,12 +10,18 @@
 #include <String.h>
 #include <Window.h>
 
+#include <vector>
+
+#include "WalletModels.h"
+
 
 class BButton;
 class BCardLayout;
 class BColumnListView;
 class BMenuBar;
+class BMenuField;
 class BStringView;
+class BTextControl;
 class ConnectionView;
 
 
@@ -31,11 +37,15 @@ public:
 private:
 			BMenuBar*			_BuildMenuBar();
 			BView*				_BuildHeader();
+			BView*				_BuildSearchBar();
 			BView*				_BuildList();
 			BView*				_BuildStatusBar();
 
 			void				_UpdateBalances(const char* json);
-			void				_UpdateTransactions(const char* json);
+			void				_UpdateTransactions(const BMessage* message);
+			void				_FillList();
+			bool				_Matches(const TransactionSummary& transaction,
+									const BString& query) const;
 			void				_SetConnection(const BMessage* message);
 			void				_SetActivity(const char* text);
 			void				_UpdateNotice();
@@ -46,6 +56,14 @@ private:
 			BStringView*		fBalanceView;
 			BStringView*		fBalanceNoteView;
 			BColumnListView*	fTransactionList;
+			BTextControl*		fSearchControl;
+			BMenuField*			fFilterField;
+			BStringView*		fFoundView;
+			std::vector<TransactionSummary> fTransactions;
+			bool				fWholeHistory;
+				// fTransactions is the whole history, not the latest only
+			int32				fFilter;
+				// HistoryFilter
 			BCardLayout*		fListCards;
 			BStringView*		fNoticeTitleView;
 			BStringView*		fNoticeTextView;

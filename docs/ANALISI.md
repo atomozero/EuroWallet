@@ -141,17 +141,24 @@ Prima `initWallet`, poi:
 - pagamento: `preparePayForUriV2` → `getTransactionById` (finché
   l'ordine non è in `dialog`) → `getChoicesForPayment` (stato e totale
   con commissioni: da wallet-core 1.6 la transazione riporta 0 come
-  importo effettivo) → `confirmPay`;
+  importo effettivo) → `confirmPay`. Con più scelte (contratti v1) il
+  dialogo le elenca con descrizione, totale e ciò che si riceve
+  (`contractTerms.choices`, `token_families`); quelle non pagabili si
+  vedono ma non si scelgono; `confirmPay` riceve `choiceIndex` ed
+  `expectedAmountEffective`;
 - pagamento da template (`taler://pay-template`): `checkPayForTemplate`
   (cosa resta da scegliere: importo, descrizione) →
   `preparePayForTemplateV2`, che fa creare l'ordine all'esercente (non va
   ripetuto: ogni chiamata crea un ordine nuovo) → come sopra; carrelli,
-  paywall e ordini con più scelte sono rifiutati prima;
+  paywall e template con scelte sono rifiutati prima;
 - `taler://withdraw-exchange`: `prepareWithdrawExchange` → prelievo per
   bonifico (`getWithdrawalDetailsForAmount` → `acceptManualWithdrawal`)
   dall'exchange e con l'importo del link;
 - prelievo: `prepareBankIntegratedWithdrawal` → (se la banca lascia
-  l'importo al wallet, `editableAmount`: lo chiede `WithdrawAmountWindow`,
+  l'exchange al wallet, `editableExchange` con più `possibleExchanges`
+  della stessa valuta: si sceglie prima di tutto il resto) → (se la banca
+  lascia l'importo al wallet, `editableAmount`: lo chiede
+  `WithdrawAmountWindow`,
   entro `minAmount`/`maxAmount`) → `getExchangeTos` /
   `setExchangeTosAccepted` → `confirmWithdrawal` con l'importo scelto;
 - P2P: `preparePeerPushCredit` → `confirmPeerPushCredit`;
@@ -175,6 +182,20 @@ Prima `initWallet`, poi:
   tutta la storia. I rimborsi sono
   entrate, non sottratti al negozio. `make demotest` verifica che entrate
   meno uscite diano il saldo;
+- backup: `exportDbToFile` (anche i backup automatici,
+  `SkeiWallet-auto-<data>-<ora>.sqlite3`, potati solo dopo che il nuovo
+  è un file SQLite). Ripristino: con il wallet-core integrato SkeiWallet
+  lo ferma, sposta il database e i suoi journal (`.before-restore-…`),
+  copia il backup al suo posto e lo riavvia; se `initWallet` fallisce
+  rimette i file com'erano (`WalletFiles.cpp`, provato nei test). Il
+  file di `exportDbToFile` si apre direttamente come database (provato
+  con `make demotest`). Con il servizio separato resta
+  `importDbFromFile`: il servizio vive più a lungo dell'app e il suo
+  database non si può sostituire con sicurezza;
+- cronologia completa (`getTransactionsV2` senza limite) quando la
+  finestra principale cerca o filtra, e per l'esportazione CSV
+  (`HistoryCsv.cpp`: testo che sembra una formula preceduto da un
+  apostrofo);
 - `startRefundQueryForUri`, `addExchange`.
 
 Le varianti deprecate (`preparePayForUri`, `acceptBankIntegratedWithdrawal`,
@@ -209,14 +230,25 @@ commit a821326 del 03/12/2026).
    SkeiWallet e provarlo con i servizi demo (<https://demo.taler.net/>,
    valuta KUDOS). Lanciare anche `tests/SocketTest` contro il wallet-core
    reale.
-2. Leggere la pagina delle notifiche di wallet-core: oggi ogni notifica
-   provoca solo un refresh.
+2. ~~Leggere la pagina delle notifiche di wallet-core.~~ Fatto: ogni
+   tipo di notifica aggiorna solo ciò che può cambiare (saldo e
+   cronologia, exchange, conti); quelle di avanzamento e di log non
+   aggiornano nulla, un tipo sconosciuto aggiorna tutto. Le transazioni
+   concluse (`transaction-state-transition` verso done, failed, expired,
+   aborted) danno le notifiche sul desktop e il backup automatico.
+   Misurato su un prelievo e un pagamento veri: circa metà delle 53
+   notifiche non cambia nulla.
 3. ~~Prelievo con importo modificabile~~ Fatto (provato con `make
-   demotest`). Resta la scelta dell'exchange quando la banca la lascia
-   aperta (`editableExchange`): oggi si usa quello proposto.
+   demotest`). ~~Scelta dell'exchange quando la banca la lascia aperta
+   (`editableExchange`).~~ Fatta, provata solo con i test di unità: la
+   banca della demo propone un solo exchange.
 4. ~~Pagamento con `getChoicesForPayment` per mostrare in anticipo un
-   saldo insufficiente.~~ Fatto. Restano gli ordini con più scelte
-   (contratti v1), oggi rifiutati.
+   saldo insufficiente.~~ Fatto. ~~Ordini con più scelte (contratti
+   v1).~~ Fatto: `confirmPay` con `choiceIndex` e
+   `expectedAmountEffective`, così wallet-core rifiuta un totale diverso
+   da quello mostrato (provato con `make demotest`). Restano i template
+   con scelte, che il merchant della demo rifiuta senza importo, e i
+   carrelli e paywall (`inventory-cart`, `paivana`).
 5. Invio P2P (`checkPeerPushDebitV2`/`initiatePeerPushDebit`) con
    visualizzazione del QR code.
 6. Port di quickjs-tart su Haiku (recipe HaikuPorts) ed EmbeddedTransport.

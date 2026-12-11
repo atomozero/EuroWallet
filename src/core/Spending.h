@@ -71,8 +71,19 @@ enum SpendingKind {
 		// transfers to bank accounts
 	kSpendingFees,
 		// the fees on money out, refreshes included
-	kSpendingLost
+	kSpendingLost,
 		// coins that lost their value (denom-loss)
+	kSpendingPayments,
+		// all the shops together (outTypes only)
+
+	// money in
+	kSpendingWithdrawn,
+		// from a bank or by bank transfer
+	kSpendingReceived,
+		// from people, or requests of ours they paid
+	kSpendingRefunds,
+	kSpendingRecouped
+		// coins the exchange paid back (recoup)
 };
 
 
@@ -106,6 +117,11 @@ struct SpendingReport {
 			std::vector<SpendingCategory> categories;
 				// where the money out went, largest first, "other shops"
 				// last; together they make up out
+			std::vector<SpendingCategory> inTypes;
+			std::vector<SpendingCategory> outTypes;
+				// money in and money out by kind of transaction, in the
+				// order of SpendingKind (so each keeps its place and
+				// color), empty kinds left out; they make up in and out
 };
 
 

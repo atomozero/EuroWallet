@@ -107,6 +107,31 @@ struct ExchangeSummary {
 // An order waiting for the user to pay it, as the payment dialog shows it.
 // wallet-core 1.2.x tells the status in the prepare result and the total
 // in the transaction; later versions leave both to getChoicesForPayment.
+// One of the choices of an order (contract v1): a price, possibly tokens
+// to give, possibly tokens to get. Orders without choices have one.
+struct PaymentChoice {
+								PaymentChoice();
+
+			int32				index;
+				// what confirmPay takes as choiceIndex
+			std::string			description;
+				// the merchant's, may be empty
+			std::string			price;
+				// AmountString asked by the merchant
+			std::string			total;
+				// AmountString with fees; empty when it cannot be paid
+			std::string			status;
+				// "payment-possible", "insufficient-balance", ...
+			int32				tokensRequested;
+			int32				tokensAvailable;
+				// tokens the choice uses (a subscription, a voucher)
+			std::vector<std::string> receives;
+				// what else comes with it: "2 × Monthly subscription"
+
+			bool				Payable() const;
+};
+
+
 struct PaymentOffer {
 								PaymentOffer();
 
@@ -124,6 +149,10 @@ struct PaymentOffer {
 				// AmountString with fees; empty if unknown
 			int32				choiceCount;
 				// orders with several choices (contract v1); 0 if unknown
+			std::vector<PaymentChoice> choices;
+				// from getChoicesForPayment, in the contract's order
+			int32				defaultChoice;
+				// index into choices to propose, -1 if none
 };
 
 
@@ -162,6 +191,9 @@ struct BankWithdrawal {
 				// "pending", "selected", "confirmed", "aborted"
 			std::string			exchange;
 				// proposed by the bank, else the first possible one
+			std::vector<std::string> exchanges;
+				// the bank lets the user choose among these (base URLs, of
+				// the withdrawal's currency); empty if it does not
 			std::string			amount;
 				// AmountString; the bank's suggestion if askAmount, may be
 				// empty
@@ -189,6 +221,19 @@ struct BankAccount {
 			std::vector<std::string> currencies;
 				// empty if unknown
 };
+
+
+// What the history shows: everything, money in or out, or what is not
+// finished yet.
+enum HistoryFilter {
+	kHistoryAll,
+	kHistoryIn,
+	kHistoryOut,
+	kHistoryUnfinished
+};
+
+bool MatchesHistoryFilter(const TransactionSummary& transaction,
+	HistoryFilter filter);
 
 
 bool ParseBalances(const JsonValue& result, std::vector<Balance>& _balances);

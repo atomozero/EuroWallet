@@ -7,6 +7,7 @@
 
 #include "ResultForwarder.h"
 
+#include "Notifications.h"
 #include "WalletMessages.h"
 
 
@@ -49,6 +50,13 @@ ForwardNotifications(const BMessenger& target)
 	return [target](const JsonValue& payload) {
 		BMessage message(kMsgWalletNotification);
 		message.AddString("type", payload.Get("type").AsString().c_str());
+		message.AddInt32("refresh", NotificationRefresh(payload));
+		FinishedTransaction finished;
+		if (ParseFinishedTransaction(payload, finished)) {
+			message.AddString("finishedId", finished.transactionId.c_str());
+			message.AddString("finishedType", finished.type.c_str());
+			message.AddString("finishedState", finished.state.c_str());
+		}
 		Deliver(target, message);
 	};
 }

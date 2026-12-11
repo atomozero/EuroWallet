@@ -1,4 +1,4 @@
-1	Italian	application/x-vnd.SkeiWallet	3176553838
+1	Italian	application/x-vnd.SkeiWallet	1739922525
 Show link…	TransactionWindow		Mostra link…
 IBAN:	DepositWindow		IBAN:
 Link:	ShareLinkWindow		Link:
@@ -62,7 +62,6 @@ Transaction ID:	TransactionWindow		ID transazione:
 Cancel	WithdrawWindow		Annulla
 Saving the backup…	App		Salvataggio del backup…
 This order has already been taken by another wallet.	Formatting		Questo ordine è già stato preso da un altro portafoglio.
-To withdraw by bank transfer, first add an exchange in Wallet ▸ Exchanges.	App		Per prelevare con un bonifico, aggiungi prima un exchange in Portafoglio ▸ Exchange.
 Reconnect	MainWindow		Riconnetti
 Terms of service	App		Condizioni di servizio
 Bank transfer	BankTransferWindow		Bonifico
@@ -118,7 +117,6 @@ Built-in wallet ready (version %version%)	App		Wallet integrato pronto (versione
 Send money	SendWindow		Invia denaro
 Send %amount%	App		Invia %amount%
 The exchange %exchange% has no terms of service.	App		L'exchange %exchange% non ha condizioni di servizio.
-To add money, start a withdrawal on your bank's website and open the Taler link it gives you, or choose Wallet ▸ Withdraw by bank transfer.	MainWindow		Per aggiungere denaro, avvia un prelievo sul sito della tua banca e apri il link Taler che ti dà, oppure scegli Portafoglio ▸ Preleva con un bonifico.
 Cancel	ConfirmWindow		Annulla
 Above the exchange's limit	Formatting		Oltre il limite dell'exchange
 Requested:	App		Richiesto:
@@ -405,7 +403,7 @@ All	SendWindow		Tutto
 No money can be sent right now.	SendWindow		Al momento non si può inviare denaro.
 Money out	SpendingWindow		Uscite
 Sent to people	SpendingWindow		Inviati ad altre persone
-Transfers to bank accounts	SpendingWindow		Trasferimenti su conti bancari
+Transfers to bank accounts	SpendingWindow		Bonifici in banca
 Statistics	SpendingWindow		Statistiche
 Week of %date%	SpendingWindow		Settimana del %date%
 Other shops	SpendingWindow		Altri negozi
@@ -435,3 +433,83 @@ Fees	SpendingWindow		Commissioni
 Over time	SpendingWindow		Nel tempo
 Money in	SpendingWindow		Entrate
 Currency:	SpendingWindow		Valuta:
+By type	SpendingWindow		Per tipologia
+Coins paid back	SpendingWindow		Monete rimborsate dall'exchange
+Money in and out by type	SpendingWindow		Entrate e uscite per tipologia
+Money received	SpendingWindow		Denaro ricevuto
+No money came in.	SpendingWindow		Nessuna entrata.
+No money went out.	SpendingWindow		Nessuna uscita.
+Payments	SpendingWindow		Pagamenti
+Refunds	SpendingWindow		Rimborsi
+Withdrawals	SpendingWindow		Prelievi
+%amount% arrived in the wallet.	App		%amount% sono arrivati nel portafoglio.
+%amount% went to your bank account.	App		%amount% sono andati sul tuo conto in banca.
+%choice%: %amount%	App		%choice%: %amount%
+%merchant% offers several ways to pay for this order, but this wallet cannot pay any of them at the moment.\n\nWithdraw more money from your bank, then open the payment link again.	App		%merchant% offre più modi di pagare questo ordine, ma al momento questo portafoglio non può pagarne nessuno.\n\nPreleva altro denaro dalla tua banca, poi apri di nuovo il link di pagamento.
+%merchant% offers several ways to pay for this order. Choose one, and check it before you confirm.	App		%merchant% offre più modi di pagare questo ordine. Scegline uno e controllalo prima di confermare.
+%what% could not be completed. Its details are in the history.	App		%what%: l'operazione non è stata completata. I dettagli sono nella cronologia.
+A transaction failed	App		Una transazione non è riuscita
+Amounts are what reached or left the wallet, negative when it left; the fees are included.	App		Gli importi sono quanto è entrato o uscito dal portafoglio, negativi in uscita; le commissioni sono comprese.
+Choice %number%	App		Scelta %number%
+Choose the exchange	App		Scegli l'exchange
+Continue	App		Continua
+Currency:	App		Valuta:
+Export the history	App		Esporta la cronologia
+Exporting the history…	App		Esportazione della cronologia…
+Last backup: %date%	App		Ultimo backup: %date%
+Money came back	App		Il denaro è tornato
+Money withdrawn	App		Prelievo completato
+Needs something this merchant gave you before, such as a subscription or a voucher, which this wallet does not have.	App		Richiede qualcosa che questo esercente ti ha dato in precedenza, come un abbonamento o un buono, che questo portafoglio non ha.
+No automatic backup yet.	App		Nessun backup automatico finora.
+Nobody accepted the %amount% you sent: they are back in the wallet.	App		Nessuno ha accettato i %amount% che hai inviato: sono tornati nel portafoglio.
+Nobody paid your request for %amount%.	App		Nessuno ha pagato la tua richiesta di %amount%.
+Price %price%, fees %fees%.	App		Prezzo %price%, commissioni %fees%.
+Proposed by your bank.	App		Proposto dalla tua banca.
+Refund received	App		Rimborso ricevuto
+Request expired	App		Richiesta scaduta
+The automatic backup failed: %reason%	App		Il backup automatico non è riuscito: %reason%
+The automatic backup failed: the file written is not a wallet backup.	App		Il backup automatico non è riuscito: il file scritto non è un backup del portafoglio.
+The backup could not be put in place. This wallet was not changed.\n\n%error%	App		Non è stato possibile mettere il backup al suo posto. Questo portafoglio non è stato modificato.\n\n%error%
+The history could not be saved as %path%: %reason%	App		Non è stato possibile salvare la cronologia come %path%: %reason%
+The wallet cannot be backed up now. Try again in a moment.	App		Ora non è possibile fare il backup del portafoglio. Riprova fra poco.
+The wallet could not open the backup, and the wallet it was to replace could not be put back: it is kept as %path%.\n\n%reason%	App		Il portafoglio non è riuscito ad aprire il backup, e non è stato possibile rimettere a posto il portafoglio che doveva sostituire: è conservato come %path%.\n\n%reason%
+The wallet could not open the backup, so the wallet it was to replace was put back.\n\n%reason%	App		Il portafoglio non è riuscito ad aprire il backup, quindi è stato rimesso a posto il portafoglio che doveva sostituire.\n\n%reason%
+The wallet was restored from the backup.\n\nThe wallet it replaced was kept as %path%.	App		Il portafoglio è stato ripristinato dal backup.\n\nIl portafoglio sostituito è conservato come %path%.
+This file is not a wallet backup. Choose a file made with Back up the wallet.	App		Questo file non è un backup del portafoglio. Scegli un file creato con Backup del portafoglio.
+This file is the wallet itself, not a backup.	App		Questo file è il portafoglio stesso, non un backup.
+This wallet does not have enough money for it.	App		Questo portafoglio non ha abbastanza denaro.
+To withdraw by bank transfer, first add an exchange with Exchanges… in the Wallet menu.	App		Per prelevare con un bonifico, aggiungi prima un exchange con Exchange… nel menu Portafoglio.
+Transfer completed	App		Bonifico completato
+Uses something this merchant gave you before, such as a subscription or a voucher.	App		Usa qualcosa che questo esercente ti ha dato in precedenza, come un abbonamento o un buono.
+Wallet backed up.	App		Backup del portafoglio fatto.
+You also get: %what%.	App		Ricevi anche: %what%.
+Your bank leaves it to you which exchange issues the coins. The coins can be spent wherever that exchange is accepted; its terms and fees come next.	App		La tua banca ti lascia scegliere quale exchange emette le monete. Le monete si possono spendere dove quell'exchange è accettato; i suoi termini e le commissioni vengono dopo.
+Your request was paid	App		La tua richiesta è stata pagata
+{0, plural, one{# transaction was saved as %path%.} other{# transactions were saved as %path%.}}	App		{0, plural, one{# transazione salvata come %path%.} other{# transazioni salvate come %path%.}}
+All transactions	MainWindow		Tutte le transazioni
+Change the search, or show all transactions.	MainWindow		Cambia la ricerca, oppure mostra tutte le transazioni.
+Export the history…	MainWindow		Esporta la cronologia…
+Money in	MainWindow		Entrate
+Money out	MainWindow		Uscite
+No matching transactions	MainWindow		Nessuna transazione trovata
+No transaction matches the search and what is shown.	MainWindow		Nessuna transazione corrisponde alla ricerca e a ciò che è mostrato.
+Not finished	MainWindow		Non concluse
+Search:	MainWindow		Cerca:
+Searching…	MainWindow		Ricerca…
+Settings…	MainWindow		Impostazioni…
+Shops, descriptions, amounts, types and states	MainWindow		Negozi, descrizioni, importi, tipi e stati
+Show:	MainWindow		Mostra:
+To add money, start a withdrawal on your bank's website and open the Taler link it gives you, or choose Withdraw by bank transfer… in the Wallet menu.	MainWindow		Per aggiungere denaro, avvia un prelievo sul sito della tua banca e apri il link Taler che ti dà, oppure scegli Preleva con un bonifico… nel menu Portafoglio.
+{0, plural, one{# found} other{# found}}	MainWindow		{0, plural, one{# trovata} other{# trovate}}
+A backup is made shortly after money arrives or leaves, so that a damaged or lost wallet can be restored with Restore from a backup… in the Wallet menu. The backups contain the coins: keep the folder private.	SettingsWindow		Un backup viene fatto poco dopo che il denaro entra o esce, così un portafoglio danneggiato o perso si può ripristinare con Ripristina da un backup… nel menu Portafoglio. I backup contengono le monete: tieni la cartella riservata.
+Back up now	SettingsWindow		Fai il backup ora
+Back up the wallet automatically when money moves	SettingsWindow		Fai il backup del portafoglio quando il denaro si muove
+Backups	SettingsWindow		Backup
+Backups to keep:	SettingsWindow		Backup da tenere:
+Choose…	SettingsWindow		Scegli…
+Folder for the backups	SettingsWindow		Cartella dei backup
+Folder:	SettingsWindow		Cartella:
+Notifications	SettingsWindow		Notifiche
+Open folder	SettingsWindow		Apri la cartella
+Settings	SettingsWindow		Impostazioni
+Show a notification when money arrives, a transfer completes or a transaction fails	SettingsWindow		Mostra una notifica quando arriva denaro, un bonifico si completa o una transazione non riesce

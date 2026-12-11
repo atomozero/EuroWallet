@@ -1,4 +1,4 @@
-1	English	application/x-vnd.SkeiWallet	3176553838
+1	English	application/x-vnd.SkeiWallet	1739922525
 Show link…	TransactionWindow		Show link…
 IBAN:	DepositWindow		IBAN:
 Link:	ShareLinkWindow		Link:
@@ -62,7 +62,6 @@ Transaction ID:	TransactionWindow		Transaction ID:
 Cancel	WithdrawWindow		Cancel
 Saving the backup…	App		Saving the backup…
 This order has already been taken by another wallet.	Formatting		This order has already been taken by another wallet.
-To withdraw by bank transfer, first add an exchange in Wallet ▸ Exchanges.	App		To withdraw by bank transfer, first add an exchange in Wallet ▸ Exchanges.
 Reconnect	MainWindow		Reconnect
 Terms of service	App		Terms of service
 Bank transfer	BankTransferWindow		Bank transfer
@@ -118,7 +117,6 @@ Built-in wallet ready (version %version%)	App		Built-in wallet ready (version %v
 Send money	SendWindow		Send money
 Send %amount%	App		Send %amount%
 The exchange %exchange% has no terms of service.	App		The exchange %exchange% has no terms of service.
-To add money, start a withdrawal on your bank's website and open the Taler link it gives you, or choose Wallet ▸ Withdraw by bank transfer.	MainWindow		To add money, start a withdrawal on your bank's website and open the Taler link it gives you, or choose Wallet ▸ Withdraw by bank transfer.
 Cancel	ConfirmWindow		Cancel
 Above the exchange's limit	Formatting		Above the exchange's limit
 Requested:	App		Requested:
@@ -435,3 +433,83 @@ Fees	SpendingWindow		Fees
 Over time	SpendingWindow		Over time
 Money in	SpendingWindow		Money in
 Currency:	SpendingWindow		Currency:
+By type	SpendingWindow		By type
+Coins paid back	SpendingWindow		Coins paid back
+Money in and out by type	SpendingWindow		Money in and out by type
+Money received	SpendingWindow		Money received
+No money came in.	SpendingWindow		No money came in.
+No money went out.	SpendingWindow		No money went out.
+Payments	SpendingWindow		Payments
+Refunds	SpendingWindow		Refunds
+Withdrawals	SpendingWindow		Withdrawals
+%amount% arrived in the wallet.	App		%amount% arrived in the wallet.
+%amount% went to your bank account.	App		%amount% went to your bank account.
+%choice%: %amount%	App		%choice%: %amount%
+%merchant% offers several ways to pay for this order, but this wallet cannot pay any of them at the moment.\n\nWithdraw more money from your bank, then open the payment link again.	App		%merchant% offers several ways to pay for this order, but this wallet cannot pay any of them at the moment.\n\nWithdraw more money from your bank, then open the payment link again.
+%merchant% offers several ways to pay for this order. Choose one, and check it before you confirm.	App		%merchant% offers several ways to pay for this order. Choose one, and check it before you confirm.
+%what% could not be completed. Its details are in the history.	App		%what% could not be completed. Its details are in the history.
+A transaction failed	App		A transaction failed
+Amounts are what reached or left the wallet, negative when it left; the fees are included.	App		Amounts are what reached or left the wallet, negative when it left; the fees are included.
+Choice %number%	App		Choice %number%
+Choose the exchange	App		Choose the exchange
+Continue	App		Continue
+Currency:	App		Currency:
+Export the history	App		Export the history
+Exporting the history…	App		Exporting the history…
+Last backup: %date%	App		Last backup: %date%
+Money came back	App		Money came back
+Money withdrawn	App		Money withdrawn
+Needs something this merchant gave you before, such as a subscription or a voucher, which this wallet does not have.	App		Needs something this merchant gave you before, such as a subscription or a voucher, which this wallet does not have.
+No automatic backup yet.	App		No automatic backup yet.
+Nobody accepted the %amount% you sent: they are back in the wallet.	App		Nobody accepted the %amount% you sent: they are back in the wallet.
+Nobody paid your request for %amount%.	App		Nobody paid your request for %amount%.
+Price %price%, fees %fees%.	App		Price %price%, fees %fees%.
+Proposed by your bank.	App		Proposed by your bank.
+Refund received	App		Refund received
+Request expired	App		Request expired
+The automatic backup failed: %reason%	App		The automatic backup failed: %reason%
+The automatic backup failed: the file written is not a wallet backup.	App		The automatic backup failed: the file written is not a wallet backup.
+The backup could not be put in place. This wallet was not changed.\n\n%error%	App		The backup could not be put in place. This wallet was not changed.\n\n%error%
+The history could not be saved as %path%: %reason%	App		The history could not be saved as %path%: %reason%
+The wallet cannot be backed up now. Try again in a moment.	App		The wallet cannot be backed up now. Try again in a moment.
+The wallet could not open the backup, and the wallet it was to replace could not be put back: it is kept as %path%.\n\n%reason%	App		The wallet could not open the backup, and the wallet it was to replace could not be put back: it is kept as %path%.\n\n%reason%
+The wallet could not open the backup, so the wallet it was to replace was put back.\n\n%reason%	App		The wallet could not open the backup, so the wallet it was to replace was put back.\n\n%reason%
+The wallet was restored from the backup.\n\nThe wallet it replaced was kept as %path%.	App		The wallet was restored from the backup.\n\nThe wallet it replaced was kept as %path%.
+This file is not a wallet backup. Choose a file made with Back up the wallet.	App		This file is not a wallet backup. Choose a file made with Back up the wallet.
+This file is the wallet itself, not a backup.	App		This file is the wallet itself, not a backup.
+This wallet does not have enough money for it.	App		This wallet does not have enough money for it.
+To withdraw by bank transfer, first add an exchange with Exchanges… in the Wallet menu.	App		To withdraw by bank transfer, first add an exchange with Exchanges… in the Wallet menu.
+Transfer completed	App		Transfer completed
+Uses something this merchant gave you before, such as a subscription or a voucher.	App		Uses something this merchant gave you before, such as a subscription or a voucher.
+Wallet backed up.	App		Wallet backed up.
+You also get: %what%.	App		You also get: %what%.
+Your bank leaves it to you which exchange issues the coins. The coins can be spent wherever that exchange is accepted; its terms and fees come next.	App		Your bank leaves it to you which exchange issues the coins. The coins can be spent wherever that exchange is accepted; its terms and fees come next.
+Your request was paid	App		Your request was paid
+{0, plural, one{# transaction was saved as %path%.} other{# transactions were saved as %path%.}}	App		{0, plural, one{# transaction was saved as %path%.} other{# transactions were saved as %path%.}}
+All transactions	MainWindow		All transactions
+Change the search, or show all transactions.	MainWindow		Change the search, or show all transactions.
+Export the history…	MainWindow		Export the history…
+Money in	MainWindow		Money in
+Money out	MainWindow		Money out
+No matching transactions	MainWindow		No matching transactions
+No transaction matches the search and what is shown.	MainWindow		No transaction matches the search and what is shown.
+Not finished	MainWindow		Not finished
+Search:	MainWindow		Search:
+Searching…	MainWindow		Searching…
+Settings…	MainWindow		Settings…
+Shops, descriptions, amounts, types and states	MainWindow		Shops, descriptions, amounts, types and states
+Show:	MainWindow		Show:
+To add money, start a withdrawal on your bank's website and open the Taler link it gives you, or choose Withdraw by bank transfer… in the Wallet menu.	MainWindow		To add money, start a withdrawal on your bank's website and open the Taler link it gives you, or choose Withdraw by bank transfer… in the Wallet menu.
+{0, plural, one{# found} other{# found}}	MainWindow		{0, plural, one{# found} other{# found}}
+A backup is made shortly after money arrives or leaves, so that a damaged or lost wallet can be restored with Restore from a backup… in the Wallet menu. The backups contain the coins: keep the folder private.	SettingsWindow		A backup is made shortly after money arrives or leaves, so that a damaged or lost wallet can be restored with Restore from a backup… in the Wallet menu. The backups contain the coins: keep the folder private.
+Back up now	SettingsWindow		Back up now
+Back up the wallet automatically when money moves	SettingsWindow		Back up the wallet automatically when money moves
+Backups	SettingsWindow		Backups
+Backups to keep:	SettingsWindow		Backups to keep:
+Choose…	SettingsWindow		Choose…
+Folder for the backups	SettingsWindow		Folder for the backups
+Folder:	SettingsWindow		Folder:
+Notifications	SettingsWindow		Notifications
+Open folder	SettingsWindow		Open folder
+Settings	SettingsWindow		Settings
+Show a notification when money arrives, a transfer completes or a transaction fails	SettingsWindow		Show a notification when money arrives, a transfer completes or a transaction fails

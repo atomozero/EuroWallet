@@ -216,6 +216,8 @@ CLAIM_POLLS = [0]
 # the order was prepared with preparePayForUriV2: like wallet-core 1.6, the
 # transaction shows 0 as the total until a choice is made
 PAY_V2 = [False]
+# a pay URI with "choices" in it: an order that offers several (contract v1)
+WITH_CHOICES = [False]
 PURSE_POLLS = [0]
 SENT = {}
 # as wallet-core keeps them: the account withdrawn from without a label, one
@@ -324,6 +326,28 @@ def answer(conn, req):
         result = {"automaticExecution": False, "choices": [{
             "amountRaw": "KUDOS:12.5", "amountEffective": "KUDOS:12.62",
             "status": "payment-possible"}]}
+        if WITH_CHOICES[0]:
+            result = {"automaticExecution": False, "defaultChoiceIndex": 0,
+                "choices": [
+                    {"amountRaw": "KUDOS:3.5", "amountEffective": "KUDOS:3.52",
+                     "status": "payment-possible"},
+                    {"amountRaw": "KUDOS:30", "amountEffective": "KUDOS:30.1",
+                     "status": "payment-possible"},
+                    {"amountRaw": "KUDOS:0", "status": "insufficient-balance",
+                     "tokenDetails": {"tokensRequested": 1,
+                                      "tokensAvailable": 0}}],
+                "contractTerms": {
+                    "token_families": {"month": {"name": "Abbonamento mensile"}},
+                    "choices": [
+                        {"amount": "KUDOS:3.5", "description": "Un cappuccino",
+                         "inputs": [], "outputs": []},
+                        {"amount": "KUDOS:30", "description":
+                         "Abbonamento di un mese, un cappuccino al giorno",
+                         "inputs": [], "outputs": [{"type": "token",
+                         "token_family_slug": "month", "count": 1}]},
+                        {"amount": "KUDOS:0", "description":
+                         "Con l'abbonamento", "inputs": [{"type": "token",
+                         "token_family_slug": "month"}], "outputs": []}]}}
     elif op == "checkPayForTemplate":
         uri = args.get("talerPayTemplateUri", "")
         contract = {"template_type": "fixed-order"}
@@ -350,6 +374,7 @@ def answer(conn, req):
         # V2 answers with the transaction only, before the order is claimed
         CLAIM_POLLS[0] = 2
         PAY_V2[0] = op != "preparePayForUri"
+        WITH_CHOICES[0] = "choices" in args.get("talerPayUri", "")
         result = {"transactionId": "txn:payment:NEW"}
         if op == "preparePayForUri":
             result["status"] = "payment-possible"
@@ -366,6 +391,14 @@ def answer(conn, req):
             del info["amount"]
             info["editableAmount"] = True
             info["maxAmount"] = "KUDOS:500"
+        # "/choose": the bank leaves the exchange to the wallet
+        if "/choose" in args.get("talerWithdrawUri", ""):
+            info = result["info"]
+            info["editableExchange"] = True
+            info["possibleExchanges"] = [
+                {"exchangeBaseUrl": EXCHANGE, "currency": "KUDOS"},
+                {"exchangeBaseUrl": "https://exchange.kudos.example/",
+                 "currency": "KUDOS"}]
     elif op == "getExchangeTos":
         entry = EXCHANGES.get(args.get("exchangeBaseUrl"), {})
         result = {"tosStatus": entry.get("tosStatus", "proposed"),
@@ -553,7 +586,8 @@ def answer(conn, req):
         notify = True
     elif op == "exportDbToFile":
         path = "%s/%s.sqlite3" % (args["directory"], args["stem"])
-        open(path, "w").write("fake wallet backup\n")
+        # starts like an SQLite database, as the app checks
+        open(path, "wb").write(b"SQLite format 3\0" + b"\0" * 84)
         result = {"path": path}
     elif op == "importDbFromFile":
         if not args["path"].endswith((".sqlite3", ".json")):
@@ -571,6 +605,13 @@ def answer(conn, req):
     if notify:
         reply(conn, {"type": "notification",
                      "payload": {"type": "transaction-state-transition"}})
+    if op == "confirmPeerPushCredit":
+        # the money arrives at once, as the desktop notification tells
+        reply(conn, {"type": "notification", "payload": {
+            "type": "transaction-state-transition",
+            "transactionId": "txn:peer-push-credit:NEW",
+            "oldTxState": {"major": "pending", "minor": "merge"},
+            "newTxState": {"major": "done"}}})
 
 
 def error(conn, rid, op, code, hint):

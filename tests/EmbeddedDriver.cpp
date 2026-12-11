@@ -17,7 +17,12 @@
 // "depositAccounts", "rememberAccount", "forgetAccount", "maxDeposit",
 // "maxSend" and "checkSend" go through WalletClient and WalletModels as the
 // app does. "spending" answers with the statistics of the whole history
-// (Spending.h), as the Statistics window computes them.
+// (Spending.h), as the Statistics window computes them. "notifications"
+// answers with how many notifications of each type came since it was last
+// asked, and the transactions that finished meanwhile
+// (ParseFinishedTransaction), as SkeiWallet would announce them.
+// "confirmChoice" pays one choice of an order (contract v1) as the payment
+// dialog does, with the total the user saw.
 //
 // Needs libtalerwalletcore (quickjs-tart, AGPL-3.0-or-later), which is not
 // part of this repository: "make demotest QTART=<quickjs-tart tree>".
@@ -28,16 +33,64 @@
 #include <time.h>
 
 #include <iostream>
+#include <map>
 #include <string>
 #include <vector>
 
 #include "EmbeddedTransport.h"
+#include "Notifications.h"
 #include "Spending.h"
 #include "WalletClient.h"
 #include "WalletModels.h"
 
 
 // The driver waits for each answer before it sends the next request.
+
+
+// notifications arrive on the wallet-core thread
+static pthread_mutex_t sNotificationLock = PTHREAD_MUTEX_INITIALIZER;
+static std::map<std::string, int> sNotificationCounts;
+static std::vector<FinishedTransaction> sFinished;
+
+
+static void
+RecordNotification(const JsonValue& payload)
+{
+	pthread_mutex_lock(&sNotificationLock);
+	sNotificationCounts[payload.Get("type").AsString()]++;
+	FinishedTransaction finished;
+	if (ParseFinishedTransaction(payload, finished))
+		sFinished.push_back(finished);
+	pthread_mutex_unlock(&sNotificationLock);
+}
+
+
+static JsonValue
+TakeNotifications()
+{
+	JsonValue answer = JsonValue::MakeObject();
+	JsonValue counts = JsonValue::MakeObject();
+	JsonValue finished = JsonValue::MakeArray();
+	pthread_mutex_lock(&sNotificationLock);
+	for (std::map<std::string, int>::const_iterator iterator
+			= sNotificationCounts.begin();
+			iterator != sNotificationCounts.end(); iterator++) {
+		counts.Set(iterator->first, JsonValue::MakeNumber((int64)iterator->second));
+	}
+	for (size_t i = 0; i < sFinished.size(); i++) {
+		JsonValue row = JsonValue::MakeObject();
+		row.Set("transactionId", JsonValue::MakeString(sFinished[i].transactionId));
+		row.Set("type", JsonValue::MakeString(sFinished[i].type));
+		row.Set("state", JsonValue::MakeString(sFinished[i].state));
+		finished.Append(row);
+	}
+	sNotificationCounts.clear();
+	sFinished.clear();
+	pthread_mutex_unlock(&sNotificationLock);
+	answer.Set("counts", counts);
+	answer.Set("finished", finished);
+	return answer;
+}
 class Waiter {
 public:
 								Waiter();
@@ -187,6 +240,19 @@ PaymentOfferAsShown(const JsonValue& transaction, const JsonValue& choices)
 	row.Set("price", String(offer.price));
 	row.Set("total", String(offer.total));
 	row.Set("choices", JsonValue::MakeNumber((int64)offer.choiceCount));
+	JsonValue list = JsonValue::MakeArray();
+	for (size_t i = 0; i < offer.choices.size(); i++) {
+		const PaymentChoice& choice = offer.choices[i];
+		JsonValue entry = JsonValue::MakeObject();
+		entry.Set("index", JsonValue::MakeNumber((int64)choice.index));
+		entry.Set("description", String(choice.description));
+		entry.Set("price", String(choice.price));
+		entry.Set("total", String(choice.total));
+		entry.Set("payable", JsonValue::MakeBool(choice.Payable()));
+		list.Append(entry);
+	}
+	row.Set("choiceList", list);
+	row.Set("defaultChoice", JsonValue::MakeNumber((int64)offer.defaultChoice));
 	return row;
 }
 
@@ -240,6 +306,7 @@ main(int argc, char** argv)
 	}
 
 	WalletClient client;
+	client.SetNotificationHandler(RecordNotification);
 	Waiter waiter;
 	std::string error;
 	if (!client.Connect(new EmbeddedTransport(argv[1]), error)) {
@@ -260,7 +327,9 @@ main(int argc, char** argv)
 		if (tab != std::string::npos)
 			JsonValue::Parse(line.substr(tab + 1), arguments);
 
-		if (operation == "transactions") {
+		if (operation == "notifications") {
+			PrintAnswer(true, TakeNotifications());
+		} else if (operation == "transactions") {
 			client.GetTransactions(-100, waiter.Handler());
 			result = waiter.Wait();
 			PrintAnswer(result.ok, result.ok
@@ -401,6 +470,13 @@ main(int argc, char** argv)
 		} else if (operation == "prepareWithdrawExchange") {
 			client.PrepareWithdrawExchange(
 				arguments.Get("talerUri").AsString(), waiter.Handler());
+			result = waiter.Wait();
+			PrintAnswer(result.ok, result.ok ? result.result : result.error);
+		} else if (operation == "confirmChoice") {
+			// as the payment dialog confirms a choice
+			client.ConfirmPayChoice(arguments.Get("transactionId").AsString(),
+				(int32)arguments.Get("choiceIndex").AsInt(),
+				arguments.Get("expectedTotal").AsString(), waiter.Handler());
 			result = waiter.Wait();
 			PrintAnswer(result.ok, result.ok ? result.result : result.error);
 		} else if (operation == "payOffer") {

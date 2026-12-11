@@ -295,10 +295,12 @@ WalletClient::GetTransactions(int32 limit, ResultHandler handler)
 
 
 void
-WalletClient::GetAllTransactions(ResultHandler handler)
+WalletClient::GetAllTransactions(ResultHandler handler,
+	bool includeRefreshes)
 {
 	JsonValue arguments = JsonValue::MakeObject();
-	arguments.Set("includeRefreshes", JsonValue::MakeBool(true));
+	if (includeRefreshes)
+		arguments.Set("includeRefreshes", JsonValue::MakeBool(true));
 	Request("getTransactionsV2", arguments, handler);
 }
 
@@ -486,6 +488,19 @@ void
 WalletClient::ConfirmPay(const std::string& transactionId, ResultHandler handler)
 {
 	Request("confirmPay", ArgumentsWith("transactionId", transactionId), handler);
+}
+
+
+void
+WalletClient::ConfirmPayChoice(const std::string& transactionId,
+	int32 choiceIndex, const std::string& expectedTotal,
+	ResultHandler handler)
+{
+	JsonValue arguments = ArgumentsWith("transactionId", transactionId);
+	arguments.Set("choiceIndex", JsonValue::MakeNumber((int64)choiceIndex));
+	if (!expectedTotal.empty())
+		arguments.Set("expectedAmountEffective", StringValue(expectedTotal));
+	Request("confirmPay", arguments, handler);
 }
 
 

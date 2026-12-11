@@ -15,13 +15,19 @@
 #include <AutoLocker.h>
 #include <Catalog.h>
 #include <Clipboard.h>
+#include <Directory.h>
+#include <File.h>
 #include <FilePanel.h>
 #include <FindDirectory.h>
 #include <Invoker.h>
 #include <LocaleRoster.h>
 #include <MessageRunner.h>
+#include <NodeInfo.h>
+#include <Notification.h>
 #include <Path.h>
+#include <StringFormat.h>
 
+#include <sys/stat.h>
 #include <time.h>
 
 #include "Amount.h"
@@ -34,6 +40,7 @@
 #include "EmbeddedTransport.h"
 #endif
 #include "Formatting.h"
+#include "HistoryCsv.h"
 #include "JsonValue.h"
 #include "MainWindow.h"
 #include "DepositWindow.h"
@@ -42,12 +49,14 @@
 #include "PayTemplateWindow.h"
 #include "Payto.h"
 #include "SendWindow.h"
+#include "SettingsWindow.h"
 #include "ShareLinkWindow.h"
 #include "SpendingWindow.h"
 #include "ResultForwarder.h"
 #include "SocketTransport.h"
 #include "TalerUri.h"
 #include "TosWindow.h"
+#include "WalletFiles.h"
 #include "WalletMessages.h"
 #include "WalletModels.h"
 #include "WithdrawAmountWindow.h"
@@ -61,6 +70,11 @@
 static const int32 kTransactionListLimit = -100;
 	// negative: the newest transactions first
 static const bigtime_t kRefreshDelay = 300000;
+static const bigtime_t kAutoBackupDelay = 60000000;
+	// after money moves; transactions finishing together make one backup
+static const bigtime_t kAutoBackupStartDelay = 30000000;
+static const time_t kAutoBackupMaxAge = 24 * 60 * 60;
+	// with no backup this recent, one is made soon after the start
 	// coalesces bursts of wallet-core notifications
 static const int32 kDeleteButton = 1;
 	// the delete alert is built as (Cancel, Delete)
@@ -108,8 +122,15 @@ App::App()
 	fReady(false),
 	fInitPending(false),
 	fRefreshScheduled(false),
+	fHistoryCount(-1),
+	fWholeHistory(false),
+	fRefreshParts(kRefreshNothing),
+	fAutoBackupScheduled(false),
+	fAutoBackupRunning(false),
 	fBackUpPanel(NULL),
 	fRestorePanel(NULL),
+	fExportPanel(NULL),
+	fRestoreSwapped(false),
 	fServiceStarts(0),
 	fConnectAttempts(0),
 	fRetryScheduled(false)
@@ -141,12 +162,14 @@ App::~App()
 	fClient.Disconnect();
 	delete fBackUpPanel;
 	delete fRestorePanel;
+	delete fExportPanel;
 }
 
 
 void
 App::ReadyToRun()
 {
+	fSettings.Load();
 	fWindow = new MainWindow();
 	fWindow->Show();
 
@@ -209,7 +232,7 @@ App::MessageReceived(BMessage* message)
 			break;
 
 		case kMsgWalletNotification:
-			_ScheduleRefresh();
+			_HandleNotification(message);
 			break;
 
 		case kMsgWalletClosed:
@@ -226,13 +249,44 @@ App::MessageReceived(BMessage* message)
 			break;
 
 		case kMsgRefresh:
-			fRefreshScheduled = false;
+		{
+			// from the menu everything, after notifications what they named
+			int parts = kRefreshEverything;
+			if (message->GetBool("scheduled", false)) {
+				fRefreshScheduled = false;
+				parts = fRefreshParts;
+			}
+			fRefreshParts = kRefreshNothing;
 			// wallet-core may notify before it answers initWallet: only
 			// connect when no attempt is under way
 			if (fReady)
-				_Refresh();
+				_Refresh(parts);
 			else if (!fRetryScheduled && !fInitPending)
 				_Connect(true);
+			break;
+		}
+
+		case kMsgShowSettingsWindow:
+			_ShowSettingsWindow();
+			break;
+
+		case kMsgSettingsChanged:
+		{
+			bool wasOn = fSettings.autoBackup;
+			fSettings.Unarchive(*message);
+			fSettings.Save();
+			if (fSettings.autoBackup && !wasOn)
+				_ScheduleAutoBackup(kAutoBackupDelay);
+			break;
+		}
+
+		case kMsgAutoBackup:
+			fAutoBackupScheduled = false;
+			_AutoBackup(false);
+			break;
+
+		case kMsgBackUpNow:
+			_AutoBackup(true);
 			break;
 
 		case kMsgReconnect:
@@ -458,6 +512,41 @@ App::MessageReceived(BMessage* message)
 			_ShowRestorePanel();
 			break;
 
+		case kMsgExportHistory:
+			_ShowExportPanel();
+			break;
+
+		case kMsgHistoryScope:
+		{
+			// sent on every key until the whole history has arrived
+			bool whole = message->GetBool("whole", false);
+			if (whole == fWholeHistory)
+				break;
+			fWholeHistory = whole;
+			if (fReady)
+				_Refresh(kRefreshTransactions);
+			break;
+		}
+
+		case kMsgExportPathChosen:
+		{
+			entry_ref directoryRef;
+			BString name;
+			if (message->FindRef("directory", &directoryRef) != B_OK
+				|| message->FindString("name", &name) != B_OK) {
+				break;
+			}
+			BPath path(&directoryRef);
+			path.Append(name.String());
+			// the whole history, not only what the list shows
+			BMessage context;
+			context.AddString("path", path.Path());
+			_SetStatus(B_TRANSLATE("Exporting the history…"));
+			fClient.GetAllTransactions(_Reply(kRequestExportHistory,
+				&context));
+			break;
+		}
+
 		case kMsgRestorePathChosen:
 		{
 			entry_ref ref;
@@ -469,6 +558,12 @@ App::MessageReceived(BMessage* message)
 		case kMsgRestoreConfirmed:
 			if (message->GetInt32("which", 0) != 1)
 				break;
+			if (fEmbedded) {
+				// SkeiWallet owns the database: the backup takes its place
+				// while wallet-core is stopped
+				_RestoreByReplacing(message->GetString("path", ""));
+				break;
+			}
 			_SetStatus(B_TRANSLATE("Restoring the wallet…"));
 			fClient.ImportDbFromFile(message->GetString("path", ""),
 				_Reply(kRequestImportDb));
@@ -496,10 +591,27 @@ App::MessageReceived(BMessage* message)
 				_Reply(kRequestPreparePay));
 			break;
 
+		case kMsgWithdrawalExchangeChosen:
+		{
+			BankWithdrawal withdrawal = fPendingWithdrawal;
+			withdrawal.exchange = message->GetString("exchange", "");
+			withdrawal.exchanges.clear();
+			_ContinueBankWithdrawal(withdrawal);
+			break;
+		}
+
 		case kMsgConfirmPay:
 			_SetStatus(B_TRANSLATE("Paying…"));
-			fClient.ConfirmPay(message->GetString("transactionId", ""),
-				_Reply(kRequestConfirmPay));
+			if (message->HasInt32("choiceIndex")) {
+				fClient.ConfirmPayChoice(
+					message->GetString("transactionId", ""),
+					message->GetInt32("choiceIndex", 0),
+					message->GetString("expectedTotal", ""),
+					_Reply(kRequestConfirmPay));
+			} else {
+				fClient.ConfirmPay(message->GetString("transactionId", ""),
+					_Reply(kRequestConfirmPay));
+			}
 			break;
 
 		case kMsgAcceptTos:
@@ -683,7 +795,22 @@ App::_HandleInit(const JsonValue& result)
 		result.Get("versionInfo").Get("implementationSemver").AsString().c_str());
 	_SetConnection(kConnected, text.String());
 
+	if (fRestoreSwapped) {
+		fRestoreSwapped = false;
+		_SetStatus(B_TRANSLATE("Wallet restored."));
+		BString restored(B_TRANSLATE("The wallet was restored from the "
+			"backup.\n\nThe wallet it replaced was kept as %path%."));
+		restored.ReplaceFirst("%path%", fRestoreSwap.moved.empty()
+			? "-" : fRestoreSwap.moved[0].second.c_str());
+		_ShowInfo(B_TRANSLATE("Restore the wallet"), restored.String());
+	}
+
 	_Refresh();
+
+	time_t last = 0;
+	_LastAutoBackupText(&last);
+	if (time(NULL) - last > kAutoBackupMaxAge)
+		_ScheduleAutoBackup(kAutoBackupStartDelay);
 
 	for (int32 i = 0; i < fPendingUris.CountStrings(); i++)
 		_OpenUri(fPendingUris.StringAt(i));
@@ -692,12 +819,118 @@ App::_HandleInit(const JsonValue& result)
 
 
 void
-App::_Refresh()
+App::_Refresh(int parts)
 {
-	fClient.GetBalances(_Reply(kRequestBalances));
-	fClient.GetTransactions(kTransactionListLimit, _Reply(kRequestTransactions));
-	_RefreshExchanges();
-	_RefreshSpending();
+	if ((parts & kRefreshBalances) != 0)
+		fClient.GetBalances(_Reply(kRequestBalances));
+	if ((parts & kRefreshTransactions) != 0) {
+		BMessage context;
+		context.AddBool("whole", fWholeHistory);
+		if (fWholeHistory)
+			// like the latest ones: without refreshes
+			fClient.GetAllTransactions(_Reply(kRequestTransactions, &context),
+				false);
+		else {
+			fClient.GetTransactions(kTransactionListLimit,
+				_Reply(kRequestTransactions, &context));
+		}
+		_RefreshSpending();
+	}
+	if ((parts & kRefreshExchanges) != 0)
+		_RefreshExchanges();
+	if ((parts & kRefreshBankAccounts) != 0)
+		_RefreshBankAccounts();
+}
+
+
+void
+App::_HandleNotification(const BMessage* message)
+{
+	int parts = message->GetInt32("refresh", kRefreshEverything);
+	if (parts != kRefreshNothing) {
+		fRefreshParts |= parts;
+		_ScheduleRefresh();
+	}
+
+	const char* finishedId = message->GetString("finishedId", NULL);
+	if (finishedId == NULL)
+		return;
+	BString state(message->GetString("finishedState", ""));
+	// money moved: worth a backup, a little later so that several
+	// transactions make one
+	if (state != "aborted")
+		_ScheduleAutoBackup(kAutoBackupDelay);
+
+	FinishedTransaction finished;
+	finished.transactionId = finishedId;
+	finished.type = message->GetString("finishedType", "");
+	finished.state = state.String();
+	if (fSettings.notifications && ShouldAnnounce(finished)) {
+		// the amount and the description come with the transaction
+		BMessage context;
+		context.AddString("state", state);
+		fClient.GetTransactionById(finishedId, _Reply(kRequestFinished,
+			&context));
+	}
+}
+
+
+void
+App::_Announce(const BMessage* context, const JsonValue& result)
+{
+	TransactionSummary transaction;
+	if (!ParseTransaction(result, transaction))
+		return;
+	BString state(context->GetString("state", ""));
+	const std::string& type = transaction.type;
+
+	BString amountText(FormatAmount(transaction.amountEffective.IsZero()
+		? transaction.amountRaw : transaction.amountEffective));
+
+	BString title;
+	BString content;
+	notification_type kind = B_INFORMATION_NOTIFICATION;
+	if (state == "failed") {
+		kind = B_ERROR_NOTIFICATION;
+		title = B_TRANSLATE("A transaction failed");
+		content = B_TRANSLATE("%what% could not be completed. Its details "
+			"are in the history.");
+		content.ReplaceFirst("%what%", TransactionTypeLabel(type));
+	} else if (state == "expired" && type == "peer-push-debit") {
+		title = B_TRANSLATE("Money came back");
+		content = B_TRANSLATE("Nobody accepted the %amount% you sent: they "
+			"are back in the wallet.");
+	} else if (state == "expired") {
+		title = B_TRANSLATE("Request expired");
+		content = B_TRANSLATE("Nobody paid your request for %amount%.");
+	} else if (type == "withdrawal") {
+		title = B_TRANSLATE("Money withdrawn");
+		content = B_TRANSLATE("%amount% arrived in the wallet.");
+	} else if (type == "peer-push-credit") {
+		title = B_TRANSLATE("Money received");
+		content = B_TRANSLATE("%amount% arrived in the wallet.");
+	} else if (type == "peer-pull-credit") {
+		title = B_TRANSLATE("Your request was paid");
+		content = B_TRANSLATE("%amount% arrived in the wallet.");
+	} else if (type == "refund") {
+		title = B_TRANSLATE("Refund received");
+		content = B_TRANSLATE("%amount% arrived in the wallet.");
+	} else if (type == "deposit") {
+		title = B_TRANSLATE("Transfer completed");
+		content = B_TRANSLATE("%amount% went to your bank account.");
+	} else
+		return;
+	content.ReplaceFirst("%amount%", amountText);
+	if (!transaction.description.empty())
+		content << "\n" << transaction.description.c_str();
+
+	BNotification notification(kind);
+	notification.SetGroup(B_TRANSLATE_SYSTEM_NAME("SkeiWallet"));
+	notification.SetTitle(title);
+	notification.SetContent(content);
+	notification.SetMessageID(transaction.transactionId.c_str());
+	notification.SetOnClickApp(kAppSignature);
+	notification.Send();
 }
 
 
@@ -716,6 +949,7 @@ App::_ScheduleRefresh()
 		return;
 	fRefreshScheduled = true;
 	BMessage refresh(kMsgRefresh);
+	refresh.AddBool("scheduled", true);
 	BMessageRunner::StartSending(BMessenger(this), &refresh, kRefreshDelay, 1);
 }
 
@@ -848,14 +1082,22 @@ App::_HandleResult(BMessage* message)
 			case kRequestInit:
 				fReady = false;
 				fInitPending = false;
+				if (fRestoreSwapped) {
+					_UndoRestore(message->GetString("hint", ""));
+					break;
+				}
 				if (message->GetInt64("code", 0) == kTransportErrorCode) {
 					// dropped while starting up: the closed handler
 					// already schedules a new attempt
 					break;
 				}
 				_SetConnection(kDisconnected,
-					B_TRANSLATE("The wallet service could not start"),
-					B_TRANSLATE("The wallet service could not start"),
+					fEmbedded
+						? B_TRANSLATE("The built-in wallet could not start")
+						: B_TRANSLATE("The wallet service could not start"),
+					fEmbedded
+						? B_TRANSLATE("The built-in wallet could not start")
+						: B_TRANSLATE("The wallet service could not start"),
 					ErrorExplanation(message->GetInt64("code", 0)).String(),
 					message->GetString("hint", ""));
 				break;
@@ -944,6 +1186,26 @@ App::_HandleResult(BMessage* message)
 			case kRequestExportDb:
 				_ShowError(B_TRANSLATE("Back up the wallet"), message);
 				break;
+			case kRequestAutoBackup:
+			{
+				// not worth an alert: the status line and the Settings
+				// window tell
+				fAutoBackupRunning = false;
+				BString text(B_TRANSLATE("The automatic backup failed: "
+					"%reason%"));
+				text.ReplaceFirst("%reason%", message->GetString("hint", ""));
+				_SetStatus(text.String());
+				BMessage status(kMsgBackupStatus);
+				status.AddString("text", text);
+				fSettingsWindow.SendMessage(&status);
+				break;
+			}
+			case kRequestFinished:
+				// only a desktop notification is lost
+				break;
+			case kRequestExportHistory:
+				_ShowError(B_TRANSLATE("Export the history"), message);
+				break;
 			case kRequestImportDb:
 				_ShowError(B_TRANSLATE("Restore the wallet"), message,
 					message->GetBool("sourceDatabaseRetained", false)
@@ -1010,11 +1272,20 @@ App::_HandleResult(BMessage* message)
 		case kRequestBalances:
 		case kRequestTransactions:
 		{
+			// a list asked for before the search started or stopped: the
+			// one asked for since then follows
+			if (request == kRequestTransactions
+				&& message->GetBool("whole", false) != fWholeHistory) {
+				break;
+			}
 			if (request == kRequestBalances)
 				ParseBalances(result, fBalances);
+			else
+				fHistoryCount = result.Get("transactions").Size();
 			BMessage update(request == kRequestBalances
 				? kMsgBalancesUpdated : kMsgTransactionsUpdated);
 			update.AddString("result", message->GetString("result", "{}"));
+			update.AddBool("whole", message->GetBool("whole", false));
 			fWindow->PostMessage(&update);
 			break;
 		}
@@ -1286,6 +1557,15 @@ App::_HandleResult(BMessage* message)
 			_SetStatus(B_TRANSLATE("The merchant was asked about refunds."));
 			_Refresh();
 			break;
+		case kRequestAutoBackup:
+			_AutoBackupDone(result);
+			break;
+		case kRequestFinished:
+			_Announce(message, result);
+			break;
+		case kRequestExportHistory:
+			_WriteHistory(message, result);
+			break;
 		case kRequestImportDb:
 			_SetStatus(B_TRANSLATE("Wallet restored."));
 			_Refresh();
@@ -1356,19 +1636,13 @@ App::_HandlePayDetails(const BMessage* message, const JsonValue& transaction,
 				"Check the payment link, or ask the merchant for a new one."));
 		return;
 	}
-	if (offer.choiceCount > 1) {
-		// orders that let the buyer choose (contract v1): never pay a
-		// choice the user did not see
-		_ShowInfo(B_TRANSLATE("Not supported yet"),
-			B_TRANSLATE("This kind of Taler link is not supported by this "
-				"version of SkeiWallet."));
-		_CancelTransaction(transactionId.String());
-		return;
-	}
-
 	BString merchant(offer.merchant.c_str());
 	if (merchant.IsEmpty())
 		merchant = B_TRANSLATE("The merchant");
+	if (offer.choices.size() > 1) {
+		_AskPayChoice(offer, merchant);
+		return;
+	}
 	BString summary(offer.summary.c_str());
 	std::string price = offer.price;
 	std::string total = offer.total;
@@ -1425,6 +1699,107 @@ App::_HandlePayDetails(const BMessage* message, const JsonValue& transaction,
 }
 
 
+void
+App::_AskPayChoice(const PaymentOffer& offer, const BString& merchant)
+{
+	BString transactionId(offer.transactionId.c_str());
+	bool anyPayable = false;
+	for (size_t i = 0; i < offer.choices.size(); i++)
+		anyPayable = anyPayable || offer.choices[i].Payable();
+	if (!anyPayable) {
+		BString text(B_TRANSLATE("%merchant% offers several ways to pay for "
+			"this order, but this wallet cannot pay any of them at the "
+			"moment.\n\nWithdraw more money from your bank, then open the "
+			"payment link again."));
+		text.ReplaceFirst("%merchant%", merchant);
+		_ShowInfo(B_TRANSLATE("Payment"), text.String());
+		_CancelTransaction(transactionId.String());
+		return;
+	}
+
+	BString intro(B_TRANSLATE("%merchant% offers several ways to pay for "
+		"this order. Choose one, and check it before you confirm."));
+	intro.ReplaceFirst("%merchant%", merchant);
+	BMessage cancel(kMsgCancelTransaction);
+	cancel.AddString("transactionId", transactionId);
+	ConfirmWindow* window = new ConfirmWindow(B_TRANSLATE("Payment"),
+		B_TRANSLATE("Confirm payment"), intro.String(), BMessenger(this),
+		BMessage(kMsgConfirmPay), cancel);
+	DetailsView* details = window->Details();
+	details->AddRow(B_TRANSLATE("Merchant:"), merchant.String());
+	if (!offer.summary.empty())
+		details->AddRow(B_TRANSLATE("Order:"), offer.summary.c_str());
+
+	for (size_t i = 0; i < offer.choices.size(); i++) {
+		const PaymentChoice& choice = offer.choices[i];
+		BString name(choice.description.c_str());
+		if (name.IsEmpty()) {
+			name = B_TRANSLATE("Choice %number%");
+			BString number;
+			number << (int32)(i + 1);
+			name.ReplaceFirst("%number%", number);
+		}
+
+		// the total if it can be paid, else the merchant's price
+		BString label(B_TRANSLATE("%choice%: %amount%"));
+		label.ReplaceFirst("%choice%", name);
+		label.ReplaceFirst("%amount%", FormatAmountString(choice.Payable()
+			? choice.total : choice.price));
+
+		BString about;
+		if (choice.Payable()) {
+			BString fees = FeesBetween(choice.total, choice.price);
+			if (!fees.IsEmpty()) {
+				about = B_TRANSLATE("Price %price%, fees %fees%.");
+				about.ReplaceFirst("%price%",
+					FormatAmountString(choice.price));
+				about.ReplaceFirst("%fees%", fees);
+			}
+		} else if (choice.tokensRequested > choice.tokensAvailable) {
+			about = B_TRANSLATE("Needs something this merchant gave you "
+				"before, such as a subscription or a voucher, which this "
+				"wallet does not have.");
+		} else {
+			about = B_TRANSLATE("This wallet does not have enough money for "
+				"it.");
+		}
+		if (choice.Payable() && choice.tokensRequested > 0) {
+			if (!about.IsEmpty())
+				about << " ";
+			about << B_TRANSLATE("Uses something this merchant gave you "
+				"before, such as a subscription or a voucher.");
+		}
+		if (!choice.receives.empty()) {
+			BString receives;
+			for (size_t j = 0; j < choice.receives.size(); j++) {
+				if (j > 0)
+					receives << ", ";
+				receives << choice.receives[j].c_str();
+			}
+			BString text(B_TRANSLATE("You also get: %what%."));
+			text.ReplaceFirst("%what%", receives);
+			if (!about.IsEmpty())
+				about << " ";
+			about << text;
+		}
+
+		BMessage confirm(kMsgConfirmPay);
+		confirm.AddString("transactionId", transactionId);
+		confirm.AddInt32("choiceIndex", choice.index);
+		// wallet-core refuses if the total changed since it was shown
+		confirm.AddString("expectedTotal", choice.total.c_str());
+		BString button(B_TRANSLATE("Pay %amount%"));
+		button.ReplaceFirst("%amount%", FormatAmountString(choice.total));
+		window->AddChoice(label.String(), about.String(), choice.Payable(),
+			confirm, button.String());
+	}
+	window->SelectChoice(offer.defaultChoice);
+	window->SetNote(B_TRANSLATE("The money is paid from the coins in this "
+		"wallet. The merchant does not learn who you are."));
+	window->Go();
+}
+
+
 // #pragma mark - withdrawal
 
 
@@ -1445,6 +1820,57 @@ App::_HandlePrepareWithdrawal(const JsonValue& result)
 		return;
 	}
 
+	if (!withdrawal.exchanges.empty()) {
+		_AskWithdrawalExchange(withdrawal);
+		return;
+	}
+	_ContinueBankWithdrawal(withdrawal);
+}
+
+
+void
+App::_AskWithdrawalExchange(const BankWithdrawal& withdrawal)
+{
+	// the rest of the withdrawal goes on once one is chosen
+	fPendingWithdrawal = withdrawal;
+	_SetStatus("");
+
+	BMessage cancel(kMsgCancelTransaction);
+	cancel.AddString("transactionId", withdrawal.transactionId.c_str());
+	ConfirmWindow* window = new ConfirmWindow(B_TRANSLATE("Withdrawal"),
+		B_TRANSLATE("Choose the exchange"),
+		B_TRANSLATE("Your bank leaves it to you which exchange issues the "
+			"coins. The coins can be spent wherever that exchange is "
+			"accepted; its terms and fees come next."),
+		BMessenger(this), BMessage(kMsgWithdrawalExchangeChosen), cancel);
+	if (!withdrawal.amount.empty()) {
+		window->Details()->AddRow(B_TRANSLATE("Amount:"),
+			FormatAmountString(withdrawal.amount).String());
+	} else {
+		window->Details()->AddRow(B_TRANSLATE("Currency:"),
+			withdrawal.currency.c_str());
+	}
+	int32 proposed = 0;
+	for (size_t i = 0; i < withdrawal.exchanges.size(); i++) {
+		const std::string& url = withdrawal.exchanges[i];
+		BMessage chosen(kMsgWithdrawalExchangeChosen);
+		chosen.AddString("exchange", url.c_str());
+		BString details;
+		if (url == withdrawal.exchange) {
+			details = B_TRANSLATE("Proposed by your bank.");
+			proposed = (int32)i;
+		}
+		window->AddChoice(HostOf(url).String(), details.String(), true, chosen,
+			B_TRANSLATE("Continue"));
+	}
+	window->SelectChoice(proposed);
+	window->Go();
+}
+
+
+void
+App::_ContinueBankWithdrawal(const BankWithdrawal& withdrawal)
+{
 	const char* transactionId = withdrawal.transactionId.c_str();
 	if (withdrawal.exchange.empty()) {
 		_ShowInfo(B_TRANSLATE("Withdrawal"),
@@ -1588,7 +2014,7 @@ App::_HandleWithdrawExchanges(const BMessage* message, const JsonValue& result)
 	if (usable.empty()) {
 		_ShowInfo(B_TRANSLATE("Withdrawal"),
 			B_TRANSLATE("To withdraw by bank transfer, first add an exchange "
-				"in Wallet ▸ Exchanges."));
+				"with Exchanges… in the Wallet menu."));
 		return;
 	}
 	(new WithdrawWindow(BMessenger(this), usable, linked,
@@ -2254,6 +2680,73 @@ App::_ShowBackUpPanel()
 
 
 void
+App::_ShowExportPanel()
+{
+	if (!fReady) {
+		_ShowInfo(B_TRANSLATE("SkeiWallet"),
+			B_TRANSLATE("SkeiWallet is not connected to the wallet service. "
+				"Wait until it is connected, then try again."));
+		return;
+	}
+	if (fExportPanel == NULL) {
+		BMessenger target(this);
+		BMessage message(kMsgExportPathChosen);
+		fExportPanel = new BFilePanel(B_SAVE_PANEL, &target, NULL, 0, false,
+			&message);
+		fExportPanel->Window()->SetTitle(B_TRANSLATE("Export the history"));
+	}
+
+	char date[16];
+	time_t now = time(NULL);
+	struct tm local;
+	strftime(date, sizeof(date), "%Y-%m-%d", localtime_r(&now, &local));
+	BString name;
+	name << "SkeiWallet-history-" << date << ".csv";
+	fExportPanel->SetSaveText(name.String());
+	fExportPanel->Show();
+}
+
+
+void
+App::_WriteHistory(const BMessage* context, const JsonValue& result)
+{
+	std::vector<TransactionSummary> transactions;
+	ParseTransactions(result, transactions);
+	std::string csv = HistoryCsv(transactions);
+
+	const char* path = context->GetString("path", "");
+	BFile file(path, B_WRITE_ONLY | B_CREATE_FILE | B_ERASE_FILE);
+	status_t status = file.InitCheck();
+	if (status == B_OK) {
+		ssize_t written = file.Write(csv.data(), csv.size());
+		if (written < 0)
+			status = written;
+		else if ((size_t)written != csv.size())
+			status = B_IO_ERROR;
+	}
+	_SetStatus("");
+	if (status != B_OK) {
+		BString text(B_TRANSLATE("The history could not be saved as "
+			"%path%: %reason%"));
+		text.ReplaceFirst("%path%", path);
+		text.ReplaceFirst("%reason%", strerror(status));
+		_ShowInfo(B_TRANSLATE("Export the history"), text.String());
+		return;
+	}
+	BNodeInfo(&file).SetType("text/csv");
+
+	BStringFormat format(B_TRANSLATE("{0, plural, one{# transaction was "
+		"saved as %path%.} other{# transactions were saved as %path%.}}"));
+	BString text;
+	format.Format(text, (int32)transactions.size());
+	text.ReplaceFirst("%path%", path);
+	text << "\n\n" << B_TRANSLATE("Amounts are what reached or left the "
+		"wallet, negative when it left; the fees are included.");
+	_ShowInfo(B_TRANSLATE("Export the history"), text.String());
+}
+
+
+void
 App::_ShowRestorePanel()
 {
 	if (!fReady) {
@@ -2290,6 +2783,77 @@ App::_AskRestore(const char* path)
 	BMessage* reply = new BMessage(kMsgRestoreConfirmed);
 	reply->AddString("path", path);
 	alert->Go(new BInvoker(reply, this));
+}
+
+
+void
+App::_RestoreByReplacing(const char* path)
+{
+	if (!IsWalletDatabase(path)) {
+		_ShowInfo(B_TRANSLATE("Restore the wallet"),
+			B_TRANSLATE("This file is not a wallet backup. Choose a file "
+				"made with Back up the wallet."));
+		return;
+	}
+	struct stat chosen;
+	struct stat current;
+	if (stat(path, &chosen) == 0 && stat(fDatabasePath.String(), &current) == 0
+		&& chosen.st_dev == current.st_dev && chosen.st_ino == current.st_ino) {
+		_ShowInfo(B_TRANSLATE("Restore the wallet"),
+			B_TRANSLATE("This file is the wallet itself, not a backup."));
+		return;
+	}
+
+	_SetStatus(B_TRANSLATE("Restoring the wallet…"));
+	_SetConnection(kConnecting, B_TRANSLATE("Restoring the wallet…"));
+	fReady = false;
+	// waits until wallet-core has closed the database
+	fClient.Disconnect();
+
+	time_t now = time(NULL);
+	struct tm local;
+	localtime_r(&now, &local);
+	char suffix[64];
+	strftime(suffix, sizeof(suffix), ".before-restore-%Y%m%d-%H%M%S", &local);
+
+	std::string error;
+	if (!ReplaceDatabase(fDatabasePath.String(), path, suffix, fRestoreSwap,
+			error)) {
+		_SetStatus("");
+		BString text(B_TRANSLATE("The backup could not be put in place. "
+			"This wallet was not changed.\n\n%error%"));
+		text.ReplaceFirst("%error%", error.c_str());
+		_ShowInfo(B_TRANSLATE("Restore the wallet"), text.String());
+		_Connect(true);
+		return;
+	}
+	fRestoreSwapped = true;
+	_Connect(true);
+}
+
+
+void
+App::_UndoRestore(const char* reason)
+{
+	fRestoreSwapped = false;
+	fClient.Disconnect();
+	std::string error;
+	BString text;
+	if (UndoReplaceDatabase(fRestoreSwap, error)) {
+		text = B_TRANSLATE("The wallet could not open the backup, so the "
+			"wallet it was to replace was put back.\n\n%reason%");
+	} else {
+		text = B_TRANSLATE("The wallet could not open the backup, and the "
+			"wallet it was to replace could not be put back: it is kept as "
+			"%path%.\n\n%reason%");
+		text.ReplaceFirst("%path%", fRestoreSwap.moved.empty()
+			? "-" : fRestoreSwap.moved[0].second.c_str());
+		reason = error.c_str();
+	}
+	text.ReplaceFirst("%reason%", reason);
+	_SetStatus("");
+	_ShowInfo(B_TRANSLATE("Restore the wallet"), text.String());
+	_Connect(true);
 }
 
 
@@ -2422,6 +2986,117 @@ App::_RefreshBankAccounts()
 {
 	if (fReady && fBankAccountsWindow.IsValid())
 		fClient.ListBankAccounts(_Reply(kRequestBankAccounts));
+}
+
+
+// #pragma mark - settings and automatic backups
+
+
+void
+App::_ShowSettingsWindow()
+{
+	if (fSettingsWindow.IsValid()) {
+		BMessage activate(B_SET_PROPERTY);
+		activate.AddSpecifier("Active");
+		activate.AddBool("data", true);
+		fSettingsWindow.SendMessage(&activate);
+		return;
+	}
+	SettingsWindow* window = new SettingsWindow(BMessenger(this), fSettings);
+	fSettingsWindow = BMessenger(window);
+	BMessage status(kMsgBackupStatus);
+	status.AddString("text", _LastAutoBackupText());
+	fSettingsWindow.SendMessage(&status);
+	window->Show();
+}
+
+
+void
+App::_ScheduleAutoBackup(bigtime_t delay)
+{
+	if (!fSettings.autoBackup || fAutoBackupScheduled)
+		return;
+	fAutoBackupScheduled = true;
+	BMessage backup(kMsgAutoBackup);
+	BMessageRunner::StartSending(BMessenger(this), &backup, delay, 1);
+}
+
+
+void
+App::_AutoBackup(bool asked)
+{
+	if (!asked && !fSettings.autoBackup)
+		return;
+	if (!fReady || fAutoBackupRunning) {
+		// after money moves there will be another chance
+		if (asked) {
+			_SetStatus(B_TRANSLATE("The wallet cannot be backed up now. "
+				"Try again in a moment."));
+		}
+		return;
+	}
+	// an empty wallet is not worth a backup, and must not push the
+	// backups of the wallet that was there out of the folder
+	if (!asked && fHistoryCount <= 0)
+		return;
+
+	status_t status = create_directory(fSettings.backupFolder.String(),
+		0700);
+	if (status != B_OK) {
+		BString text(B_TRANSLATE("The automatic backup failed: %reason%"));
+		text.ReplaceFirst("%reason%", strerror(status));
+		_SetStatus(text.String());
+		return;
+	}
+	fAutoBackupRunning = true;
+	fClient.ExportDbToFile(fSettings.backupFolder.String(),
+		AutoBackupStem(time(NULL)), _Reply(kRequestAutoBackup));
+}
+
+
+void
+App::_AutoBackupDone(const JsonValue& result)
+{
+	fAutoBackupRunning = false;
+	std::string path = result.Get("path").AsString();
+	BString text;
+	// the old ones go only once the new one is known to be good
+	if (IsSqliteFile(path)) {
+		PruneAutoBackups(fSettings.backupFolder.String(),
+			fSettings.backupKeep);
+		text = _LastAutoBackupText();
+		_SetStatus(B_TRANSLATE("Wallet backed up."));
+	} else {
+		text = B_TRANSLATE("The automatic backup failed: the file written "
+			"is not a wallet backup.");
+		_SetStatus(text.String());
+	}
+	BMessage status(kMsgBackupStatus);
+	status.AddString("text", text);
+	fSettingsWindow.SendMessage(&status);
+}
+
+
+BString
+App::_LastAutoBackupText(time_t* _when)
+{
+	std::vector<std::string> names
+		= ListAutoBackups(fSettings.backupFolder.String());
+	if (_when != NULL)
+		*_when = 0;
+	if (names.empty())
+		return B_TRANSLATE("No automatic backup yet.");
+
+	BString path(fSettings.backupFolder);
+	path << "/" << names.back().c_str();
+	struct stat info;
+	if (stat(path.String(), &info) != 0)
+		return B_TRANSLATE("No automatic backup yet.");
+	if (_when != NULL)
+		*_when = info.st_mtime;
+	BString text(B_TRANSLATE("Last backup: %date%"));
+	text.ReplaceFirst("%date%", FormatDateTime(info.st_mtime));
+	return text;
 }
 
 

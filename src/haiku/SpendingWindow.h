@@ -21,6 +21,7 @@ class BMenuField;
 class BPopUpMenu;
 class BStringView;
 class CategoryChartView;
+class DonutChartView;
 class InOutChartView;
 
 
@@ -41,6 +42,9 @@ private:
 			void				_PeriodBounds(int64& _start, int64& _end,
 									SpendingInterval& _interval);
 			void				_FillTable(const SpendingReport& report);
+			void				_FillTypes(DonutChartView* chart,
+									const std::vector<SpendingCategory>& types,
+									const char* title, const Amount& total);
 			BString				_CategoryName(
 									const SpendingCategory& category);
 			BString				_CategoryDetails(
@@ -64,6 +68,8 @@ private:
 			BStringView*		fCountView;
 			InOutChartView*		fInOutChart;
 			CategoryChartView*	fCategoryChart;
+			DonutChartView*		fInTypesChart;
+			DonutChartView*		fOutTypesChart;
 			BStringView*		fNoSpendingView;
 			BView*				fFeesNote;
 			BColumnListView*	fTable;

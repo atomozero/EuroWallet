@@ -62,9 +62,19 @@ CurrentChartColors()
 	if (colors.surface.Brightness() >= 128) {
 		colors.in = Color(0x25, 0x7d, 0xe0);
 		colors.out = Color(0xf4, 0x72, 0x30);
+		colors.series[0] = Color(0x25, 0x7d, 0xe0);
+		colors.series[1] = Color(0xf4, 0x72, 0x30);
+		colors.series[2] = Color(0x00, 0xb8, 0x94);
+		colors.series[3] = Color(0xf2, 0xa6, 0x00);
+		colors.series[4] = Color(0xee, 0x7f, 0xac);
 	} else {
 		colors.in = Color(0x33, 0x8c, 0xed);
 		colors.out = Color(0xe7, 0x66, 0x24);
+		colors.series[0] = Color(0x33, 0x8c, 0xed);
+		colors.series[1] = Color(0xe7, 0x66, 0x24);
+		colors.series[2] = Color(0x00, 0xa8, 0x88);
+		colors.series[3] = Color(0xd2, 0x8e, 0x05);
+		colors.series[4] = Color(0xe2, 0x4d, 0x8b);
 	}
 	return colors;
 }
@@ -849,6 +859,377 @@ CategoryChartView::MakeFocus(bool focus)
 {
 	BView::MakeFocus(focus);
 	if (focus && fSelected < 0 && !fRows.empty())
+		fSelected = 0;
+	Invalidate();
+}
+
+
+// #pragma mark - DonutChartView
+
+
+static const float kDegrees = 180 / M_PI;
+
+
+DonutChartView::DonutChartView(const char* name)
+	:
+	BView(name, B_WILL_DRAW | B_FRAME_EVENTS | B_NAVIGABLE
+		| B_FULL_UPDATE_ON_RESIZE),
+	fHover(-1),
+	fSelected(-1)
+{
+	fColors = CurrentChartColors();
+}
+
+
+void
+DonutChartView::SetData(const std::vector<DonutSlice>& slices,
+	const char* title, const char* total)
+{
+	fSlices = slices;
+	fTitle = title;
+	fTotalText = total;
+	fHover = -1;
+	if (fSelected >= (int32)fSlices.size())
+		fSelected = (int32)fSlices.size() - 1;
+	InvalidateLayout();
+	Invalidate();
+}
+
+
+void
+DonutChartView::SetEmptyText(const char* text)
+{
+	fEmptyText = text;
+	Invalidate();
+}
+
+
+void
+DonutChartView::AttachedToWindow()
+{
+	BView::AttachedToWindow();
+	fColors = CurrentChartColors();
+	SetViewColor(fColors.surface);
+	SetLowColor(fColors.surface);
+}
+
+
+void
+DonutChartView::FrameResized(float width, float height)
+{
+	BView::FrameResized(width, height);
+	Invalidate();
+}
+
+
+BSize
+DonutChartView::MinSize()
+{
+	BFont font;
+	GetFont(&font);
+	float line = LineHeight(font);
+	// the ring, then one legend row per slice (five at most)
+	return BSize(line * 14, line * 10 + kPadding * 3 + 5 * line * 1.3f);
+}
+
+
+BSize
+DonutChartView::PreferredSize()
+{
+	BSize size = MinSize();
+	BFont font;
+	GetFont(&font);
+	size.width = LineHeight(font) * 18;
+	return size;
+}
+
+
+void
+DonutChartView::_Geometry(BPoint& _center, float& _outer, float& _inner)
+{
+	BFont font;
+	GetFont(&font);
+	float line = LineHeight(font);
+	BRect bounds = Bounds();
+	_outer = floorf(line * 5);
+	if (_outer > bounds.Width() / 2 - kPadding)
+		_outer = floorf(bounds.Width() / 2 - kPadding);
+	_inner = floorf(_outer * 0.62f);
+	_center = BPoint(roundf(bounds.Width() / 2), kPadding + _outer);
+}
+
+
+double
+DonutChartView::_Total() const
+{
+	double total = 0;
+	for (size_t i = 0; i < fSlices.size(); i++)
+		total += fSlices[i].value;
+	return total;
+}
+
+
+BString
+DonutChartView::_Share(size_t index) const
+{
+	double total = _Total();
+	BString share;
+	if (total <= 0)
+		return share;
+	double percent = fSlices[index].value / total * 100;
+	if (percent > 0 && percent < 1)
+		share = "<1%";
+	else
+		share << (int32)lround(percent) << "%";
+	return share;
+}
+
+
+int32
+DonutChartView::_SliceAt(BPoint where)
+{
+	double total = _Total();
+	if (fSlices.empty() || total <= 0)
+		return -1;
+	BPoint center;
+	float outer;
+	float inner;
+	_Geometry(center, outer, inner);
+
+	float dx = where.x - center.x;
+	float dy = where.y - center.y;
+	float distance = sqrtf(dx * dx + dy * dy);
+	if (distance >= inner - kPadding && distance <= outer + kPadding) {
+		// clockwise from the top, as the slices are drawn
+		double angle = atan2(-dy, dx) * kDegrees;
+		double turn = fmod(90 - angle + 720, 360) / 360;
+		double start = 0;
+		for (size_t i = 0; i < fSlices.size(); i++) {
+			double end = start + fSlices[i].value / total;
+			if (turn < end || i == fSlices.size() - 1)
+				return i;
+			start = end;
+		}
+	}
+
+	// or its row in the legend
+	BFont font;
+	GetFont(&font);
+	float row = roundf(LineHeight(font) * 1.3f);
+	float top = center.y + outer + kPadding * 2;
+	if (where.y >= top) {
+		int32 index = (int32)((where.y - top) / row);
+		if (index < (int32)fSlices.size())
+			return index;
+	}
+	return -1;
+}
+
+
+void
+DonutChartView::_SetHighlight(int32 index)
+{
+	if (index == fHover)
+		return;
+	fHover = index;
+	Invalidate();
+}
+
+
+void
+DonutChartView::Draw(BRect updateRect)
+{
+	BRect bounds = Bounds();
+	BFont font;
+	GetFont(&font);
+	BFont bold(font);
+	bold.SetFace(B_BOLD_FACE);
+	float line = LineHeight(font);
+	float ascent = Ascent(font);
+
+	SetHighColor(fColors.surface);
+	FillRect(bounds);
+	SetHighColor(IsFocus() ? keyboard_navigation_color() : fColors.border);
+	StrokeRect(bounds);
+
+	BPoint center;
+	float outer;
+	float inner;
+	_Geometry(center, outer, inner);
+	double total = _Total();
+	int32 highlight = fHover >= 0 ? fHover : (IsFocus() ? fSelected : -1);
+
+	if (fSlices.empty() || total <= 0) {
+		// an empty ring
+		SetHighColor(fColors.grid);
+		FillEllipse(center, outer, outer);
+		SetHighColor(fColors.surface);
+		FillEllipse(center, inner, inner);
+		SetHighColor(fColors.secondaryText);
+		float width = font.StringWidth(fEmptyText.String());
+		DrawString(fEmptyText.String(), BPoint(
+			roundf(center.x - width / 2), center.y + outer + kPadding * 2
+				+ ascent));
+	} else {
+		double start = 0;
+		for (size_t i = 0; i < fSlices.size(); i++) {
+			double share = fSlices[i].value / total;
+			// clockwise from the top; Haiku turns counterclockwise
+			float from = 90 - (start + share) * 360;
+			float span = share * 360;
+			float radius = (int32)i == highlight ? outer + 3 : outer;
+			SetHighColor(fColors.series[fSlices[i].color % 5]);
+			if (fSlices.size() == 1)
+				FillEllipse(center, radius, radius);
+			else
+				FillArc(center, radius, radius, from, span);
+			start += share;
+		}
+		// a surface gap between the slices
+		if (fSlices.size() > 1) {
+			SetHighColor(fColors.surface);
+			SetPenSize(2);
+			start = 0;
+			for (size_t i = 0; i < fSlices.size(); i++) {
+				double angle = (90 - start * 360) / kDegrees;
+				StrokeLine(center, BPoint(center.x + (outer + 4) * cos(angle),
+					center.y - (outer + 4) * sin(angle)));
+				start += fSlices[i].value / total;
+			}
+			SetPenSize(1);
+		}
+		SetHighColor(fColors.surface);
+		FillEllipse(center, inner, inner);
+	}
+
+	// the middle: the total, or the slice under the mouse or the keyboard
+	// (there is no room for a tooltip beside the ring); the figure strong,
+	// its label and details muted
+	BString label(fTitle);
+	BString figure(fTotalText);
+	BString details;
+	if (highlight >= 0 && highlight < (int32)fSlices.size() && total > 0) {
+		label = fSlices[highlight].name;
+		figure = fSlices[highlight].valueText;
+		details = _Share(highlight);
+		if (!fSlices[highlight].details.IsEmpty())
+			details << " · " << fSlices[highlight].details;
+	}
+	float room = inner * 2 - kPadding * 2;
+	font.TruncateString(&label, B_TRUNCATE_END, room);
+	bold.TruncateString(&figure, B_TRUNCATE_END, room);
+	font.TruncateString(&details, B_TRUNCATE_END, room);
+	float middle = details.IsEmpty() ? center.y : center.y - line / 2;
+	SetFont(&bold);
+	SetHighColor(fColors.text);
+	DrawString(figure.String(), BPoint(roundf(center.x
+		- bold.StringWidth(figure.String()) / 2), middle + ascent / 2 + 1));
+	SetFont(&font);
+	SetHighColor(fColors.secondaryText);
+	DrawString(label.String(), BPoint(roundf(center.x
+		- font.StringWidth(label.String()) / 2),
+		middle - ascent / 2 - kPadding / 2));
+	if (!details.IsEmpty()) {
+		DrawString(details.String(), BPoint(roundf(center.x
+			- font.StringWidth(details.String()) / 2),
+			middle + ascent / 2 + 1 + line));
+	}
+
+	// the legend: a swatch, the name, the amount and the share
+	float row = roundf(line * 1.3f);
+	float top = center.y + outer + kPadding * 2;
+	float swatch = roundf(line * 0.7f);
+	float shareWidth = font.StringWidth("100%");
+	float valueWidth = 0;
+	for (size_t i = 0; i < fSlices.size(); i++) {
+		float w = font.StringWidth(fSlices[i].legendText.String());
+		if (w > valueWidth)
+			valueWidth = w;
+	}
+	float left = bounds.left + kPadding;
+	float right = bounds.right - kPadding;
+	for (size_t i = 0; i < fSlices.size() && total > 0; i++) {
+		float y = top + i * row;
+		if ((int32)i == highlight) {
+			SetHighColor(fColors.hover);
+			FillRect(BRect(bounds.left + 1, y, bounds.right - 1,
+				y + row - 1));
+		}
+		float baseline = y + roundf((row + ascent) / 2) - 1;
+		BRect box(left, roundf(y + (row - swatch) / 2), left + swatch - 1,
+			roundf(y + (row - swatch) / 2) + swatch - 1);
+		SetHighColor(fColors.series[fSlices[i].color % 5]);
+		FillRoundRect(box, 2, 2);
+
+		SetHighColor(fColors.secondaryText);
+		BString share = _Share(i);
+		DrawString(share.String(), BPoint(right - font.StringWidth(
+			share.String()), baseline));
+		SetHighColor(fColors.text);
+		float valueRight = right - shareWidth - kPadding;
+		DrawString(fSlices[i].legendText.String(), BPoint(valueRight
+			- font.StringWidth(fSlices[i].legendText.String()), baseline));
+		BString name(fSlices[i].name);
+		font.TruncateString(&name, B_TRUNCATE_END,
+			valueRight - valueWidth - kPadding - (box.right + kPadding / 2));
+		DrawString(name.String(), BPoint(box.right + kPadding / 2, baseline));
+	}
+}
+
+
+void
+DonutChartView::MouseDown(BPoint where)
+{
+	MakeFocus(true);
+	int32 index = _SliceAt(where);
+	if (index >= 0)
+		fSelected = index;
+	Invalidate();
+}
+
+
+void
+DonutChartView::MouseMoved(BPoint where, uint32 transit,
+	const BMessage* dragMessage)
+{
+	if (transit == B_EXITED_VIEW || transit == B_OUTSIDE_VIEW)
+		_SetHighlight(-1);
+	else
+		_SetHighlight(_SliceAt(where));
+}
+
+
+void
+DonutChartView::KeyDown(const char* bytes, int32 numBytes)
+{
+	if (numBytes != 1 || fSlices.empty()) {
+		BView::KeyDown(bytes, numBytes);
+		return;
+	}
+	int32 count = fSlices.size();
+	switch (bytes[0]) {
+		case B_UP_ARROW:
+		case B_LEFT_ARROW:
+			fSelected = fSelected <= 0 ? count - 1 : fSelected - 1;
+			break;
+		case B_DOWN_ARROW:
+		case B_RIGHT_ARROW:
+			fSelected = fSelected >= count - 1 ? 0 : fSelected + 1;
+			break;
+		default:
+			BView::KeyDown(bytes, numBytes);
+			return;
+	}
+	fHover = -1;
+	Invalidate();
+}
+
+
+void
+DonutChartView::MakeFocus(bool focus)
+{
+	BView::MakeFocus(focus);
+	if (focus && fSelected < 0 && !fSlices.empty())
 		fSelected = 0;
 	Invalidate();
 }

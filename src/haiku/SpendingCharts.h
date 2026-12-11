@@ -31,6 +31,9 @@ struct ChartColors {
 			rgb_color			border;
 			rgb_color			in;
 			rgb_color			out;
+			rgb_color			series[5];
+				// categorical, in a fixed order checked for neighbors
+				// (around a ring too)
 };
 
 ChartColors CurrentChartColors();
@@ -126,6 +129,60 @@ private:
 
 private:
 			std::vector<CategoryRow> fRows;
+			int32				fHover;
+			int32				fSelected;
+			ChartColors			fColors;
+};
+
+
+struct DonutSlice {
+			BString				name;
+			double				value;
+			BString				valueText;
+				// in the middle: "7.00 KUDOS"
+			BString				legendText;
+				// in the legend, the currency left to the middle: "7.00"
+			BString				details;
+				// in the middle, after the share: "5 payments"
+			int32				color;
+				// index in ChartColors::series, fixed by the kind
+};
+
+
+// A whole split into its parts: a ring with the total in the middle and a
+// legend with the amounts and shares below.
+class DonutChartView : public BView {
+public:
+								DonutChartView(const char* name);
+
+			void				SetData(const std::vector<DonutSlice>& slices,
+									const char* title, const char* total);
+			void				SetEmptyText(const char* text);
+
+	virtual	void				AttachedToWindow();
+	virtual	void				Draw(BRect updateRect);
+	virtual	void				FrameResized(float width, float height);
+	virtual	void				MouseDown(BPoint where);
+	virtual	void				MouseMoved(BPoint where, uint32 transit,
+									const BMessage* dragMessage);
+	virtual	void				KeyDown(const char* bytes, int32 numBytes);
+	virtual	void				MakeFocus(bool focus = true);
+	virtual	BSize				MinSize();
+	virtual	BSize				PreferredSize();
+
+private:
+			void				_Geometry(BPoint& _center, float& _outer,
+									float& _inner);
+			int32				_SliceAt(BPoint where);
+			double				_Total() const;
+			BString				_Share(size_t index) const;
+			void				_SetHighlight(int32 index);
+
+private:
+			std::vector<DonutSlice> fSlices;
+			BString				fTitle;
+			BString				fTotalText;
+			BString				fEmptyText;
 			int32				fHover;
 			int32				fSelected;
 			ChartColors			fColors;

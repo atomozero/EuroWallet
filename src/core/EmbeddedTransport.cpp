@@ -42,7 +42,8 @@ EmbeddedTransport::EmbeddedTransport(const std::string& databasePath)
 	fInstance(NULL),
 	fSink(NULL),
 	fStopping(false),
-	fShutdownAcknowledged(false)
+	fShutdownAcknowledged(false),
+	fInitState(kInitWaiting)
 {
 	pthread_mutex_init(&fLock, NULL);
 	pthread_cond_init(&fCondition, NULL);
@@ -74,11 +75,38 @@ EmbeddedTransport::_MessageHook(void* cookie, const char* message)
 			return;
 		}
 		if (id == kInitRequestId) {
-			// the client sends its own initWallet afterwards; only a
-			// failure is worth a note
-			if (parsed.Get("type").AsString() != "response") {
-				fprintf(stderr, "[EmbeddedTransport] init failed: %s\n",
-					text.c_str());
+			// the client sends its own initWallet afterwards
+			std::vector<std::pair<std::string, std::string> > waiting;
+			bool failed = parsed.Get("type").AsString() != "response";
+			{
+				PosixLocker locker(&transport->fLock);
+				transport->fInitState = failed ? kInitFailed : kInitDone;
+				waiting.swap(transport->fWaiting);
+				if (transport->fStopping)
+					return;
+			}
+			if (!failed)
+				return;
+
+			// For example a database that is not a wallet, or one that
+			// another wallet-core holds: the requests waiting for init
+			// would never be answered.
+			fprintf(stderr, "[EmbeddedTransport] init failed: %s\n",
+				text.c_str());
+			JsonValue error = parsed.Get("error");
+			if (!error.IsObject()) {
+				error = JsonValue::MakeObject();
+				error.Set("hint", JsonValue::MakeString(
+					"the embedded wallet-core could not open its database"));
+			}
+			for (size_t i = 0; i < waiting.size(); i++) {
+				JsonValue answer = JsonValue::MakeObject();
+				answer.Set("type", JsonValue::MakeString("error"));
+				answer.Set("id", JsonValue::MakeString(waiting[i].first));
+				answer.Set("operation",
+					JsonValue::MakeString(waiting[i].second));
+				answer.Set("error", error);
+				transport->fSink->TransportMessage(answer.Serialize());
 			}
 			return;
 		}
@@ -140,6 +168,20 @@ EmbeddedTransport::Send(const std::string& json)
 {
 	if (fInstance == NULL)
 		return false;
+
+	{
+		PosixLocker locker(&fLock);
+		if (fInitState == kInitFailed)
+			return false;
+		if (fInitState == kInitWaiting) {
+			JsonValue request;
+			if (JsonValue::Parse(json, request)) {
+				fWaiting.push_back(std::make_pair(
+					request.Get("id").AsString(),
+					request.Get("operation").AsString()));
+			}
+		}
+	}
 	return TALER_WALLET_send_request(fInstance, json.c_str()) == 0;
 }
 
